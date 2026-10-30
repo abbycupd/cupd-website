@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Confirming | Cupd.</title>
+<style>
+:root {
+  --cream: #F5F1E8;
+  --ink: #111111;
+  --muted: #777777;
+  --line: #C9C3B9;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: "Courier New", Courier, monospace;
+  padding: 28px;
+}
+.card {
+  width: min(420px, 100%);
+  text-align: center;
+}
+.logo {
+  font-size: 40px;
+  margin-bottom: 18px;
+}
+h1 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 400;
+}
+.sub {
+  margin: 0 0 32px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.actions { margin-top: 8px; }
+.actions[hidden] { display: none; }
+.btn {
+  display: block;
+  width: 100%;
+  padding: 16px;
+  margin-bottom: 14px;
+  background: var(--ink);
+  color: var(--cream);
+  text-decoration: none;
+  font-family: inherit;
+  font-size: 15px;
+  border: none;
+}
+.btn.secondary {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--ink);
+}
+.store-link {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--ink);
+  font-size: 12px;
+  text-decoration: underline;
+}
+.dev-link {
+  display: block;
+  margin-top: 24px;
+  color: var(--muted);
+  font-size: 11px;
+  text-decoration: underline;
+}
+.error-box {
+  margin-top: 28px;
+  border: 1px solid var(--line);
+  padding: 18px;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #333;
+  text-align: left;
+}
+.error-box[hidden] { display: none; }
+</style>
+</head>
+<body>
+
+  <div class="card">
+    <div class="logo">Cupd.</div>
+
+    <h1 id="status">confirming your email...</h1>
+    <p class="sub" id="sub">one second.</p>
+
+    <div class="actions" id="actions" hidden>
+      <a class="btn" id="open-app" href="#">open Cupd.</a>
+      <a class="store-link" href="https://apps.apple.com/app/id6807595424">don't have the app? get it on the App Store</a>
+      <a class="dev-link" id="dev-link" href="#">testing a dev build? open in Cupd Dev.</a>
+    </div>
+
+    <div class="error-box" id="error-box" hidden>
+      This can happen if the link was already used, or if it's expired.
+      Open Cupd. and use <strong>resend confirmation email</strong> from
+      the sign-up screen, or email
+      <a href="mailto:support@cupd.co.uk">support@cupd.co.uk</a> if you're
+      stuck.
+    </div>
+  </div>
+
+<script>
+(function () {
+  // Pure forwarding page: Supabase has already verified the token
+  // server-side by the time this loads (its own /auth/v1/verify
+  // endpoint ran first and only reaches here on success, appending a
+  // valid session, or on failure, appending an error). This page
+  // never performs its own verification or token exchange -- it just
+  // reads what Supabase handed it and either shows the branded
+  // success state and hands the SAME params on to the app (which
+  // already knows how to establish the session from them), or shows
+  // the error state. Nothing here is ever sent anywhere else: no
+  // analytics, no logging, no network requests.
+
+  function readParams() {
+    var parts = [];
+    if (location.search && location.search.length > 1) {
+      parts.push(location.search.slice(1));
+    }
+    if (location.hash && location.hash.length > 1) {
+      parts.push(location.hash.slice(1));
+    }
+    return new URLSearchParams(parts.join('&'));
+  }
+
+  var params = readParams();
+  var errorDescription = params.get('error_description') || params.get('error');
+  var accessToken = params.get('access_token');
+  var refreshToken = params.get('refresh_token');
+  var code = params.get('code');
+  var type = params.get('type');
+
+  // Only ever treat this as success when Supabase itself handed back
+  // a valid session artifact and no error -- never by default.
+  var verified = !errorDescription && ((accessToken && refreshToken) || !!code);
+
+  var statusEl = document.getElementById('status');
+  var subEl = document.getElementById('sub');
+  var actionsEl = document.getElementById('actions');
+  var errorBoxEl = document.getElementById('error-box');
+  var openAppEl = document.getElementById('open-app');
+  var devLinkEl = document.getElementById('dev-link');
+
+  if (verified) {
+    statusEl.textContent = 'email verified.';
+    subEl.textContent = "you're officially Cupd.";
+
+    // password-recovery links share this same redirect
+    // infrastructure in theory, but Cupd.'s reset flow uses its own
+    // dedicated deep link -- forward there instead if this page is
+    // ever reached with type=recovery, so the two don't collide.
+    var targetPath = type === 'recovery' ? 'reset-password' : 'auth/callback';
+
+    // Forward the exact same params Supabase gave this page -- never
+    // an arbitrary or user-suppliable redirect target. The scheme
+    // and path are fixed constants here, only the auth fragment
+    // itself is passed through.
+    var forwarded = [];
+    if (location.search && location.search.length > 1) forwarded.push(location.search.slice(1));
+    if (location.hash && location.hash.length > 1) forwarded.push(location.hash.slice(1));
+    var fragment = forwarded.length ? '#' + forwarded.join('&') : '';
+
+    var prodUrl = 'cupd://' + targetPath + fragment;
+    var devUrl = 'cupd-dev://' + targetPath + fragment;
+
+    openAppEl.href = prodUrl;
+    devLinkEl.href = devUrl;
+    actionsEl.hidden = false;
+
+    // Attempt the hand-off automatically. Real users (production App
+    // Store installs) are who this is for -- the dev-build link
+    // above is a manual fallback for testing, not attempted
+    // automatically, so it never fires for a real user by mistake.
+    window.location.href = prodUrl;
+  } else {
+    statusEl.textContent = 'link expired.';
+    subEl.textContent = 'this confirmation link has expired or was already used.';
+    errorBoxEl.hidden = false;
+  }
+})();
+</script>
+
+</body>
+</html>

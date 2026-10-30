@@ -10,6 +10,14 @@
           {
             "/": "/cupd/*",
             "comment": "Opens individual Cupds in the Cupd app"
+          },
+          {
+            "/": "/auth/callback",
+            "comment": "Email confirmation callback -- opens straight into the app when it's already installed"
+          },
+          {
+            "/": "/auth/callback/*",
+            "comment": "Same as above, matching the trailing-slash form GitHub Pages redirects bare /auth/callback to"
           }
         ]
       }
