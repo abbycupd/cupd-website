@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1500" width="1200" height="1500">
+<defs>
+<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="22"/></filter>
+<filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter>
+<pattern id="knit" width="7" height="9" patternUnits="userSpaceOnUse"><path d="M0 0 L3.5 9 M3.5 0 L7 9" stroke="#111a27" stroke-width="1.3" opacity=".7"/></pattern>
+<pattern id="knitsand" width="7" height="9" patternUnits="userSpaceOnUse"><path d="M0 0 L3.5 9 M3.5 0 L7 9" stroke="#BFB094" stroke-width="1.3" opacity=".8"/></pattern>
+<pattern id="woven" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 1 H4" stroke="#000" stroke-width=".8" opacity=".12"/></pattern>
+<pattern id="weave" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 1.5 H6 M1.5 0 V6" stroke="#CDBFA5" stroke-width="1" opacity=".55"/></pattern>
+</defs>
+<rect width="1200" height="1500" fill="#E7DDC9"/>
+<rect width="1200" height="1500" fill="url(#weave)"/><path d="M 860 -40 L 1240 300 L 1240 520 L 760 80 Z" fill="#111a27" opacity=".25" filter="url(#soft)"/><path d="M 820 -40 L 1240 340 L 1240 470 L 720 0 Z" fill="#192536"/><path d="M 800 -20 L 1240 380" stroke="#E7DDC9" stroke-width="2" stroke-dasharray="10 8" opacity=".7"/><text x="560" y="900" text-anchor="middle" font-family="'Cormorant Garamond', 'Iowan Old Style', Georgia, serif" font-style="italic" font-size="300" fill="#192536" stroke="#E7DDC9" stroke-width="2" stroke-dasharray="3 5">Cupd.</text><text x="560" y="1010" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="24" letter-spacing="10" fill="#192536">OBJECTS</text>
+<rect width="1200" height="1500" filter="url(#grain)" opacity=".075"/>
+<text x="28" y="1430" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" letter-spacing="3.5" fill="#192536" opacity=".45">PLACEHOLDER — CANVAS 01. DETAIL</text>
+</svg>
