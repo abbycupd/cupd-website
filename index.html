@@ -1,32 +1,29 @@
 <!doctype html>
 <html lang="en-GB">
-
 <head>
   <meta charset="utf-8">
-
-  <meta
-    name="viewport"
-    content="width=device-width, initial-scale=1"
-  >
-
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cupd. | The coffee social app</title>
+  <meta name="description" content="Cupd. is the coffee social app. Capture and rate the coffees you drink, discover independent cafés and share your favourites with friends.">
+  <link rel="canonical" href="https://cupd.co.uk/">
+  <meta name="theme-color" content="#F5F1E8">
 
-  <meta
-    name="description"
-    content="Cupd. is a social coffee app for capturing, rating and remembering the coffees you drink."
-  >
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Cupd.">
+  <meta property="og:locale" content="en_GB">
+  <meta property="og:url" content="https://cupd.co.uk/">
+  <meta property="og:title" content="Cupd. Coffee, captured.">
+  <meta property="og:description" content="Capture and rate the coffees you drink, discover independent cafés and share your favourites with friends.">
+  <meta property="og:image" content="https://cupd.co.uk/images/cupd-og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Cupd. Coffee, captured. A Cupd. profile showing logged coffees.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://cupd.co.uk/images/cupd-og.png">
 
-  <!-- Leaflet map -->
-  <link
-    rel="stylesheet"
-    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-  >
-
-  <link
-    rel="stylesheet"
-    href="styles.css"
-  >
-
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script src="/site.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -36,22 +33,26 @@
       <nav class="site-nav" aria-label="Main navigation">
         <a href="/#how">The app</a>
         <a href="/#map">Coffee map</a>
+        <a href="/treats/">Treats</a>
         <a href="/journal/">Journal</a>
       </nav>
       <a class="btn btn-small header-cta" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download <span class="arrow" aria-hidden="true">↗</span></a>
       <details class="menu">
         <summary><span class="menu-icon" aria-hidden="true"></span> Menu</summary>
         <nav class="menu-panel" aria-label="Mobile navigation">
-        <a href="/#how">The app</a>
-        <a href="/#map">Coffee map</a>
-        <a href="/journal/">Journal</a>
+          <a href="/#how">The app</a>
+          <a href="/#map">Coffee map</a>
+          <a href="/treats/">Treats</a>
+          <a href="/journal/">Journal</a>
           <a class="btn" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download on the App Store</a>
         </nav>
       </details>
     </div>
   </header>
+
   <main id="main">
     <div class="wrap">
+
       <section class="home-hero" aria-labelledby="home-title">
         <div>
           <p class="kicker">The coffee social app</p>
@@ -61,67 +62,84 @@
             <a class="btn" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download on the App Store <span class="arrow" aria-hidden="true">↗</span></a>
             <a class="text-link" href="#how"><span>See how it works</span> <span aria-hidden="true">↓</span></a>
           </div>
-          <p class="hero-note">Available on iPhone. Android is in beta.</p>
+          <p class="hero-note">Available on iPhone.</p>
         </div>
         <div class="hero-shot">
           <figure class="phone">
-            <img src="/images/cupd-profile.jpeg" width="707" height="1536" alt="Cupd profile with coffee stats and recently logged drinks" fetchpriority="high">
+            <img src="/images/cupd-profile.jpeg" width="707" height="1536" alt="A Cupd. profile with coffee stats and recently logged drinks" fetchpriority="high">
           </figure>
         </div>
       </section>
 
-      <section id="how" class="home-section">
+      <section id="how" class="home-section" aria-labelledby="how-title">
         <div class="section-head">
-          <h2 class="h2">A coffee diary you can share.</h2>
+          <p class="kicker">The app</p>
+          <h2 class="h2" id="how-title">A coffee diary you can share.</h2>
         </div>
         <div class="how-grid">
-          <ul class="steps">
-            <li><h3>Log your coffees.</h3><p>Save a photo, a rating and where you had it. Find that favourite flat white again without scrolling through your camera roll.</p></li>
-            <li><h3>Find your next café.</h3><p>Discover independent coffee spots and collect the places you want to visit on your map.</p></li>
-            <li><h3>See what friends are drinking.</h3><p>Follow friends, share the good cups and find somewhere new through people whose taste you trust.</p></li>
-          </ul>
+          <ol class="steps">
+            <li><span class="step-n">01</span><div><h3>Capture and rate.</h3><p>Save a photo, a score and where you had it. Find that favourite flat white again without scrolling through your camera roll.</p></div></li>
+            <li><span class="step-n">02</span><div><h3>Discover cafés.</h3><p>Find independent coffee spots near you and save the places you want to try next.</p></div></li>
+            <li><span class="step-n">03</span><div><h3>Share with friends.</h3><p>Follow friends, see what they’re drinking and find somewhere new through people whose taste you trust.</p></div></li>
+          </ol>
           <figure class="plate how-shot">
-            <img src="/images/cupd-feed.jpeg" width="1271" height="1700" alt="A rated iced latte from Vibe Lurgan in the Cupd feed" loading="lazy">
+            <img src="/images/cupd-feed.jpeg" width="1271" height="1700" alt="A rated iced latte from Vibe Lurgan in the Cupd. feed" loading="lazy" decoding="async">
           </figure>
         </div>
       </section>
 
-      <section id="map" class="home-section">
+      <section id="map" class="home-section" aria-labelledby="map-title">
         <div class="section-head">
-          <h2 class="h2">Coffee around the world.</h2>
-          <p class="hero-lead map-intro">Explore a few example pins. In Cupd., your map fills with the places you visit and the cafés you save.</p>
+          <p class="kicker">Coffee map</p>
+          <h2 class="h2" id="map-title">Every cup, on the map.</h2>
+          <p class="hero-lead map-intro">In Cupd., your map fills with the cafés you visit and the ones you save. These pins are examples.</p>
         </div>
-        <div class="map-wrap"><div id="coffee-map" aria-label="Example coffee locations"></div></div>
-        <a class="text-link map-claim" href="/support.html#claim-cafe"><span>Claim your café for free</span> <span aria-hidden="true">→</span></a>
+        <div class="map-wrap">
+          <div id="coffee-map" role="region" aria-label="Example map of coffee spots"><p class="map-fallback">Loading the map…</p></div>
+        </div>
       </section>
 
-      <section class="home-section journal-split">
+      <section class="home-section journal-split" aria-labelledby="journal-title">
         <div>
-          <h2 class="h2">The journal.</h2>
+          <p class="kicker">Journal</p>
+          <h2 class="h2" id="journal-title">Notes on good coffee.</h2>
           <p class="intro">Independent café guides and notes from the people building Cupd.</p>
-          <a class="text-link" href="/journal/"><span>Read the journal</span> <span aria-hidden="true">↗</span></a>
+          <a class="text-link" href="/journal/"><span>Read the journal</span> <span aria-hidden="true">→</span></a>
         </div>
         <ul class="row-list">
-          <li><a href="/journal/why-we-built-cupd.html"><span class="row-title">Why we built Cupd.</span><span class="row-meta">The story</span><span class="row-arrow" aria-hidden="true">↗</span></a></li>
-          <li><a href="/journal/best-coffee-belfast-city-centre.html"><span class="row-title">Where to drink coffee in Belfast city centre</span><span class="row-meta">Café guide</span><span class="row-arrow" aria-hidden="true">↗</span></a></li>
-          <li><a href="/journal/best-coffee-lurgan.html"><span class="row-title">The best coffee in Lurgan</span><span class="row-meta">Café guide</span><span class="row-arrow" aria-hidden="true">↗</span></a></li>
+          <li><a href="/journal/why-we-built-cupd.html"><span class="row-title">Why we built Cupd.</span><span class="row-meta">The story</span><span class="row-arrow" aria-hidden="true">→</span></a></li>
+          <li><a href="/journal/best-coffee-belfast-city-centre.html"><span class="row-title">Where to drink coffee in Belfast city centre</span><span class="row-meta">Café guide</span><span class="row-arrow" aria-hidden="true">→</span></a></li>
+          <li><a href="/journal/best-coffee-lurgan.html"><span class="row-title">The best coffee in Lurgan</span><span class="row-meta">Café guide</span><span class="row-arrow" aria-hidden="true">→</span></a></li>
         </ul>
       </section>
 
-      <section class="download">
-        <h2 class="h2">Make your next coffee a Cupd.</h2>
+      <section id="cafes" class="home-section cafes" aria-labelledby="cafes-title">
+        <div class="section-head">
+          <p class="kicker">For independent cafés</p>
+          <h2 class="h2" id="cafes-title">Run a café?</h2>
+        </div>
+        <div class="cafe-paths">
+          <a class="cafe-path" href="/support.html#claim-cafe">
+            <span class="cafe-status">Free · available now</span>
+            <span class="cafe-name">Claim your café <span class="arrow" aria-hidden="true">→</span></span>
+            <span class="cafe-desc">Your café may already be on Cupd. Claim the listing in the app to keep its details right.</span>
+          </a>
+          <a class="cafe-path" href="/treats/#for-cafes">
+            <span class="cafe-status">Coming soon</span>
+            <span class="cafe-name">Register interest in Treats <span class="arrow" aria-hidden="true">→</span></span>
+            <span class="cafe-desc">Cupd. Treats is a simple way to reward your regulars, in development now. Join the waiting list to hear first.</span>
+          </a>
+        </div>
+      </section>
+
+      <section class="download" aria-labelledby="download-title">
+        <h2 class="h2" id="download-title">Make your next coffee a Cupd.</h2>
         <a class="btn" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download on the App Store <span class="arrow" aria-hidden="true">↗</span></a>
       </section>
 
-      <section class="also-from" aria-labelledby="also-title">
-        <h2 class="kicker" id="also-title">Also from Cupd.</h2>
-        <div class="also-list">
-          <a href="/treats/"><span class="also-name">Treats <span class="arrow" aria-hidden="true">↗</span></span><p class="also-desc">A little something extra from independent cafés. Coming soon.</p></a>
-          <a href="/objects/"><span class="also-name">Objects <span class="arrow" aria-hidden="true">↗</span></span><p class="also-desc">Preview the first collection.</p></a>
-        </div>
-      </section>
     </div>
   </main>
+
   <footer class="site-footer">
     <div class="wrap">
       <div class="footer-top">
@@ -139,185 +157,52 @@
       <div class="footer-bottom">© 2026 Cupd.</div>
     </div>
   </footer>
-  <script
-    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-  ></script>
-
 
   <script>
-
-    document.querySelectorAll('.menu-panel a').forEach(link => {
-      link.addEventListener('click', () => link.closest('details').removeAttribute('open'));
-    });
-
-    if (typeof L !== 'undefined') {
-      const map = L.map(
-        "coffee-map",
-        {
-          scrollWheelZoom: false,
-          zoomControl: true
-        }
-      ).setView(
-        [25, 5],
-        2
-      );
-
-
-      L.tileLayer(
-        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        {
-          maxZoom: 19,
-
-          attribution:
-            "&copy; OpenStreetMap contributors"
-        }
-      ).addTo(map);
-
-
-
-      /*
-        Simple Cupd marker.
-
-        These are only visual examples for the website
-        until the live app data is connected.
-      */
-
-      const cupdIcon = L.divIcon({
-
-        className:
-          "cupd-map-icon",
-
-        html:
-          '<div class="cupd-pin"><span>☕</span></div>',
-
-        iconSize:
-          [44, 44],
-
-        iconAnchor:
-          [22, 22],
-
-        popupAnchor:
-          [0, -24]
-
-      });
-
-
-
-      const coffeeSpots = [
-
-        {
-          place:
-            "Belfast",
-
-          lat:
-            54.5973,
-
-          lng:
-            -5.9301
-        },
-
-        {
-          place:
-            "Dublin",
-
-          lat:
-            53.3498,
-
-          lng:
-            -6.2603
-        },
-
-        {
-          place:
-            "London",
-
-          lat:
-            51.5072,
-
-          lng:
-            -0.1276
-        },
-
-        {
-          place:
-            "New York",
-
-          lat:
-            40.7128,
-
-          lng:
-            -74.0060
-        },
-
-        {
-          place:
-            "Rio de Janeiro",
-
-          lat:
-            -22.9068,
-
-          lng:
-            -43.1729
-        },
-
-        {
-          place:
-            "Tokyo",
-
-          lat:
-            35.6762,
-
-          lng:
-            139.6503
-        },
-
-        {
-          place:
-            "Sydney",
-
-          lat:
-            -33.8688,
-
-          lng:
-            151.2093
-        }
-
-      ];
-
-
-
-      coffeeSpots.forEach(
-        spot => {
-
-          L.marker(
-            [
-              spot.lat,
-              spot.lng
-            ],
-            {
-              icon:
-                cupdIcon
-            }
-          )
-
-          .addTo(map)
-
-          .bindPopup(
-            `
-              <div class="cupd-popup">
-                <strong>
-                  ${spot.place}
-                </strong>
-              </div>
-            `
-          );
-
-        }
-      );
-
-    } else {
-      document.getElementById('coffee-map').textContent = 'The map is temporarily unavailable.';
+  /* The example map. Leaflet and the map tiles load only when the map is
+     close to the screen, so they never slow down the first view. */
+  (function () {
+    var el = document.getElementById('coffee-map');
+    var SPOTS = [
+      ['Belfast', 54.5973, -5.9301], ['Dublin', 53.3498, -6.2603], ['London', 51.5072, -0.1276],
+      ['New York', 40.7128, -74.0060], ['Rio de Janeiro', -22.9068, -43.1729],
+      ['Tokyo', 35.6762, 139.6503], ['Sydney', -33.8688, 151.2093]
+    ];
+    function fail() { el.innerHTML = '<p class="map-fallback">The map is unavailable right now.</p>'; }
+    function load() {
+      var css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+      css.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
+      css.crossOrigin = '';
+      document.head.appendChild(css);
+      var js = document.createElement('script');
+      js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      js.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
+      js.crossOrigin = '';
+      js.onerror = fail;
+      js.onload = function () {
+        if (typeof L === 'undefined') return fail();
+        el.innerHTML = '';
+        var map = L.map(el, { scrollWheelZoom: false, zoomControl: true }).setView([25, 5], 2);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+        var icon = L.divIcon({ className: 'cupd-map-icon', html: '<div class="cupd-pin"><span>☕</span></div>', iconSize: [44, 44], iconAnchor: [22, 22], popupAnchor: [0, -24] });
+        SPOTS.forEach(function (s) {
+          var label = document.createElement('strong');
+          label.textContent = s[0];
+          L.marker([s[1], s[2]], { icon: icon, title: s[0], alt: s[0] }).addTo(map).bindPopup(label);
+        });
+      };
+      document.body.appendChild(js);
     }
+    if (!('IntersectionObserver' in window)) return load();
+    var io = new IntersectionObserver(function (entries) {
+      if (entries[0].isIntersecting) { io.disconnect(); load(); }
+    }, { rootMargin: '600px 0px' });
+    io.observe(el);
+  })();
   </script>
 </body>
 </html>

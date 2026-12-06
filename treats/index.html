@@ -37,6 +37,8 @@
   <link rel="stylesheet" href="/treats/treats.css">
   <script src="/treats/waitlist-config.js" defer></script>
   <script src="/treats/waitlist.js" defer></script>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script src="/site.js" defer></script>
 </head>
 
 
@@ -49,15 +51,17 @@
       <nav class="site-nav" aria-label="Main navigation">
         <a href="/#how">The app</a>
         <a href="/#map">Coffee map</a>
+        <a href="/treats/" aria-current="page">Treats</a>
         <a href="/journal/">Journal</a>
       </nav>
       <a class="btn btn-small header-cta" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download <span class="arrow" aria-hidden="true">↗</span></a>
       <details class="menu">
         <summary><span class="menu-icon" aria-hidden="true"></span> Menu</summary>
         <nav class="menu-panel" aria-label="Mobile navigation">
-        <a href="/#how">The app</a>
-        <a href="/#map">Coffee map</a>
-        <a href="/journal/">Journal</a>
+          <a href="/#how">The app</a>
+          <a href="/#map">Coffee map</a>
+          <a href="/treats/" aria-current="page">Treats</a>
+          <a href="/journal/">Journal</a>
           <a class="btn" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download on the App Store</a>
         </nav>
       </details>
@@ -158,18 +162,12 @@
     </section>
 
 
-    <section class="treats-claim">
-      <h2 class="h2">Own an independent café?</h2>
-      <p class="lead">You can claim your existing listing for free in the Cupd. app today.</p>
-      <a class="text-link" href="/support.html#claim-cafe"><span>How to claim your café</span> <span aria-hidden="true">→</span></a>
-    </section>
-
     <!-- CAFÉ WAITING LIST: hidden unless submissions can be saved (see waitlist.js) -->
 
     <section class="tw" id="for-cafes" aria-labelledby="tw-title" hidden>
 
       <div class="tw-intro">
-        <div class="eyebrow">for cafés</div>
+        <div class="eyebrow">For cafés · coming soon</div>
         <h2 id="tw-title" class="tw-title">For the<br>independents.</h2>
         <p class="tw-sub">Give your regulars a little something extra.</p>
         <p class="lead">We’re looking for independent cafés to be among the first to introduce Cupd. Treats.</p>
@@ -183,34 +181,34 @@
           <div class="tw-summary" id="tw-summary" role="alert" tabindex="-1" hidden></div>
 
           <div class="tw-field">
-            <label for="tw-name">contact name</label>
+            <label for="tw-name">Contact name</label>
             <input id="tw-name" name="contact_name" type="text" autocomplete="name" maxlength="100" required aria-describedby="tw-name-err">
             <p class="tw-err" id="tw-name-err" hidden></p>
           </div>
 
           <div class="tw-field">
-            <label for="tw-cafe">café name</label>
+            <label for="tw-cafe">Café name</label>
             <input id="tw-cafe" name="cafe_name" type="text" autocomplete="organization" maxlength="120" required aria-describedby="tw-cafe-err">
             <p class="tw-err" id="tw-cafe-err" hidden></p>
           </div>
 
           <div class="tw-field">
-            <label for="tw-email">email address</label>
+            <label for="tw-email">Email address</label>
             <input id="tw-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required aria-describedby="tw-email-err">
             <p class="tw-err" id="tw-email-err" hidden></p>
           </div>
 
           <div class="tw-row">
             <div class="tw-field">
-              <label for="tw-town">town / city</label>
+              <label for="tw-town">Town or city</label>
               <input id="tw-town" name="town" type="text" autocomplete="address-level2" maxlength="80" required aria-describedby="tw-town-err">
               <p class="tw-err" id="tw-town-err" hidden></p>
             </div>
 
             <div class="tw-field">
-              <label for="tw-locs">number of locations</label>
+              <label for="tw-locs">Number of locations</label>
               <select id="tw-locs" name="locations" required aria-describedby="tw-locs-err">
-                <option value="">choose</option>
+                <option value="">Choose</option>
                 <option value="1">1</option>
                 <option value="2">2</option>
                 <option value="3">3</option>
@@ -223,8 +221,8 @@
           </div>
 
           <div class="tw-field">
-            <label for="tw-prov">current loyalty provider <span class="tw-opt">(optional)</span></label>
-            <input id="tw-prov" name="loyalty_provider" type="text" maxlength="120" placeholder="e.g. paper stamp cards" aria-describedby="tw-prov-err">
+            <label for="tw-prov">Current loyalty provider <span class="tw-opt">(optional)</span></label>
+            <input id="tw-prov" name="loyalty_provider" type="text" maxlength="120" placeholder="For example, paper stamp cards" aria-describedby="tw-prov-err">
             <p class="tw-err" id="tw-prov-err" hidden></p>
           </div>
 
@@ -255,6 +253,20 @@
     </section>
 
 
+    <!-- CLAIMING: separate from Treats, free and available now -->
+
+    <section class="treats-claim" aria-labelledby="claim-title">
+      <div>
+        <p class="cafe-status">Free · available now</p>
+        <h2 class="treats-claim-title" id="claim-title">Already on Cupd.? Claim your café.</h2>
+      </div>
+      <div>
+        <p class="treats-claim-copy">Claiming your listing is separate from Treats. It’s free, it takes a few minutes in the app, and it keeps your café’s details right.</p>
+        <a class="text-link" href="/support.html#claim-cafe"><span>How to claim your café</span> <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+
+
     <!-- COMING SOON -->
 
     <section class="launch treats-launch">
@@ -268,9 +280,7 @@
         is brewing.
       </h2>
 
-      <a class="cta" href="https://apps.apple.com/gb/app/cupd/id6807595424">
-        download Cupd. on the App Store →
-      </a>
+      <a class="btn" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download Cupd. on the App Store <span class="arrow" aria-hidden="true">↗</span></a>
 
     </section>
 

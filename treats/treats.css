@@ -6,8 +6,7 @@
 
 .treats-perk {
   font-size: clamp(20px, 2.2vw, 26px);
-  font-weight: 700;
-  letter-spacing: -1px;
+  letter-spacing: -.04em;
   margin: 0 0 30px;
 }
 
@@ -134,7 +133,7 @@
 
 .treats-statement .statement-main {
   font-size: clamp(34px, 5.4vw, 70px);
-  letter-spacing: -4px;
+  letter-spacing: -.06em;
 }
 
 .treats-statement .statement-footer {
@@ -150,7 +149,7 @@
   font-size: clamp(46px, 8vw, 104px);
   font-weight: 400;
   line-height: .9;
-  letter-spacing: -6px;
+  letter-spacing: -.065em;
   max-width: none;
   margin: 0 auto 50px;
 }
@@ -176,10 +175,6 @@
     margin-bottom: 50px;
   }
 
-  .treats-statement .statement-main {
-    letter-spacing: -2px;
-  }
-
   .treats-statement .statement-footer {
     margin-top: 50px;
   }
@@ -188,26 +183,31 @@
     padding: 100px 0;
   }
 
-  .treats-launch-title {
-    letter-spacing: -3px;
-  }
-
   .treats-card {
     transform: none;
   }
 }
 
 .treats-one {
-  font-weight: 700;
+  color: var(--ink);
 }
 
-.navlinks a[aria-current="page"],
-.mobile-menu a[aria-current="page"] {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+/* ---- Claiming: a quiet row, separate from the waiting list ---- */
+.treats-claim {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  gap: 24px 80px;
+  align-items: start;
+  padding: 56px 0;
 }
-
-.treats-claim .lead { margin: 20px 0 8px; }
+.treats-claim .cafe-status { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+.treats-claim-title {
+  font-size: clamp(26px, 2.8vw, 34px);
+  line-height: 1.1;
+  letter-spacing: -.05em;
+}
+.treats-claim-copy { margin: 0 0 8px; max-width: 32em; font-size: 15px; line-height: 1.7; color: var(--ink-soft); }
+@media (max-width: 850px) { .treats-claim { grid-template-columns: 1fr; } }
 
 /* ---- For the independents: café waiting list ---- */
 
@@ -226,16 +226,14 @@
 
 .tw-title {
   font-size: clamp(40px, 4.4vw, 64px);
-  font-weight: 700;
   line-height: .92;
-  letter-spacing: -4px;
+  letter-spacing: -.06em;
   margin: 0 0 30px;
 }
 
 .tw-sub {
   font-size: clamp(18px, 2vw, 22px);
-  font-weight: 700;
-  letter-spacing: -.5px;
+  letter-spacing: -.03em;
   margin: 0 0 24px;
 }
 
@@ -269,8 +267,7 @@
 }
 
 .tw-field label {
-  font-size: 12px;
-  text-transform: lowercase;
+  font-size: 13px;
 }
 
 .tw-opt {
@@ -345,10 +342,9 @@
 
 .tw-submit {
   justify-self: start;
-  border: 0;
   font: inherit;
-  font-size: 13px;
-  padding: 17px 26px;
+  font-size: 15px;
+  padding: 0 24px;
   cursor: pointer;
 }
 
@@ -359,7 +355,7 @@
 
 .tw-privacy {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--muted);
 }
@@ -381,7 +377,7 @@
 .tw-done[hidden] { display: none; }
 .tw-done:focus { outline: none; }
 .tw-done-mark { margin: 0; font-size: 34px; line-height: 1; }
-.tw-done h3 { margin: 0; font-size: 24px; letter-spacing: -1px; }
+.tw-done h3 { margin: 0; font-size: 24px; letter-spacing: -.04em; }
 .tw-done p { margin: 0; font-size: 14px; line-height: 1.6; }
 
 @media (max-width: 850px) {
@@ -396,6 +392,6 @@
 @media (max-width: 560px) {
   .tw-panel { padding: 22px 18px; }
   .tw-row { grid-template-columns: 1fr; }
-  .tw-title { font-size: clamp(38px, 12vw, 56px); letter-spacing: -3px; }
+  .tw-title { font-size: clamp(38px, 12vw, 56px); }
   .tw-submit { justify-self: stretch; text-align: center; }
 }
