@@ -208,3 +208,194 @@
 }
 
 .treats-claim .lead { margin: 20px 0 8px; }
+
+/* ---- For the independents: café waiting list ---- */
+
+.tw {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  gap: 80px;
+  align-items: start;
+  padding: 120px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.tw[hidden] {
+  display: none;
+}
+
+.tw-title {
+  font-size: clamp(40px, 4.4vw, 64px);
+  font-weight: 700;
+  line-height: .92;
+  letter-spacing: -4px;
+  margin: 0 0 30px;
+}
+
+.tw-sub {
+  font-size: clamp(18px, 2vw, 22px);
+  font-weight: 700;
+  letter-spacing: -.5px;
+  margin: 0 0 24px;
+}
+
+.tw-free {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0;
+}
+
+.tw-panel {
+  border: 1px solid var(--ink);
+  padding: 34px;
+  background: #FBF9F4;
+}
+
+.tw-form {
+  display: grid;
+  gap: 22px;
+}
+
+.tw-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+}
+
+.tw-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tw-field label {
+  font-size: 12px;
+  text-transform: lowercase;
+}
+
+.tw-opt {
+  color: var(--muted);
+}
+
+.tw-field input,
+.tw-field select {
+  width: 100%;
+  font: inherit;
+  font-size: 16px;            /* 16px stops iOS zooming in */
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid #9C968C;
+  border-radius: 0;
+  padding: 13px 14px;
+  min-height: 50px;
+  appearance: none;
+}
+
+.tw-field select {
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+  background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  padding-right: 40px;
+}
+
+.tw-field input::placeholder {
+  color: #A39D93;
+}
+
+.tw-field input:focus,
+.tw-field select:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  border-color: var(--ink);
+}
+
+.tw-field [aria-invalid="true"] {
+  border-color: #8A2B1E;
+  box-shadow: inset 3px 0 0 #8A2B1E;
+}
+
+.tw-err {
+  margin: 0;
+  font-size: 12px;
+  color: #8A2B1E;
+}
+
+.tw-summary {
+  border-left: 3px solid #8A2B1E;
+  background: #F3E7E3;
+  padding: 14px 16px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.tw-summary p { margin: 0; }
+.tw-summary ul { margin: 6px 0 0; padding-left: 18px; }
+.tw-summary a { color: #8A2B1E; }
+.tw-summary:focus { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* the honeypot: off-screen for people, still in the form for bots */
+.tw-hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.tw-submit {
+  justify-self: start;
+  border: 0;
+  font: inherit;
+  font-size: 13px;
+  padding: 17px 26px;
+  cursor: pointer;
+}
+
+.tw-submit:disabled {
+  opacity: .6;
+  cursor: progress;
+}
+
+.tw-privacy {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.tw-devnote {
+  margin: 0;
+  font-size: 11px;
+  padding: 8px 10px;
+  background: var(--soft);
+  color: var(--muted);
+}
+
+.tw-done {
+  display: grid;
+  gap: 10px;
+  padding: 18px 0;
+}
+
+.tw-done[hidden] { display: none; }
+.tw-done:focus { outline: none; }
+.tw-done-mark { margin: 0; font-size: 34px; line-height: 1; }
+.tw-done h3 { margin: 0; font-size: 24px; letter-spacing: -1px; }
+.tw-done p { margin: 0; font-size: 14px; line-height: 1.6; }
+
+@media (max-width: 850px) {
+  .tw-title { font-size: clamp(44px, 9vw, 64px); }
+  .tw {
+    grid-template-columns: 1fr;
+    gap: 44px;
+    padding: 90px 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .tw-panel { padding: 22px 18px; }
+  .tw-row { grid-template-columns: 1fr; }
+  .tw-title { font-size: clamp(38px, 12vw, 56px); letter-spacing: -3px; }
+  .tw-submit { justify-self: stretch; text-align: center; }
+}

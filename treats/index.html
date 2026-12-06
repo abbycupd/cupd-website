@@ -35,6 +35,8 @@
 
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/treats/treats.css">
+  <script src="/treats/waitlist-config.js" defer></script>
+  <script src="/treats/waitlist.js" defer></script>
 </head>
 
 
@@ -161,6 +163,97 @@
       <p class="lead">You can claim your existing listing for free in the Cupd. app today.</p>
       <a class="text-link" href="/support.html#claim-cafe"><span>How to claim your café</span> <span aria-hidden="true">→</span></a>
     </section>
+
+    <!-- CAFÉ WAITING LIST: hidden unless submissions can be saved (see waitlist.js) -->
+
+    <section class="tw" id="for-cafes" aria-labelledby="tw-title" hidden>
+
+      <div class="tw-intro">
+        <div class="eyebrow">for cafés</div>
+        <h2 id="tw-title" class="tw-title">For the<br>independents.</h2>
+        <p class="tw-sub">Give your regulars a little something extra.</p>
+        <p class="lead">We’re looking for independent cafés to be among the first to introduce Cupd. Treats.</p>
+        <p class="tw-free">No cost and no commitment. Just tell us about your café.</p>
+      </div>
+
+      <div class="tw-panel">
+
+        <form class="tw-form" id="tw-form" novalidate>
+
+          <div class="tw-summary" id="tw-summary" role="alert" tabindex="-1" hidden></div>
+
+          <div class="tw-field">
+            <label for="tw-name">contact name</label>
+            <input id="tw-name" name="contact_name" type="text" autocomplete="name" maxlength="100" required aria-describedby="tw-name-err">
+            <p class="tw-err" id="tw-name-err" hidden></p>
+          </div>
+
+          <div class="tw-field">
+            <label for="tw-cafe">café name</label>
+            <input id="tw-cafe" name="cafe_name" type="text" autocomplete="organization" maxlength="120" required aria-describedby="tw-cafe-err">
+            <p class="tw-err" id="tw-cafe-err" hidden></p>
+          </div>
+
+          <div class="tw-field">
+            <label for="tw-email">email address</label>
+            <input id="tw-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required aria-describedby="tw-email-err">
+            <p class="tw-err" id="tw-email-err" hidden></p>
+          </div>
+
+          <div class="tw-row">
+            <div class="tw-field">
+              <label for="tw-town">town / city</label>
+              <input id="tw-town" name="town" type="text" autocomplete="address-level2" maxlength="80" required aria-describedby="tw-town-err">
+              <p class="tw-err" id="tw-town-err" hidden></p>
+            </div>
+
+            <div class="tw-field">
+              <label for="tw-locs">number of locations</label>
+              <select id="tw-locs" name="locations" required aria-describedby="tw-locs-err">
+                <option value="">choose</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4-5">4–5</option>
+                <option value="6-10">6–10</option>
+                <option value="11+">more than 10</option>
+              </select>
+              <p class="tw-err" id="tw-locs-err" hidden></p>
+            </div>
+          </div>
+
+          <div class="tw-field">
+            <label for="tw-prov">current loyalty provider <span class="tw-opt">(optional)</span></label>
+            <input id="tw-prov" name="loyalty_provider" type="text" maxlength="120" placeholder="e.g. paper stamp cards" aria-describedby="tw-prov-err">
+            <p class="tw-err" id="tw-prov-err" hidden></p>
+          </div>
+
+          <!-- Leave this empty: it catches automated sign-ups. -->
+          <div class="tw-hp" aria-hidden="true">
+            <label for="tw-website">website</label>
+            <input id="tw-website" name="website" type="text" tabindex="-1" autocomplete="off">
+          </div>
+
+          <button class="cta tw-submit" id="tw-submit" type="submit">Register your interest</button>
+
+          <p class="tw-privacy">
+            We’ll use these details only to contact you about Cupd. Treats for your café,
+            and remove them in our daily cleanup after 24 months from your last registration, or sooner if you ask.
+            <a href="/privacy.html#cafes">How we use your details</a>.
+          </p>
+
+        </form>
+
+        <div class="tw-done" id="tw-done" tabindex="-1" hidden>
+          <p class="tw-done-mark" aria-hidden="true">✓</p>
+          <h3>Thank you. You’re on the list.</h3>
+          <p>We’ll be in touch about bringing Cupd. Treats to your café. No cost and no commitment.</p>
+        </div>
+
+      </div>
+
+    </section>
+
 
     <!-- COMING SOON -->
 
