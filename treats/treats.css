@@ -1,0 +1,208 @@
+/* Treats. (draft teaser page). Builds on /styles.css; nothing here changes other pages. */
+
+.treats-hero {
+  min-height: 680px;
+}
+
+.treats-perk {
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 700;
+  letter-spacing: -1px;
+  margin: 0 0 30px;
+}
+
+.treats-hero .lead + .lead {
+  margin-top: -14px;
+}
+
+
+/* ---- The card (illustration) ---- */
+
+.treats-card-fig {
+  margin: 0;
+  justify-self: center;
+  width: min(100%, 360px);
+}
+
+.treats-card {
+  aspect-ratio: 5 / 8;
+  background: var(--ink);
+  color: var(--bg);
+  border-radius: 18px;
+  padding: 26px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 30px 70px rgba(17, 17, 17, .18);
+  transform: rotate(2deg);
+}
+
+.tc-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.tc-brand {
+  font-size: 26px;
+  letter-spacing: -1px;
+}
+
+.tc-label {
+  font-size: 11px;
+  color: #AAA49B;
+  text-transform: lowercase;
+}
+
+.tc-title {
+  margin-top: 34px;
+  font-size: 46px;
+  font-weight: 700;
+  letter-spacing: -3px;
+  line-height: 1;
+}
+
+.tc-middle {
+  margin-top: auto;
+  padding-top: 30px;
+  border-top: 1px solid rgba(245, 241, 232, .18);
+}
+
+.tc-count {
+  font-size: 54px;
+  font-weight: 700;
+  letter-spacing: -3px;
+  line-height: 1;
+}
+
+.tc-count span {
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: #AAA49B;
+}
+
+.tc-dots {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 7px;
+  margin: 20px 0 14px;
+}
+
+.tc-dots i {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1.5px solid rgba(245, 241, 232, .55);
+}
+
+.tc-dots i.on {
+  background: var(--bg);
+  border-color: var(--bg);
+}
+
+.tc-next {
+  font-size: 11px;
+  color: #AAA49B;
+}
+
+.tc-code {
+  margin-top: 28px;
+  display: flex;
+  justify-content: center;
+}
+
+/* An abstract code block, deliberately not a scannable QR. */
+.tc-qr {
+  width: 112px;
+  aspect-ratio: 1;
+  background:
+    linear-gradient(90deg, var(--ink) 50%, transparent 0) 0 0 / 16px 16px,
+    linear-gradient(var(--ink) 50%, transparent 0) 8px 0 / 16px 16px,
+    var(--bg);
+  border: 10px solid var(--bg);
+  border-radius: 4px;
+}
+
+.treats-caption {
+  margin-top: 26px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+
+/* ---- Statement and launch ---- */
+
+.treats-statement .statement-main {
+  font-size: clamp(34px, 5.4vw, 70px);
+  letter-spacing: -4px;
+}
+
+.treats-statement .statement-footer {
+  font-size: 15px;
+  color: var(--bg);
+}
+
+.treats-launch .launch-label {
+  margin-bottom: 40px;
+}
+
+.treats-launch-title {
+  font-size: clamp(46px, 8vw, 104px);
+  font-weight: 400;
+  line-height: .9;
+  letter-spacing: -6px;
+  max-width: none;
+  margin: 0 auto 50px;
+}
+
+.treats-launch .launch-contact {
+  margin-top: 34px;
+  font-size: 12px;
+}
+
+
+@media (max-width: 850px) {
+  .treats-card-fig {
+    width: min(100%, 320px);
+  }
+}
+
+@media (max-width: 560px) {
+  .treats-statement {
+    padding: 44px 26px;
+  }
+
+  .treats-statement .statement-small {
+    margin-bottom: 50px;
+  }
+
+  .treats-statement .statement-main {
+    letter-spacing: -2px;
+  }
+
+  .treats-statement .statement-footer {
+    margin-top: 50px;
+  }
+
+  .treats-launch {
+    padding: 100px 0;
+  }
+
+  .treats-launch-title {
+    letter-spacing: -3px;
+  }
+
+  .treats-card {
+    transform: none;
+  }
+}
+
+.treats-one {
+  font-weight: 700;
+}
+
+.navlinks a[aria-current="page"],
+.mobile-menu a[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
