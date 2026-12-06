@@ -5,155 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The best coffee in Belfast city centre | Cupd. Journal</title>
   <meta name="description" content="Where to get a genuinely good coffee in Belfast city centre.">
-  <style>
-:root {
-  --cream: #F5F1E8;
-  --ink: #111111;
-  --muted: #777777;
-  --line: #C9C3B9;
-}
-* { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body {
-  margin: 0;
-  background: var(--cream);
-  color: var(--ink);
-  font-family: "Courier New", Courier, monospace;
-}
-.wrap {
-  width: min(760px, calc(100% - 40px));
-  margin: 0 auto;
-}
-nav {
-  min-height: 84px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 22px;
-  border-bottom: 1px solid var(--ink);
-}
-.brand {
-  color: var(--ink);
-  text-decoration: none;
-  font-size: 28px;
-}
-.navlinks {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 16px;
-}
-.navlinks a, footer a {
-  color: var(--ink);
-  text-decoration: none;
-  font-size: 12px;
-}
-.navlinks a:hover, footer a:hover { text-decoration: underline; }
-main {
-  padding: 60px 0 90px;
-}
-.back {
-  display: inline-block;
-  margin-bottom: 34px;
-  font-size: 12px;
-  color: var(--muted);
-  text-decoration: none;
-}
-.back:hover { text-decoration: underline; }
-.eyebrow {
-  color: var(--muted);
-  font-size: 11px;
-  text-transform: lowercase;
-  margin-bottom: 12px;
-}
-h1 {
-  margin: 0 0 14px;
-  font-size: clamp(28px, 6vw, 42px);
-  font-weight: 400;
-  letter-spacing: -0.04em;
-  line-height: 1.15;
-}
-.updated {
-  margin: 0 0 40px;
-  color: var(--muted);
-  font-size: 12px;
-}
-h3 {
-  margin: 26px 0 4px;
-  font-size: 16px;
-}
-p, li {
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 15.5px;
-  line-height: 1.75;
-}
-p { margin: 8px 0 18px; }
-a { color: var(--ink); }
-.callout {
-  margin: 40px 0;
-  border: 1px solid var(--ink);
-  padding: 22px;
-}
-.cta {
-  display: inline-block;
-  margin-top: 8px;
-  font-family: "Courier New", Courier, monospace;
-  font-size: 14px;
-  color: var(--ink);
-  text-decoration: none;
-  border-bottom: 1px solid var(--ink);
-  padding-bottom: 2px;
-}
-.also {
-  margin-top: 56px;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-  font-size: 12px;
-  color: var(--muted);
-}
-.also a { color: var(--ink); }
-footer {
-  border-top: 1px solid var(--ink);
-  padding: 28px 0 40px;
-}
-.footer-inner {
-  display: flex;
-  justify-content: space-between;
-  gap: 28px;
-  align-items: flex-start;
-}
-.footer-brand { font-size: 22px; }
-.footer-tagline, .copyright {
-  color: var(--muted);
-  font-size: 11px;
-  margin-top: 7px;
-}
-.footerlinks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  justify-content: flex-end;
-}
-@media (max-width: 650px) {
-  nav { align-items: flex-start; padding: 22px 0; }
-  .navlinks { max-width: 210px; }
-  main { padding-top: 40px; }
-  .footer-inner { flex-direction: column; }
-  .footerlinks { justify-content: flex-start; }
-}
-</style>
+  <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <div class="wrap">
-    <nav>
-      <a class="brand" href="/">Cupd.</a>
-      <div class="navlinks">
-        <a href="/">home</a>
-        <a href="../journal/">journal</a>
-        <a href="../support.html">support</a>
-      </div>
-    </nav>
-    <main>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap site-header-inner">
+      <a class="brand" href="/" aria-label="Cupd. home">Cupd.</a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="/#how">The app</a>
+        <a href="/#map">Coffee map</a>
+        <a href="/journal/" aria-current="page">Journal</a>
+      </nav>
+      <a class="btn btn-small header-cta" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download <span class="arrow" aria-hidden="true">↗</span></a>
+      <details class="menu">
+        <summary><span class="menu-icon" aria-hidden="true"></span> Menu</summary>
+        <nav class="menu-panel" aria-label="Mobile navigation">
+        <a href="/#how">The app</a>
+        <a href="/#map">Coffee map</a>
+        <a href="/journal/" aria-current="page">Journal</a>
+          <a class="btn" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download on the App Store</a>
+        </nav>
+      </details>
+    </div>
+  </header>
+  <main class="doc wrap" id="main">
 
       <a class="back" href="./">← journal</a>
 
@@ -183,23 +59,22 @@ footer {
       </div>
 
     </main>
-    <footer>
-      <div class="footer-inner">
+    <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-top">
         <div>
-          <div class="footer-brand">Cupd.</div>
-          <div class="footer-tagline">coffee, captured.</div>
+          <a class="footer-brand" href="/">Cupd.</a>
+          <p class="footer-tagline">Coffee, captured.</p>
+          <a class="btn btn-small" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download Cupd. <span class="arrow" aria-hidden="true">↗</span></a>
         </div>
-        <div>
-          <div class="footerlinks">
-            <a href="https://apps.apple.com/gb/app/cupd/id6807595424">download</a>
-            <a href="../privacy.html">privacy</a>
-            <a href="../terms.html">terms</a>
-            <a href="../support.html">support</a>
-          </div>
-          <div class="copyright">© 2026 Cupd.</div>
+        <div class="footer-cols">
+          <div><h2 class="footer-h">Explore</h2><a href="/#how">The app</a><a href="/journal/">Journal</a><a href="/treats/">Treats</a><a href="/objects/">Objects preview</a></div>
+          <div><h2 class="footer-h">Help</h2><a href="/support.html">Support</a><a href="/community-guidelines.html">Community guidelines</a><a href="/delete-account.html">Delete account</a></div>
+          <div><h2 class="footer-h">Legal</h2><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></div>
         </div>
       </div>
-    </footer>
-  </div>
+      <div class="footer-bottom">© 2026 Cupd.</div>
+    </div>
+  </footer>
 </body>
 </html>
