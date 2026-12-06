@@ -1466,3 +1466,8 @@ footer {
     z-index: 1000;
   }
 }
+
+/* Keep the nav on one line between the mobile menu (≤560px) and tablet widths. */
+@media (min-width: 561px) and (max-width: 720px) {
+  .navlinks { gap: 14px; }
+}
