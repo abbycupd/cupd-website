@@ -146,7 +146,8 @@
   var MESSAGES = {
     network: 'We couldn’t reach our server, so nothing was saved. Check your connection and try again.',
     server: 'Something went wrong on our side, so nothing was saved. Please try again in a moment.',
-    rate_limited: 'Too many tries from this connection. Please try again in an hour.',
+    // Same code for the per-connection and the overall limit, so don't blame the connection.
+    rate_limited: 'We’ve had a lot of registrations in a short time, so nothing was saved just now. Please try again later, or email <a href="mailto:support@cupd.co.uk?subject=Cupd.%20Treats%20waiting%20list">support@cupd.co.uk</a> and we’ll add you.',
   };
 
   form.addEventListener('submit', function (e) {
