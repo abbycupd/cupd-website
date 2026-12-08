@@ -1,0 +1,22 @@
+{
+  "name": "Cupd. Business",
+  "short_name": "Cupd. Business",
+  "description": "Scan Cupd. Treats codes and run your café's loyalty programme. Development prototype.",
+  "id": "/business/scan/",
+  "start_url": "/business/scan/?source=homescreen",
+  "scope": "/business/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "lang": "en-GB",
+  "icons": [
+    { "src": "/business/assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/business/assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/business/assets/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Scan", "url": "/business/scan/", "icons": [{ "src": "/business/assets/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Dashboard", "url": "/business/app/", "icons": [{ "src": "/business/assets/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

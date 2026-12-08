@@ -1,0 +1,12 @@
+{
+  "name": "cupd-business-tests",
+  "private": true,
+  "type": "module",
+  "description": "Browser tests for the /business/ prototype. Run from this folder: npm install && npm test (serves the repo root on port 8765).",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
+}

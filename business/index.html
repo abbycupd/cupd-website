@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Prototype: scripts and styles from this site only, no network requests, no form posts. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<!-- LAUNCH: remove this noindex only when this page is approved for launch. -->
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#F5F1E8">
+
+<title>Cupd. Business — your loyalty scheme, our coffee community</title>
+<meta name="description" content="Digital loyalty for independent coffee shops: one universal Cupd. Treats Card for every participating café, scanned with the phone you already have. In development.">
+<link rel="canonical" href="https://cupd.co.uk/business/">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Cupd.">
+<meta property="og:title" content="Cupd. Business — your loyalty scheme, our coffee community.">
+<meta property="og:description" content="Digital loyalty for independent coffee shops: one universal Cupd. Treats Card for every participating café, scanned with the phone you already have. In development.">
+<meta property="og:url" content="https://cupd.co.uk/business/">
+<meta name="twitter:card" content="summary">
+
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/business/assets/business.css">
+<script src="/config/site.js" defer></script>
+<script src="/business/assets/config.js" defer></script>
+<script src="/business/assets/business.js" defer></script>
+</head>
+
+<body class="biz">
+<a class="skip" href="#main">skip to content</a>
+
+<div class="wrap">
+
+  <!-- NAV (identical on every business page; a test checks this) -->
+  <nav aria-label="Cupd. Business">
+    <a class="brand biz-brand" href="/business/" aria-current="page">
+      Cupd.<span class="biz-brand-sub">business</span>
+    </a>
+
+    <div class="navlinks">
+      <a href="/business/loyalty/">treats</a>
+      <a href="/business/how-it-works/">how it works</a>
+      <a href="/business/wallet/">the card</a>
+      <a href="/business/insights/">insights</a>
+      <a href="/business/pricing/">pricing</a>
+      <a href="/business/faq/">faq</a>
+      <a class="nav-signin" href="/business/login/">sign in</a>
+      <a class="nav-apply" href="/business/founding-partners/">founding partners →</a>
+    </div>
+
+    <details class="mobile-nav">
+      <summary>☰ menu</summary>
+      <div class="mobile-menu">
+        <a href="/business/" aria-current="page">Cupd. Business</a>
+        <a href="/business/loyalty/">treats</a>
+        <a href="/business/how-it-works/">how it works</a>
+        <a href="/business/wallet/">the card</a>
+        <a href="/business/insights/">insights</a>
+        <a href="/business/pricing/">pricing</a>
+        <a href="/business/faq/">faq</a>
+        <a href="/business/founding-partners/">founding partners</a>
+        <a href="/business/register-interest/">register interest</a>
+        <a href="/business/login/">sign in</a>
+        <a href="/">the Cupd. app</a>
+      </div>
+    </details>
+  </nav>
+
+  <main id="main" tabindex="-1">
+    <section class="biz-hero" aria-labelledby="hero-title">
+      <div class="biz-hero-copy">
+        <div class="eyebrow">Cupd. Business</div>
+        <h1 id="hero-title" class="biz-h1">your loyalty scheme.<br><span class="h1-sub">our coffee community.</span></h1>
+        <p class="lead">Digital stamp cards for independent coffee shops, on one Cupd. Treats Card that works at every participating café. Your regulars collect with you. Coffee lovers on Cupd. find you.</p>
+        <div class="hero-actions"><a class="cta" href="/business/founding-partners/">become a founding partner →</a><a class="text-button" href="/business/how-it-works/">how it works →</a></div>
+        <p class="biz-registered" data-registered-users hidden></p>
+        <p class="dev-note biz-hero-note">
+          <span class="dev-dot" aria-hidden="true"></span>
+          In development. Register interest to be one of the first 20 founding partner locations.
+        </p>
+      </div>
+      <!-- PASS + SCANNER DEMO -->
+      <figure class="mock pass-demo" aria-labelledby="mock-caption">
+        <div class="mock-stage pass-stage">
+
+          <!-- barista: the Cupd. Business scanner -->
+          <div class="scanner" aria-hidden="true">
+            <div class="scanner-top">
+              <span>Cupd. business · scanner</span>
+              <span>any phone</span>
+            </div>
+            <div class="scanner-body">
+              <div class="viewfinder">
+                <div class="qr" data-qr="pass"></div>
+                <i class="vf-c vf-tl"></i><i class="vf-c vf-tr"></i><i class="vf-c vf-bl"></i><i class="vf-c vf-br"></i>
+              </div>
+              <div class="scan-result">
+                <div class="scan-field"><span class="scan-k">Cupd. Treats Card</span><span class="scan-v">CP-4821-0937</span></div>
+                <div class="scan-field"><span class="scan-k">balance at your café.</span></div>
+                <div class="stamps stamps-ink" data-stamps="8" data-of="10">
+                  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="new"></i><i></i><i></i>
+                </div>
+                <div class="scan-count"><span>8 of 10</span><span>2 to a free coffee</span></div>
+                <div class="scan-actions"><span class="scan-btn">add stamp</span><span class="scan-btn scan-btn-ghost">rewards: show app code</span></div>
+                <div class="scan-toast">✓ stamp added · 7 → 8</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- customer: the pass in their phone's wallet -->
+          <div class="phone mock-phone" aria-hidden="true">
+            <div class="phone-screen wallet-screen">
+              <div class="phone-bar"><span>9:41</span><span>wallet</span></div>
+              <div class="pass-stack">
+                <div class="pass pass-branded">
+                  <span class="pass-brand">your café.</span>
+                  <span class="pass-powered">powered by Cupd.</span>
+                </div>
+                <div class="pass">
+                  <div class="pass-head"><span class="pass-logo">Cupd.</span><span class="pass-kind">Cupd. Treats Card</span></div>
+                  <div class="pass-field"><span class="pass-k">member</span><span class="pass-v">CP-4821-0937</span></div>
+                  <div class="pass-fields">
+                    <div class="pass-field"><span class="pass-k">last stamp</span><span class="pass-v">your café.</span></div>
+                    <div class="pass-field"><span class="pass-k">balance</span><span class="pass-v">8 of 10</span></div>
+                  </div>
+                  <div class="pass-code"><div class="qr" data-qr="pass"></div></div>
+                  <div class="pass-foot">works at every participating café</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <figcaption id="mock-caption" class="mock-caption">
+          <span><strong>Concept design, not live.</strong> Wallet passes and Cupd. Treats are in development. Illustrative data, not a real café or customer.</span>
+          <span>Left: a barista scans the card with the Cupd. Business scanner, a web page on the café’s own phone or tablet, and the café’s balance updates. Right: the customer’s universal Cupd. Treats Card in their phone’s wallet, with an optional café-branded pass behind it (planned).</span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <div class="manifesto-strip biz-strip" aria-hidden="true">
+      <span>found.</span>
+      <span>stamped.</span>
+      <span>rewarded.</span>
+      <span>regular.</span>
+    </div>
+
+    <section id="idea" aria-labelledby="idea-title">
+      <div class="section-number">01 / the idea</div>
+      <div class="section-split">
+        <h2 id="idea-title" data-reveal>your card.<br>their pass.<br>our community.</h2>
+        <div data-reveal>
+          <p class="lead">Paper cards get lost. Loyalty apps get deleted. A pass that works at every independent coffee shop gets used.</p>
+        </div>
+      </div>
+      <div class="feature-grid biz-features">
+        <article class="feature" data-reveal>
+          <div class="feature-number">01 <span class="tag">in development</span></div>
+          <div class="feature-bottom">
+            <h3>your loyalty scheme.</h3>
+            <p>Your stamps, your rewards, your rules. Set it up on the web in minutes.</p>
+          </div>
+        </article>
+        <article class="feature" data-reveal>
+          <div class="feature-number">02 <span class="tag">in development</span></div>
+          <div class="feature-bottom">
+            <h3>one Cupd. Treats Card.</h3>
+            <p>Customers carry one pass for every participating café, in the Cupd. app or (soon) Apple Wallet and Google Wallet.</p>
+          </div>
+        </article>
+        <article class="feature" data-reveal>
+          <div class="feature-number">03</div>
+          <div class="feature-bottom">
+            <h3>our coffee community.</h3>
+            <p>People already use Cupd. to find, rate and share good coffee. Participating cafés are easy to find.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="counter" aria-labelledby="counter-title">
+      <div class="section-number">02 / at the counter</div>
+      <div class="section-split">
+        <h2 id="counter-title" data-reveal>any phone.<br>no hardware.</h2>
+        <div data-reveal>
+          <p class="lead">Your team scans with the phone or tablet you already have.</p>
+          <p class="body-copy"><a href="/business/how-it-works/">See how it works →</a></p>
+        </div>
+      </div>
+      <div class="feature-grid biz-features">
+        <article class="feature" data-reveal>
+          <div class="feature-number">01</div>
+          <div class="feature-bottom">
+            <h3>a scanner in the browser.</h3>
+            <p>Open it, add it to the home screen, done. No staff app and nothing to connect to your till.</p>
+          </div>
+        </article>
+        <article class="feature" data-reveal>
+          <div class="feature-number">02</div>
+          <div class="feature-bottom">
+            <h3>built for a queue.</h3>
+            <p>Big buttons, one tap to stamp, undo if it’s wrong.</p>
+          </div>
+        </article>
+        <article class="feature" data-reveal>
+          <div class="feature-number">03</div>
+          <div class="feature-bottom">
+            <h3>checked every time.</h3>
+            <p>Every stamp and reward is checked by Cupd. before it counts.</p>
+          </div>
+        </article>
+        <article class="feature" data-reveal>
+          <div class="feature-number">04</div>
+          <div class="feature-bottom">
+            <h3>your team, your rules.</h3>
+            <p>Staff sign in with their own accounts. Remove access when someone leaves.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="statement biz-statement" aria-label="Cupd. Business">
+      <div class="statement-small">Cupd. Business</div>
+      <div class="statement-main" data-reveal>
+        the café on the corner.<br>
+        the regular at the counter.<br>
+        one pass for both.
+      </div>
+      <div class="statement-footer">independent coffee, rewarded.</div>
+    </section>
+
+    <section id="insights" aria-labelledby="insights-title">
+      <div class="section-number">03 / customer insights</div>
+      <div class="section-split">
+        <h2 id="insights-title" data-reveal>know your<br>regulars.</h2>
+        <div data-reveal>
+          <p class="lead">See who’s coming back, without seeing anything you shouldn’t.</p>
+          <p class="body-copy"><a href="/business/insights/">See customer insights →</a></p>
+        </div>
+      </div>
+      <div class="feature-grid biz-features">
+        <article class="feature" data-reveal>
+          <div class="feature-number">01</div>
+          <div class="feature-bottom">
+            <h3>members.</h3>
+            <p>How many customers carry your card, and how many are new this month.</p>
+          </div>
+        </article>
+        <article class="feature" data-reveal>
+          <div class="feature-number">02</div>
+          <div class="feature-bottom">
+            <h3>return visits.</h3>
+            <p>Who comes back, and when your loyal customers come in.</p>
+          </div>
+        </article>
+        <article class="feature" data-reveal>
+          <div class="feature-number">03</div>
+          <div class="feature-bottom">
+            <h3>rewards.</h3>
+            <p>Rewards redeemed and rewards waiting to be claimed.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="pricing" aria-labelledby="pricing-title">
+      <div class="section-number">04 / pricing</div>
+      <div class="section-split">
+        <h2 id="pricing-title" data-reveal>simple,<br>per location.</h2>
+        <div data-reveal>
+          <p class="lead">No hardware. No setup fee. No cut of your sales.</p>
+          <p class="body-copy">Pricing is provisional and subject to final approval. Nothing can be bought on this site yet, and you won’t be asked to pay until the pilot is ready.</p>
+          <p class="body-copy"><a href="/business/pricing/">See pricing →</a></p>
+        </div>
+      </div>
+      <div class="rate-table">
+        <div class="rate">
+          <div class="rate-name">Café profile</div>
+          <div class="rate-what">Claim your café, manage your profile, appear on the Explore map.</div>
+          <div class="rate-price" data-price="free">free</div>
+        </div>
+        <div class="rate">
+          <div class="rate-name">Founding Partner<small>first 20 participating locations</small></div>
+          <div class="rate-what">A 30-day free trial, then this price for your first 12 paid months. Everything in Standard Partner, no setup fee.</div>
+          <div class="rate-price"><span data-price="founding_partner">£9.99</span><small>/ month per location</small></div>
+        </div>
+        <div class="rate">
+          <div class="rate-name">Standard Partner</div>
+          <div class="rate-what">Digital loyalty, the universal Cupd. Treats Card with Apple Wallet and Google Wallet, custom rewards, staff accounts and QR scanning, basic analytics.</div>
+          <div class="rate-price"><span data-price="standard_partner">£19.99</span><small>/ month per location</small></div>
+        </div>
+        <div class="rate rate-proposed">
+          <div class="rate-name">Partner Plus<small>proposed, not yet available</small></div>
+          <div class="rate-what">Everything in Standard, plus café-branded Wallet passes, advanced analytics, promotional offers and multi-location management. Not on sale until these are ready.</div>
+          <div class="rate-price"><small>proposed</small><span data-price="partner_plus">£39.99</span><small>/ month per location</small></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" aria-labelledby="faq-title">
+      <div class="section-number">05 / questions</div>
+      <div class="faq-layout">
+        <h2 id="faq-title" data-reveal>good<br>questions.</h2>
+        <div class="faq">
+          <details>
+            <summary>How does it work at the counter?</summary>
+            <div class="faq-a"><p>The customer shows their Cupd. code, in the Cupd. app or (in development) their Cupd. Treats Card in Apple Wallet or Google Wallet. A member of staff scans it with the Cupd. Business scanner and taps “add stamp”. When a reward is ready, the customer shows the code in the Cupd. app and staff redeem it.</p></div>
+          </details>
+          <details>
+            <summary>Do I need an app or special hardware for my staff?</summary>
+            <div class="faq-a"><p>No. The scanner is a web page your team opens on the café’s phone or tablet, or their own, and adds to the home screen. There’s no staff app to install, no terminal to rent and nothing to connect to your till.</p></div>
+          </details>
+          <details>
+            <summary>One pass for every café: does that mean other cafés see my customers?</summary>
+            <div class="faq-a"><p>No. Each café has its own space on the card, with its own stamps and rewards. When your staff scan a customer, they see your card only, never what the customer has collected anywhere else. Other cafés never see your customers or your numbers.</p></div>
+          </details>
+          <details>
+            <summary>Is the Cupd. Treats Card in Apple Wallet available now?</summary>
+            <div class="faq-a"><p>Not yet. The universal Cupd. Treats Card, Apple Wallet and Google Wallet support, and Cupd. Treats itself are in development. The designs on this site are concepts, and we haven’t set a launch date.</p></div>
+          </details>
+          <details>
+            <summary>Does Cupd. take a percentage of my sales?</summary>
+            <div class="faq-a"><p>No. Cupd. doesn’t process your sales. The planned pricing is a flat monthly fee per location, and claiming your café is free.</p></div>
+          </details>
+          <details>
+            <summary>When does the pilot start?</summary>
+            <div class="faq-a"><p>We haven’t set a launch date. Register your interest and we’ll contact you when the pilot is ready. Registering doesn’t commit you to anything, and nothing is charged.</p></div>
+          </details>
+          <p class="body-copy"><a href="/business/faq/">All questions →</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="more" aria-labelledby="more-title">
+      <div class="section-number">06 / more from Cupd.</div>
+      <div class="section-split">
+        <h2 id="more-title" data-reveal>not a café?</h2>
+        <p class="lead" data-reveal>Roasters, brands and partners have their own ways in: <a href="/business/advertise/">advertising</a>, <a href="/business/offers/">offers</a> and <a href="/business/partners/">partnerships</a>.</p>
+      </div>
+    </section>
+
+    <section class="launch biz-launch" aria-labelledby="cta-title">
+      <div class="launch-label">founding partners / 20 locations</div>
+      <h2 id="cta-title" class="biz-cta-title">your regulars<br>are waiting.</h2>
+      <p class="launch-tagline">Be one of the first 20 founding partner locations.</p>
+      <a class="cta" href="/business/register-interest/">register interest →</a>
+      <a class="launch-contact" href="mailto:support@cupd.co.uk?subject=Cupd.%20for%20Business">or email us a question →</a>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer>
+    <div>
+      <div class="footer-brand">Cupd.</div>
+      <div class="footer-tagline">for business.</div>
+    </div>
+    <div class="footer-right">
+      <div class="footer-cols">
+        <div>
+          <span>treats</span>
+          <a href="/business/loyalty/">Cupd. Treats</a>
+          <a href="/business/how-it-works/">how it works</a>
+          <a href="/business/wallet/">the Cupd. Treats Card</a>
+          <a href="/business/insights/">customer insights</a>
+          <a href="/business/pricing/">pricing</a>
+          <a href="/business/founding-partners/">founding partners</a>
+          <a href="/business/faq/">faq</a>
+        </div>
+        <div>
+          <span>more from Cupd.</span>
+          <a href="/business/advertise/">advertising</a>
+          <a href="/business/offers/">offers</a>
+          <a href="/business/partners/">partners</a>
+          <a href="/business/apply/">get in touch</a>
+        </div>
+        <div>
+          <span>your café</span>
+          <a href="/business/login/">sign in</a>
+          <a href="/business/register-interest/">register interest</a>
+          <a href="mailto:support@cupd.co.uk?subject=Cupd.%20for%20Business">email us</a>
+        </div>
+        <div>
+          <span>Cupd.</span>
+          <a href="/">the Cupd. app</a>
+          <a href="/journal/">journal</a>
+          <a href="/privacy.html">privacy</a>
+          <a href="/terms.html">terms</a>
+          <a href="/support.html">support</a>
+        </div>
+      </div>
+      <div class="copyright">© 2026 Cupd. Prices shown are provisional. Cupd. Treats is in development.</div>
+    </div>
+  </footer>
+
+</div>
+</body>
+</html>

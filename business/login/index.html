@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<!-- Private: never index sign-in or dashboard pages, now or after launch. -->
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#F5F1E8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cupd. Business">
+<title>sign in · Cupd. Business</title>
+<link rel="manifest" href="/business/manifest.webmanifest">
+<link rel="icon" href="/business/assets/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/business/assets/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/business/assets/app/app.css">
+<script src="/business/assets/config.js" defer></script>
+<script src="/business/assets/service/fixtures-seed.js" defer></script>
+<script src="/business/assets/service/fixtures.js" defer></script>
+<script src="/business/assets/service/supabase-adapter.js" defer></script>
+<script src="/business/assets/service/service.js" defer></script>
+<script src="/business/assets/pwa.js" defer></script>
+<script src="/business/assets/app/login.js" defer></script>
+</head>
+<body class="lg-body">
+<main class="lg" id="main">
+  <div>
+    <a class="lg-brand" href="/business/">Cupd.<span class="muted"> business</span></a>
+    <h1>sign in.</h1>
+    <p class="lg-lead">Use your Cupd. account: the same email and password as the Cupd. app. Owners, managers and baristas all sign in here.</p>
+  </div>
+  <form class="lg-form" id="lg-form" novalidate>
+    <h2>your Cupd. account</h2>
+    <p class="lg-ok" id="lg-out" role="status" hidden>You’ve signed out.</p>
+    <p class="lg-err" id="lg-err" role="alert" hidden></p>
+    <div class="fld"><label for="lg-email">email</label><input type="email" id="lg-email" autocomplete="username" inputmode="email" required></div>
+    <div class="fld"><label for="lg-pw">password</label><input type="password" id="lg-pw" autocomplete="current-password" required></div>
+    <button class="btn" type="submit" id="lg-go">sign in</button>
+    <p class="note">No Cupd. account? <a href="https://apps.apple.com/gb/app/cupd/id6807595424">Get the app</a> first, then <a href="/business/register-interest/">register your interest</a>.</p>
+    <div class="lg-demo" id="lg-demo" hidden></div>
+  </form>
+</main>
+</body>
+</html>
