@@ -236,7 +236,7 @@ node dev-server.mjs           # leave running
 
 | Email | Role |
 |---|---|
-| `owner@example.com` | Owner of Halfway Coffee (2 locations) |
+| `owner@example.com` | Owner of Cupd Café (2 locations) |
 | `manager@example.com` | Manager |
 | `barista@example.com` | Barista, lands on the scanner |
 | `fern@example.com` | Owner of a second, separate business (Fern) |
@@ -244,8 +244,8 @@ node dev-server.mjs           # leave running
 
 **Codes to scan:** open `/business/scan/dev-codes/` on a laptop. It shows fictional customers' app codes (they renew every 45 s and work once), their 8-digit typed codes, and a Wallet pass. Scan them with the phone.
 
-**Phone approval (in development, not advertised).** A Treats Card in Wallet can always collect stamps. To redeem a reward from it, the customer approves on their phone (contract v1.2.0 §3a). Each café opts in on the programme page; fictional Halfway Coffee is on, Little Fern is off.
-- To try it, scan Jamie's Treats Card on the dev codes page at Halfway, then tap "ask to redeem".
+**Phone approval (in development, not advertised).** A Treats Card in Wallet can always collect stamps. To redeem a reward from it, the customer approves on their phone (contract v1.2.0 §3a). Each café opts in on the programme page; fictional Cupd Café is on, Little Fern is off.
+- To try it, scan Jamie's Treats Card on the dev codes page at Cupd Café, then tap "ask to redeem".
 - The scanner waits, and the request appears in the "customer's phone" panel at the top of the dev codes page. Approve and the scanner completes the redemption; decline or let it time out and nothing is redeemed.
 - Two tabs in one browser share the data. Two devices share it through the dev server.
 - Customers' "not me?" reports appear under transactions → customer reports, for owners and managers to reverse.

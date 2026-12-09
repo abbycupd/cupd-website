@@ -1,5 +1,5 @@
 /* A stand-in for Stripe Checkout, for the preview and the demo only.
-   With the real backend, createCheckout returns a checkout.stripe.com URL
+   With the real backend, treats-checkout returns a checkout.stripe.com URL
    and this page is never used. It accepts Stripe's public test card
    numbers and nothing else, and it never contacts Stripe. */
 (function () {
@@ -18,13 +18,14 @@
         return;
       }
       main.className = 'co';
+      var amt = new Intl.NumberFormat('en-GB', { style: 'currency', currency: r.currency || 'GBP' }).format(r.amount / 100);
       main.innerHTML =
         '<p class="co-sim">Simulated Stripe Checkout · test mode · no real payment</p>' +
         '<div class="co-grid">' +
-          '<section class="co-sum"><a class="co-back" href="/business/app/billing/?checkout=cancelled">← Cupd.</a>' +
-            '<p class="co-k">Subscribe to Cupd. Treats</p><p class="co-price">£' + (r.amount / 100).toFixed(2) + ' <span>per month</span></p>' +
-            '<dl><dt>Cupd. Treats · ' + esc(r.location_name) + '</dt><dd>£' + (r.amount / 100).toFixed(2) + '</dd><dt>Billed monthly</dt><dd></dd></dl>' +
-            '<p class="co-small">' + esc(r.business_name) + ' · ' + esc(r.address) + '</p></section>' +
+          '<section class="co-sum"><a class="co-back" href="' + esc(r.cancel_url) + '">← Cupd.</a>' +
+            '<p class="co-k">Subscribe to Cupd. Treats</p><p class="co-price">' + esc(amt) + ' <span>per month</span></p>' +
+            '<dl><dt>Cupd. Treats · ' + esc(r.cafe_name) + '</dt><dd>' + esc(amt) + '</dd><dt>Billed monthly</dt><dd></dd></dl>' +
+            '<p class="co-small">' + esc(r.cafe_name) + ' · ' + esc(r.address) + '</p></section>' +
           '<section class="co-pay"><form id="co-form" novalidate>' +
             '<label>Email<input type="email" value="' + esc(r.email) + '" readonly></label>' +
             '<label>Card number<input id="co-card" inputmode="numeric" autocomplete="off" placeholder="4242 4242 4242 4242" maxlength="23"></label>' +

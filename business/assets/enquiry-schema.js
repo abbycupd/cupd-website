@@ -22,7 +22,7 @@
   'use strict';
 
   var TYPES = [
-    ['loyalty', 'Cupd. Treats founding partner', 'For cafés: digital loyalty, from the founding partner pilot.'],
+    ['loyalty', 'Cupd. Treats', 'For cafés: the digital loyalty card. Join the waiting list.'],
     ['advertising', 'Advertising campaign', 'Featured placements and campaigns. No café needed.'],
     ['partnership', 'Brand partnership', 'Roasters, equipment brands, hospitality groups and chains.'],
     ['licensing', 'Technology and licensing', 'Integrations, licensing and white-label conversations.'],

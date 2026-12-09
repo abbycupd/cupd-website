@@ -7,7 +7,7 @@
   var RANGES = [[7, '7 days'], [28, '28 days'], [90, '90 days']];
 
   App.page({
-    id: 'analytics', title: 'Loyalty analytics', perm: 'analytics', treats: true,
+    id: 'analytics', title: 'Treats analytics', perm: 'activity.view_all', treats: true,
     render: function (ctx, el) {
       var S = ctx.S, b = ctx.business;
       var days = +(sessionStorage.getItem('cupd-biz-range') || 28);
@@ -27,9 +27,9 @@
       function load() {
         var to = Date.now(), from = new Date(to - (days - 1) * 86400000).setHours(0, 0, 0, 0);
         var body = U.$('#an-body');
-        var where = ctx.locationId ? (b.locations.filter(function (l) { return l.id === ctx.locationId; })[0] || {}).name : (b.locations.length > 1 ? 'all locations' : b.locations[0].name);
+        var where = b.name;
         U.$('#an-where').textContent = where + ' · ' + U.short(new Date(from).toISOString()) + ' to today';
-        return S.stats(b.id, { location_id: ctx.locationId, from: from, to: to }).then(function (st) {
+        return S.stats(b.id, { from: from, to: to }).then(function (st) {
           if (!st.ok) return U.error(body, st);
           var t = st.totals;
           var rows = days > 31 ? weekly(st.daily) : st.daily.map(function (d) { return Object.assign({ label: U.short(d.date) }, d); });
@@ -54,12 +54,6 @@
             U.chart({ title: 'stamped visits by hour', sub: 'When loyalty customers come in, across the period.', valueHead: 'visits', labelHead: 'hour',
               series: st.by_hour.map(function (v, hr) { return { label: String(hr).padStart(2, '0') + ':00', value: v, tip: String(hr).padStart(2, '0') + ':00–' + String(hr).padStart(2, '0') + ':59: ' + U.plural(v, 'visit') }; }).slice(6, 21) }) +
             '</div>';
-          if (!ctx.locationId && st.per_location.length > 1) {
-            h += '<section class="blk"><div class="blk-head"><h2>by location</h2><p>Same programme, same period.</p></div><div class="tbl-wrap"><table class="tbl tbl-stack"><thead><tr><th>location</th><th class="num">stamped visits</th><th class="num">stamps</th><th class="num">customers</th><th class="num">rewards</th></tr></thead><tbody>' +
-              st.per_location.sort(function (a, c) { return c.visits - a.visits; }).map(function (l) {
-                return '<tr><td class="pri wide">' + U.esc(l.name) + '</td><td class="num" data-l="visits">' + U.num(l.visits) + '</td><td class="num" data-l="stamps">' + U.num(l.stamps) + '</td><td class="num" data-l="customers">' + U.num(l.customers) + '</td><td class="num" data-l="rewards">' + U.num(l.redemptions) + '</td></tr>';
-              }).join('') + '</tbody></table></div></section>';
-          }
           if (st.per_staff && st.per_staff.length) {
             h += '<section class="blk"><div class="blk-head"><h2>by team member</h2><p>Owners only. For coaching and spotting mistakes, not targets.</p></div>' +
               U.hbars({ title: 'stamps given', rows: st.per_staff.sort(function (a, c) { return c.stamps - a.stamps; }).map(function (s) {

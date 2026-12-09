@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/cafes/assets/cafes.css">
   <link rel="stylesheet" href="/cafes/assets/preview.css">
+  <link rel="stylesheet" href="/cafes/assets/profile-form.css">
   <link rel="stylesheet" href="/cafes/assets/demo.css">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <script src="/site.js" defer></script>
@@ -26,6 +27,7 @@
   <script src="/cafes/assets/preview.js" defer></script>
   <script src="/cafes/assets/sample.js" defer></script>
   <script src="/cafes/assets/cafes.js" defer></script>
+  <script src="/cafes/assets/profile-form.js" defer></script>
   <script src="/cafes/assets/demo.js" defer></script>
 </head>
 <body>
@@ -60,7 +62,7 @@
       <section class="dm-hero" aria-labelledby="dm-title">
         <p class="kicker"><a href="/cafes/">For cafés</a> / Demo</p>
         <h1 class="h2" id="dm-title">Try it before you claim.</h1>
-        <p class="cf-lede">Run a fictional café called Halfway Coffee. Edit its page, serve a regular with Cupd. Treats, then open its dashboard. No sign-up. Nothing you do here is saved or sent anywhere.</p>
+        <p class="cf-lede">Run a fictional café called Cupd Café. Edit its page, serve a regular with Cupd. Treats, then open its dashboard. No sign-up. Nothing you do here is saved or sent anywhere.</p>
         <p class="cf-demo-flag">Demonstration · fictional café and sample data</p>
       </section>
 
@@ -75,46 +77,15 @@
         <div class="dm-grid">
           <div class="dm-editor">
             <div class="dm-head">
-              <h2>Edit Halfway Coffee</h2>
-              <p>Change anything. The phone shows how the café page looks in the Cupd. app.</p>
+              <h2>Edit Cupd Café</h2>
+              <p>This is the real profile editor. Change anything: the phone shows how the profile looks in the Cupd. app.</p>
             </div>
             <div class="dm-savebar" aria-live="polite">
-              <span class="dm-state" data-state>Published · no unpublished changes</span>
-              <span class="dm-save-actions"><button type="button" class="btn btn-small btn-ghost" data-discard disabled>Discard</button><button type="button" class="btn btn-small" data-publish disabled>Publish changes</button></span>
+              <span class="dm-state" data-state>Everything is live</span>
+              <span class="dm-save-actions"><button type="button" class="btn btn-small btn-ghost" data-discard disabled>Discard</button><button type="button" class="btn btn-small" data-publish disabled>Save and publish</button></span>
             </div>
-            <div class="dm-subtabs" role="tablist" aria-label="Profile sections">
-              <button role="tab" aria-selected="true" data-sub="story">Story</button>
-              <button role="tab" aria-selected="false" tabindex="-1" data-sub="photos">Photos</button>
-              <button role="tab" aria-selected="false" tabindex="-1" data-sub="menu">Menu</button>
-              <button role="tab" aria-selected="false" tabindex="-1" data-sub="hours">Hours</button>
-              <button role="tab" aria-selected="false" tabindex="-1" data-sub="links">Links &amp; details</button>
-            </div>
-            <div class="dm-sub" data-subpanel="story">
-              <div class="field"><label for="d-tagline">Short description</label><input type="text" id="d-tagline" maxlength="80" data-bind="tagline"><span class="count" data-count="tagline"></span><span class="hint">One line under your name. What should someone know in five seconds?</span></div>
-              <div class="field"><label for="d-story">Your story</label><textarea id="d-story" maxlength="1500" rows="8" data-bind="story"></textarea><span class="count" data-count="story"></span><span class="hint">Who you are, where your beans come from, what you bake. Long stories show a “read more” link.</span></div>
-            </div>
-            <div class="dm-sub" data-subpanel="photos" hidden>
-              <fieldset class="field dm-fs"><legend class="lbl">Cover photo</legend><div class="dm-photos" data-cover></div></fieldset>
-              <fieldset class="field dm-fs"><legend class="lbl">More photos <span class="hint">(up to 6 shown in the app)</span></legend><div class="dm-photos" data-gallery></div></fieldset>
-              <div class="field"><label for="d-upload">Try one of your own</label><input type="file" id="d-upload" accept="image/jpeg,image/png,image/webp" class="input"><span class="hint">Your photo stays on this device and disappears when you leave. In the real dashboard, new photos are checked before they appear in the app.</span></div>
-            </div>
-            <div class="dm-sub" data-subpanel="menu" hidden>
-              <div data-menu></div>
-              <button type="button" class="btn btn-small btn-ghost" data-add-section>Add a section</button>
-            </div>
-            <div class="dm-sub" data-subpanel="hours" hidden>
-              <table class="dm-hours" data-hours><caption class="visually-hidden">Opening hours</caption></table>
-              <div class="field"><label for="d-hnote">Note for customers</label><input type="text" id="d-hnote" maxlength="120" data-bind="hours_note"><span class="hint">For example, “Closed 25 and 26 December.”</span></div>
-            </div>
-            <div class="dm-sub" data-subpanel="links" hidden>
-              <div class="dm-two">
-                <div class="field"><label for="d-web">Website</label><input type="url" id="d-web" data-link="website" placeholder="https://"></div>
-                <div class="field"><label for="d-ig">Instagram</label><input type="text" id="d-ig" data-link="instagram" placeholder="@yourcafe"></div>
-                <div class="field"><label for="d-tt">TikTok</label><input type="text" id="d-tt" data-link="tiktok" placeholder="@yourcafe"></div>
-                <div class="field"><label for="d-ph">Phone</label><input type="tel" id="d-ph" data-link="phone" placeholder="028 9000 0000"></div>
-              </div>
-              <fieldset class="field dm-fs"><legend class="lbl">Details customers ask about</legend><div class="dm-checks" data-features></div></fieldset>
-            </div>
+            <p class="dm-rule">In the real dashboard, saved changes appear in the Cupd. app straight away, and photos go live as they upload. Here nothing leaves this page.</p>
+            <div data-pform></div>
           </div>
           <div class="dm-stage">
             <div class="dm-phone" data-phone></div>
@@ -184,7 +155,7 @@
           </a>
           <a class="dm-role" href="/business/app/?demo=1&amp;as=editor">
             <span class="dm-role-h">Editor <span aria-hidden="true">→</span></span>
-            <span>See what a manager can do: everything on the café page, insights and Treats rewards, but no team or billing.</span>
+            <span>See what a manager can do: the whole café profile and insights, but no team, Treats or billing.</span>
           </a>
           <a class="dm-role" href="/business/scan/?demo=1&amp;as=staff">
             <span class="dm-role-h">Treats Staff <span aria-hidden="true">→</span></span>
@@ -192,9 +163,9 @@
           </a>
         </div>
         <ul class="dm-try">
-          <li><b>Profile</b> Change the story and publish it. Add a photo and see it wait for review.</li>
+          <li><b>Profile</b> Change the story, add a photo or a menu, set late opening hours, then save and publish.</li>
           <li><b>Team</b> Invite an Editor or Treats Staff by email.</li>
-          <li><b>Billing</b> Start Treats for the Quay Road location with test card 4242 4242 4242 4242. Watch it confirm.</li>
+          <li><b>Billing</b> Start Treats for Cupd Café Quay with test card 4242 4242 4242 4242. Watch it confirm.</li>
           <li><b>Insights</b> See how many people logged a coffee at the café this month.</li>
         </ul>
       </section>

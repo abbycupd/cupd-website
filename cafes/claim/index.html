@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Claim your café | Cupd.</title>
-  <meta name="description" content="Find your café on Cupd., sign in and send your claim. We check every claim by hand. Free.">
+  <meta name="description" content="Sign in, find your café on Cupd. and send your claim. We check every claim by hand. Free.">
   <meta name="robots" content="noindex">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <link rel="canonical" href="https://cupd.co.uk/cafes/claim/">
   <meta name="theme-color" content="#F5F1E8">
@@ -15,7 +15,7 @@
   <meta property="og:locale" content="en_GB">
   <meta property="og:url" content="https://cupd.co.uk/cafes/claim/">
   <meta property="og:title" content="Claim your café on Cupd. It’s free.">
-  <meta property="og:description" content="Find your café on Cupd., sign in and send your claim. We check every claim by hand. Free.">
+  <meta property="og:description" content="Sign in, find your café on Cupd. and send your claim. We check every claim by hand. Free.">
   <meta property="og:image" content="https://cupd.co.uk/images/cafes-og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -33,6 +33,7 @@
   <script src="/business/assets/service/fixtures-seed.js" defer></script>
   <script src="/business/assets/service/fixtures.js" defer></script>
   <script src="/business/assets/service/supabase-adapter.js" defer></script>
+  <script src="/business/assets/next.js" defer></script>
   <script src="/business/assets/service/service.js" defer></script>
   <script src="/cafes/assets/claim.js" defer></script>
 </head>
@@ -73,15 +74,42 @@
 
       <div class="cl-layout">
         <ol class="cl-progress" aria-label="Steps">
-          <li data-p="find"><span>01</span>Find your café</li>
-          <li data-p="account"><span>02</span>Sign in</li>
+          <li data-p="account"><span>01</span>Sign in</li>
+          <li data-p="find"><span>02</span>Find your café</li>
           <li data-p="details"><span>03</span>Your details</li>
           <li data-p="done"><span>04</span>Sent</li>
         </ol>
 
         <div class="cl-main" aria-live="polite">
-          <!-- 1 FIND -->
-          <section class="cl-step" data-step="find" aria-labelledby="find-h">
+          <!-- 1 ACCOUNT -->
+          <section class="cl-step" data-step="account" aria-labelledby="acc-h">
+            <div data-chosen></div>
+            <h2 class="cl-h" id="acc-h">Sign in to Cupd.</h2>
+            <p class="cl-p">Use the same account as the Cupd. app, or create one. There’s no separate business account: your claim is linked to you.</p>
+            <div class="cl-switch" role="tablist" aria-label="Account">
+              <button type="button" role="tab" aria-selected="true" data-acc="signin">I have an account</button>
+              <button type="button" role="tab" aria-selected="false" data-acc="signup">Create an account</button>
+            </div>
+            <form data-signin novalidate>
+              <div class="field"><label for="si-email">Email</label><input type="email" id="si-email" autocomplete="email" required></div>
+              <div class="field"><label for="si-pw">Password</label><input type="password" id="si-pw" autocomplete="current-password" required></div>
+              <div data-err></div>
+              <button class="btn" type="submit">Sign in and continue <span class="arrow" aria-hidden="true">→</span></button>
+              <p class="cl-small"><a href="/cafes/reset/">Forgotten your password?</a> · Signed up with Apple or Google in the app? That isn’t available on the web yet: <a href="/support.html">contact us</a> and we’ll help.</p>
+            </form>
+            <form data-signup novalidate hidden>
+              <div class="field"><label for="su-name">Your name</label><input type="text" id="su-name" autocomplete="name" maxlength="60" required></div>
+              <div class="field"><label for="su-email">Email</label><input type="email" id="su-email" autocomplete="email" required></div>
+              <div class="field"><label for="su-pw">Password</label><input type="password" id="su-pw" autocomplete="new-password" minlength="8" required aria-describedby="su-pw-h"><span class="hint" id="su-pw-h">At least 8 characters.</span></div>
+              <div data-err></div>
+              <button class="btn" type="submit">Create my Cupd. account <span class="arrow" aria-hidden="true">→</span></button>
+              <p class="cl-small">By creating an account you agree to the <a href="/terms.html">terms</a> and <a href="/privacy.html">privacy notice</a>. It’s the same account you can use in the Cupd. app.</p>
+            </form>
+            <div data-check-email hidden></div>
+          </section>
+
+          <!-- 2 FIND -->
+          <section class="cl-step" data-step="find" aria-labelledby="find-h" hidden>
             <h2 class="cl-h" id="find-h">Find your café</h2>
             <form class="cl-search" data-search role="search" novalidate>
               <div class="field">
@@ -93,55 +121,17 @@
             <div data-results></div>
           </section>
 
-          <!-- 2 ACCOUNT -->
-          <section class="cl-step" data-step="account" aria-labelledby="acc-h" hidden>
-            <div data-chosen></div>
-            <h2 class="cl-h" id="acc-h">Sign in to Cupd.</h2>
-            <p class="cl-p">Use the same account as the Cupd. app, or create one. There’s no separate business account: your claim is linked to you.</p>
-            <div class="cl-social">
-              <button type="button" class="btn btn-ghost" data-social="apple">Continue with Apple</button>
-              <button type="button" class="btn btn-ghost" data-social="google">Continue with Google</button>
-            </div>
-            <div data-social-note></div>
-            <p class="cl-or"><span>or with email</span></p>
-            <div class="cl-switch" role="tablist" aria-label="Account">
-              <button type="button" role="tab" aria-selected="true" data-acc="signin">I have an account</button>
-              <button type="button" role="tab" aria-selected="false" data-acc="signup">Create an account</button>
-            </div>
-            <form data-signin novalidate>
-              <div class="field"><label for="si-email">Email</label><input type="email" id="si-email" autocomplete="email" required></div>
-              <div class="field"><label for="si-pw">Password</label><input type="password" id="si-pw" autocomplete="current-password" required></div>
-              <div data-err></div>
-              <button class="btn" type="submit">Sign in and continue <span class="arrow" aria-hidden="true">→</span></button>
-              <p class="cl-small"><a href="/support.html">Forgot your password?</a></p>
-            </form>
-            <form data-signup novalidate hidden>
-              <div class="field"><label for="su-name">Your name</label><input type="text" id="su-name" autocomplete="name" maxlength="60" required></div>
-              <div class="field"><label for="su-email">Email</label><input type="email" id="su-email" autocomplete="email" required></div>
-              <div class="field"><label for="su-pw">Password</label><input type="password" id="su-pw" autocomplete="new-password" minlength="8" required aria-describedby="su-pw-h"><span class="hint" id="su-pw-h">At least 8 characters.</span></div>
-              <div data-err></div>
-              <button class="btn" type="submit">Create account and continue <span class="arrow" aria-hidden="true">→</span></button>
-              <p class="cl-small">By creating an account you agree to the <a href="/terms.html">terms</a> and <a href="/privacy.html">privacy notice</a>. We’ll email you a link to confirm your address.</p>
-            </form>
-          </section>
-
           <!-- 3 DETAILS -->
           <section class="cl-step" data-step="details" aria-labelledby="det-h" hidden>
             <div data-chosen></div>
             <h2 class="cl-h" id="det-h">Tell us who you are</h2>
             <p class="cl-p">This helps us confirm the café is yours. We only use it to check your claim and to contact you about it.</p>
+            <div data-review></div>
             <form data-claim novalidate>
-              <div class="field"><label for="c-biz">Business name</label><input type="text" id="c-biz" maxlength="80" required autocomplete="organization"><span class="hint">As it appears on invoices or your signage.</span></div>
-              <fieldset class="field cl-roles"><legend class="lbl">Your role</legend>
-                <label class="check"><input type="radio" name="role" value="owner" checked><span>Owner</span></label>
-                <label class="check"><input type="radio" name="role" value="manager"><span>Manager</span></label>
-                <label class="check"><input type="radio" name="role" value="other"><span>Something else</span></label>
-              </fieldset>
-              <div class="field"><label for="c-email">Business email</label><input type="email" id="c-email" required autocomplete="email"><span class="hint">An address at your café’s own domain helps us verify you faster.</span></div>
-              <div class="field"><label for="c-phone">Phone <span class="hint">(optional)</span></label><input type="tel" id="c-phone" maxlength="20" autocomplete="tel"></div>
-              <div class="field"><label for="c-ev">Where can we see you’re connected to the café? <span class="hint">(optional)</span></label><input type="text" id="c-ev" maxlength="200" placeholder="Website, Instagram or Google listing"></div>
-              <div class="field"><label for="c-note">Anything else? <span class="hint">(optional)</span></label><textarea id="c-note" maxlength="500" rows="3"></textarea></div>
-              <label class="check"><input type="checkbox" id="c-confirm"><span>I own or manage this café, and I’m allowed to manage its page on Cupd.</span></label>
+              <div class="field"><label for="c-biz">Business name</label><input type="text" id="c-biz" maxlength="120" required autocomplete="organization"><span class="hint">As it appears on invoices or your signage.</span></div>
+              <div class="field"><label for="c-email">Business email</label><input type="email" id="c-email" required autocomplete="email"><span class="hint">An address at your café’s own website helps us check your claim faster.</span></div>
+              <div class="field"><label for="c-note">Anything that helps us check <span class="hint">(optional)</span></label><textarea id="c-note" maxlength="1000" rows="4" aria-describedby="c-note-h"></textarea><span class="hint" id="c-note-h">Your role, the café’s phone number, or a link to its website or Instagram. Up to 1,000 characters.</span></div>
+              <label class="check"><input type="checkbox" id="c-confirm"><span>I own or manage this café, and I’m allowed to manage its profile on Cupd.</span></label>
               <div data-err></div>
               <div class="cl-actions"><button class="btn" type="submit">Send my claim <span class="arrow" aria-hidden="true">→</span></button><button type="button" class="text-link cl-back" data-back><span>Choose another café</span></button></div>
             </form>
@@ -155,9 +145,9 @@
             <ol class="cl-next">
               <li><b>We check your details</b>A person at Cupd. compares them with the café’s public listings, and may contact the café to confirm.</li>
               <li><b>We email you</b>When it’s approved, or if we need anything else.</li>
-              <li><b>You make it yours</b>Sign in to manage your café and work through a short set-up checklist.</li>
+              <li><b>You make it yours</b>Sign in to edit your café profile and work through a short set-up checklist.</li>
             </ol>
-            <div class="cl-actions"><a class="btn" href="#status" data-to-status>Check claim status</a><a class="text-link" href="/cafes/demo/"><span>Explore the demo while you wait</span> <span aria-hidden="true">→</span></a></div>
+            <div class="cl-actions"><a class="btn" href="#status">Check claim status</a><a class="text-link" href="/cafes/demo/"><span>Try the demo while you wait</span> <span aria-hidden="true">→</span></a></div>
           </section>
         </div>
       </div>

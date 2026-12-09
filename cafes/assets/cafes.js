@@ -3,7 +3,7 @@
      - gentle reveal of sections as they scroll in (off for reduced motion)
      - [data-preview="sample"]: renders the sample café phone
      - [data-mini-demo]: the "try it" panel on /cafes/ (edit the short
-       description and cover photo, watch the café page change)
+       description and cover photo, watch the café profile change)
      - [data-price="treats"]: price text from one place
    Nothing here sends data anywhere.
    ========================================================================== */
@@ -44,7 +44,7 @@
   if (shot) {
     var n = 5, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     var drawCard = function (fresh) {
-      shot.innerHTML = P.card({ cafe: 'Halfway Coffee', stamps: n, required: 8, reward: 'Any drink', bg: '#F5F1E8', fg: '#111111', justStamped: fresh }) +
+      shot.innerHTML = P.card({ cafe: 'Cupd Café', stamps: n, required: 8, reward: 'Any drink', bg: '#F5F1E8', fg: '#111111', justStamped: fresh }) +
         '<p class="tc-caption">Sample card · ' + (n >= 8 ? 'reward ready' : n + ' of 8 stamps') + '</p>';
       P.paint(shot);
     };
@@ -66,10 +66,15 @@
     photos.innerHTML = S.photos.slice(0, 4).map(function (ph, i) {
       return '<label class="mini-ph"><input type="radio" name="mini-cover" value="' + ph.url + '"' + (i === 0 ? ' checked' : '') + '><img src="' + ph.url + '" alt=""><span>' + P.esc(ph.label) + '</span></label>';
     }).join('');
-    tag.value = p.tagline;
-    count.textContent = (80 - tag.value.length) + ' characters left';
-    tag.addEventListener('input', function () { p.tagline = tag.value; count.textContent = (80 - tag.value.length) + ' characters left'; draw(); });
-    photos.addEventListener('change', function (e) { if (e.target.name === 'mini-cover') { p.cover = e.target.value; draw(); } });
+    var MAX = 600;
+    tag.value = p.owner.description;
+    count.textContent = (MAX - tag.value.length) + ' characters left';
+    tag.addEventListener('input', function () { p.owner.description = tag.value; count.textContent = (MAX - tag.value.length) + ' characters left'; draw(); });
+    photos.addEventListener('change', function (e) {
+      if (e.target.name !== 'mini-cover') return;
+      p.media = p.media.filter(function (m) { return m.kind !== 'cover'; }).concat([{ media_id: 'mini-cover', kind: 'cover', url: e.target.value, sort: 0 }]);
+      draw();
+    });
     draw();
   }
 })();

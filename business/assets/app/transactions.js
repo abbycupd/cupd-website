@@ -9,11 +9,11 @@
   var PERIODS = [['1', 'today'], ['7', '7 days'], ['30', '30 days']];
 
   App.page({
-    id: 'transactions', title: 'Stamps & rewards', perm: 'scan', treats: true,
+    id: 'transactions', title: 'Stamps & rewards', perm: 'activity.view_own', treats: true,
     render: function (ctx, el) {
       var S = ctx.S, b = ctx.business, me = ctx.me.user.id;
-      var full = ctx.can('ledger'), auditOk = ctx.can('audit');
-      var reportsOk = ctx.can('ledger.reverse.any');
+      var full = ctx.can('activity.view_all'), auditOk = ctx.can('audit.view');
+      var reportsOk = ctx.can('loyalty.reverse_any');
       var TABS = [['ledger', 'ledger']].concat(reportsOk ? [['reports', 'customer reports']] : [], auditOk ? [['audit', 'audit log']] : []);
       var st = { type: '', period: full ? '7' : '1', search: '', cursor: null, rows: [] };
       var tab = 'ledger';
@@ -21,11 +21,11 @@
         (TABS.length > 1 ? '<div class="chips" role="tablist" aria-label="view">' + TABS.map(function (t, i) { return '<button type="button" class="chip" role="tab" data-tab="' + t[0] + '" aria-pressed="' + (i === 0) + '" aria-selected="' + (i === 0) + '">' + t[1] + (t[0] === 'reports' ? ' <span id="tx-rep-n"></span>' : '') + '</button>'; }).join('') + '</div>' :
           (full ? '' : '<p class="dev-note">Your stamps and rewards from the last 12 hours. You can undo your own entry within 15 minutes, for example a stamp added by mistake.</p>')) +
         '<div id="tx-ledger" class="blk">' +
-        '<div class="toolbar">' + (full ? '<label class="sr" for="tx-q">search</label><input class="search" id="tx-q" type="search" placeholder="customer name, username or entry #">' : '') +
+        '<div class="toolbar">' + (full ? '<label class="sr" for="tx-q">search</label><input class="search" id="tx-q" type="search" placeholder="card reference or entry #">' : '') +
         '<div class="chips" role="group" aria-label="type">' + TYPES.map(function (x) { return '<button type="button" class="chip" data-type="' + x[0] + '" aria-pressed="' + (x[0] === '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
         (full ? '<div class="chips" role="group" aria-label="period">' + PERIODS.map(function (x) { return '<button type="button" class="chip" data-per="' + x[0] + '" aria-pressed="' + (x[0] === st.period) + '">' + x[1] + '</button>'; }).join('') + '</div>' : '') +
         '</div><p class="muted" id="tx-count" aria-live="polite"></p>' +
-        '<div class="tbl-wrap"><table class="tbl tbl-stack"><caption class="sr">loyalty ledger</caption><thead><tr><th>#</th><th>when</th><th>customer</th><th>entry</th><th class="num">balance</th><th>by</th><th>where</th><th><span class="sr">actions</span></th></tr></thead><tbody id="tx-rows"></tbody></table></div>' +
+        '<div class="tbl-wrap"><table class="tbl tbl-stack"><caption class="sr">loyalty ledger</caption><thead><tr><th>#</th><th>when</th><th>card</th><th>entry</th><th class="num">balance</th><th>by</th><th>where</th><th><span class="sr">actions</span></th></tr></thead><tbody id="tx-rows"></tbody></table></div>' +
         '<div class="toolbar" id="tx-more"></div></div>' +
         (reportsOk ? '<div id="tx-reports" class="blk" hidden></div>' : '') +
         (auditOk ? '<div id="tx-audit" class="blk" hidden></div>' : '');
@@ -76,24 +76,24 @@
         if (typeof e.can_reverse === 'boolean') return e.can_reverse;   // the backend decides when it says
         if (e.type === 'reversal' || e.reversed) return false;
         var age = Date.now() - new Date(e.created_at).getTime();
-        if (ctx.can('ledger.reverse.any')) return age < 30 * 86400000;
-        return ctx.can('ledger.reverse.own') && e.staff && e.staff.id === me && age < 15 * 60000;
+        if (ctx.can('loyalty.reverse_any')) return age < 30 * 86400000;
+        return ctx.can('loyalty.reverse_own') && e.staff && e.staff.id === me && age < 15 * 60000;
       }
       function row(e) {
         var what = e.type === 'reversal' ? 'reversed #' + e.reverses_entry_id + (e.reason ? ' · “' + e.reason + '”' : '') : U.entryText(e);
         return '<tr class="' + (e.reversed ? 'is-reversed' : '') + '"><td data-l="#" class="muted">' + e.id + '</td><td data-l="">' + U.esc(U.when(e.created_at)) + '</td>' +
-          '<td class="pri wide">' + U.esc(e.customer.display_name) + '</td>' +
+          '<td class="pri wide"><span class="ref">' + U.esc(e.card_ref) + '</span></td>' +
           '<td class="wide"><span class="type type-' + e.type + '">' + U.esc(e.type === 'redeem' ? 'reward' : e.type) + '</span> ' + U.esc(what) + (e.source === 'wallet_pass' ? ' <span class="muted">· Treats Card' + (e.via === 'approval' ? ', approved on phone' : '') + '</span>' : '') + (e.reversed ? ' <span class="muted">(reversed)</span>' : '') + '</td>' +
           '<td class="num" data-l="balance">' + (e.balance_after == null ? '—' : e.balance_after) + '</td>' +
-          '<td data-l="by">' + U.esc(e.staff ? e.staff.name : '—') + '</td><td data-l="at">' + U.esc(e.location.name) + '</td>' +
-          '<td>' + (canReverse(e) ? '<button type="button" class="link-btn" data-rev="' + e.id + '">' + (ctx.can('ledger.reverse.any') ? 'reverse' : 'undo') + '</button>' : '') + '</td></tr>';
+          '<td data-l="by">' + (e.staff ? '@' + U.esc(e.staff.username) : '—') + '</td><td data-l="at">' + U.esc(e.location.name) + '</td>' +
+          '<td>' + (canReverse(e) ? '<button type="button" class="link-btn" data-rev="' + e.id + '">' + (ctx.can('loyalty.reverse_any') ? 'reverse' : 'undo') + '</button>' : '') + '</td></tr>';
       }
       function reverse(id, given, after) {
         var e = given || st.rows.filter(function (x) { return x.id === id; })[0]; if (!e) return;
         var key = S.newKey();
         U.dialog({
           title: 'reverse entry #' + id,
-          html: '<p>' + U.esc(e.customer.display_name) + ': ' + U.esc(U.entryText(e)) + ', ' + U.esc(U.when(e.created_at)) + '.</p>' +
+          html: '<p>Card ' + U.esc(e.card_ref) + ': ' + U.esc(U.entryText(e)) + ', ' + U.esc(U.when(e.created_at)) + '.</p>' +
             '<p class="muted">' + (e.type === 'stamp' ? 'This takes ' + U.plural(e.stamp_delta, 'stamp') + ' back off their card.' : e.stamp_delta == null ? 'This puts the stamps back on their card.' : 'This puts ' + U.plural(-e.stamp_delta, 'stamp') + ' back on their card.') + ' The original entry stays in the ledger, marked reversed.</p>' +
             '<div class="fld"><label for="rv-why">reason</label><input type="text" id="rv-why" maxlength="200" placeholder="e.g. stamped twice by mistake" autocomplete="off"><span class="err" id="rv-err" role="alert"></span></div>',
           buttons: [{ label: 'cancel', value: '', ghost: true }, { label: 'reverse entry', value: 'go', danger: true, validate: true }],
@@ -125,17 +125,17 @@
           if (!r.ok) return U.error(box, r);
           var n = U.$('#tx-rep-n'); if (n) n.textContent = r.reports.length ? '(' + r.reports.length + ')' : '';
           box.innerHTML = '<div class="blk-head"><h2>customer reports</h2><p>When a customer taps “not me?” on a reward redeemed from their Treats Card. Customers can’t reverse anything themselves: check it, and reverse the redemption here if it was a mistake.</p></div>' +
-            '<div class="tbl-wrap"><table class="tbl tbl-stack"><thead><tr><th>reported</th><th>customer</th><th>reward</th><th>redeemed</th><th>their note</th><th><span class="sr">actions</span></th></tr></thead><tbody>' +
+            '<div class="tbl-wrap"><table class="tbl tbl-stack"><thead><tr><th>reported</th><th>card</th><th>reward</th><th>redeemed</th><th>their note</th><th><span class="sr">actions</span></th></tr></thead><tbody>' +
             (r.reports.length ? r.reports.map(function (x) {
-              return '<tr><td data-l="">' + U.esc(U.when(x.reported_at)) + '</td><td class="pri">' + U.esc(x.customer.display_name) + '</td><td data-l="reward">' + U.esc(x.reward_name) + ' <span class="muted">#' + x.entry_id + '</span></td>' +
+              return '<tr><td data-l="">' + U.esc(U.when(x.reported_at)) + '</td><td class="pri"><span class="ref">' + U.esc(x.card_ref) + '</span></td><td data-l="reward">' + U.esc(x.reward_name) + ' <span class="muted">#' + x.entry_id + '</span></td>' +
                 '<td data-l="redeemed">' + U.esc(U.when(x.redeemed_at)) + (x.location_name ? ' · ' + U.esc(x.location_name) : '') + (x.staff_username ? ' · ' + U.esc(x.staff_username) : '') + '</td>' +
                 '<td class="wide">' + (x.note ? '“' + U.esc(x.note) + '”' : '<span class="muted">no note</span>') + '</td>' +
-                '<td>' + (x.reversed ? '<span class="muted">reversed</span>' : '<button type="button" class="link-btn" data-rrev="' + x.entry_id + '" data-name="' + U.esc(x.customer.display_name) + '" data-reward="' + U.esc(x.reward_name) + '" data-at="' + U.esc(x.redeemed_at) + '">reverse redemption</button>') + '</td></tr>';
+                '<td>' + (x.reversed ? '<span class="muted">reversed</span>' : '<button type="button" class="link-btn" data-rrev="' + x.entry_id + '" data-name="' + U.esc(x.card_ref) + '" data-reward="' + U.esc(x.reward_name) + '" data-at="' + U.esc(x.redeemed_at) + '">reverse redemption</button>') + '</td></tr>';
             }).join('') : '<tr><td colspan="6" class="tbl-empty">No open reports.</td></tr>') + '</tbody></table></div>';
           U.$$('[data-rrev]', box).forEach(function (x) {
             x.addEventListener('click', function () {
               var id = +x.getAttribute('data-rrev');
-              reverse(id, { id: id, type: 'redeem', reward_name: x.getAttribute('data-reward'), customer: { display_name: x.getAttribute('data-name') }, created_at: x.getAttribute('data-at'), stamp_delta: null }, loadReports);
+              reverse(id, { id: id, type: 'redeem', reward_name: x.getAttribute('data-reward'), card_ref: x.getAttribute('data-name'), created_at: x.getAttribute('data-at'), stamp_delta: null }, loadReports);
             });
           });
         });

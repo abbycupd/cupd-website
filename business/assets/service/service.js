@@ -43,21 +43,33 @@
 
   var MESSAGES = {
     not_signed_in: 'Please sign in again.',
+    not_authenticated: 'Please sign in again.',
     invalid_credentials: 'That email and password don’t match a Cupd. account.',
-    feature_unavailable: 'Cupd. Business isn’t switched on for this account yet.',
-    not_configured: 'Cupd. Business isn’t open yet.',
+    email_not_confirmed: 'Confirm your email first. We sent a link when you signed up.',
+    feature_unavailable: 'Café management isn’t switched on for this account yet.',
+    not_configured: 'Café management isn’t open yet.',
     network: 'You’re offline or the connection dropped. Nothing was saved. Try again.',
     server_error: 'Something went wrong on our side. Nothing was saved. Try again.',
-    forbidden: 'Your account doesn’t have access to this.',
+    forbidden: 'Your role doesn’t include this. An owner of the café can help.',
     not_found: 'We couldn’t find that.',
-    not_entitled: 'Loyalty isn’t active for this location. The owner can check the subscription.',
-    no_active_program: 'This café hasn’t set up its loyalty programme yet.',
-    program_inactive: 'The loyalty programme is paused. The owner can switch it back on.',
     rate_limited: 'Too many attempts. Wait a few minutes, then try again.',
+    invalid_range: 'Choose a date range of a year or less.',
+    invalid_search: 'Search with 60 characters or fewer.',
+    invalid_cursor: 'The list changed. Start again from the first page.',
+    invalid_filter: 'That filter isn’t available.',
+
+    /* Treats at the counter */
+    not_entitled: 'Cupd. Treats isn’t on for this café. An owner can start it from Billing.',
+    treats_paused: 'Treats has ended here, so no new stamps or members. Rewards already earned can still be redeemed until the redemption period ends.',
+    honour_period_ended: 'Treats has ended at this café and the redemption period is over. Customers keep their stamps if Treats starts again.',
+    no_active_program: 'This café hasn’t set up its Treats card yet.',
+    program_inactive: 'The Treats card is paused. An owner can switch it back on.',
     invalid_code: 'That isn’t a Cupd. code. Ask the customer to open their Cupd. Treats Card.',
     code_expired: 'That code has expired. Ask the customer to refresh it in the Cupd. app.',
     code_already_used: 'That code has just been used. Ask the customer to refresh it.',
+    code_ambiguous: 'Two codes match those digits. Ask the customer to show the QR code instead.',
     session_expired: 'That scan timed out. Scan the customer again.',
+    session_not_found: 'That scan timed out. Scan the customer again.',
     already_stamped: 'Already stamped for this scan.',
     already_redeemed: 'Already redeemed for this scan.',
     cooldown_active: 'Already stamped recently. Try again later.',
@@ -76,48 +88,79 @@
     not_reversible: 'This entry can’t be reversed.',
     already_reversed: 'This entry has already been reversed.',
     too_old: 'This entry is too old to reverse from your account.',
-    invalid_role: 'Choose a valid role.',
-    invalid_email: 'Enter an email address like name@example.com.',
-    cannot_invite_self: 'You’re already on the team.',
-    already_member: 'That person is already on the team or invited.',
+    cannot_scan_own_code: 'You can’t stamp your own card. Ask a colleague to scan it.',
+    customer_not_enabled: 'This customer isn’t in the test group yet.',
+    pass_revoked: 'That Wallet pass has been replaced. Ask the customer to open the Cupd. app.',
+    pass_wrong_business: 'That pass can’t be used here.',
+    invalid_card_ref: 'Card references are 6 letters and numbers, like K7Q2MX.',
+    invalid_idempotency_key: 'Something went wrong on our side. Nothing was saved. Try again.',
+
+    /* Treats card settings */
     invalid_colour: 'Use colours in #RRGGBB format.',
     invalid_logo: 'Use a PNG, JPEG or WebP logo under 200 KB.',
-    already_subscribed: 'Treats is already on for this location.',
-    checkout_confirming: 'We’re still confirming the last payment for this location. Give it a moment.',
+    eligible_purchases_too_long: 'Keep eligible purchases under 300 characters.',
+    terms_too_long: 'Keep the terms shorter.',
+    invalid_stamps_required: 'Choose between 3 and 20 stamps for a full card.',
+    invalid_stamps_cost: 'Each reward needs to cost between 1 stamp and a full card.',
+    invalid_reward_name: 'Give each reward a name of up to 40 characters.',
+    reward_required: 'Add at least one reward.',
+    too_many_rewards: 'Keep it to five rewards or fewer.',
+    invalid_cooldown: 'Choose a gap between stamps from the list.',
+    invalid_daily_cap: 'Choose a daily limit from the list.',
+    invalid_max_stamps_per_visit: 'Choose how many stamps one visit can give.',
+    invalid_status: 'Choose on or paused.',
+
+    /* Team */
+    invalid_role: 'Choose Owner, Editor or Treats staff.',
+    invalid_email: 'Enter an email address like name@example.com.',
+    already_member: 'That person is already on the team.',
+    already_invited: 'That email already has an invitation waiting. You can resend it from the list.',
+    last_owner: 'Every café needs at least one owner. Make someone else an owner first.',
+    cannot_change_self: 'You can’t change your own role. Ask another owner.',
+    invalid_or_expired: 'This invitation link has expired or was cancelled. Ask the café to send a new one.',
+    email_mismatch: 'This invitation was sent to a different email address. Sign in with that account, or ask the café to invite this one.',
+    email_unverified: 'Confirm your email address first, then open the invitation again.',
+
+    /* Billing */
+    already_subscribed: 'Treats is already on for this café.',
+    checkout_confirming: 'We’re still confirming the last payment for this café. Give it a moment.',
     session_closed: 'This checkout has finished. Start again from Billing.',
     card_declined: 'Your card was declined. Nothing was charged. Try another card.',
     insufficient_funds: 'Your card has insufficient funds. Nothing was charged.',
     test_card_only: 'This is test mode: use the test card 4242 4242 4242 4242.',
-    checkout_disabled: 'Cupd. Treats isn’t open for sign-up yet. Join the waiting list and we’ll tell you first.',
-    nothing_to_publish: 'There are no unpublished changes.',
-    tagline_too_long: 'Keep the short description under 80 characters.',
-    story_too_long: 'Keep your story under 1,500 characters.',
-    invalid_price: 'Prices need to be between £0 and £1,000.',
-    invalid_hours: 'Check the opening hours: each closing time needs to be after its opening time.',
-    invalid_website: 'Website addresses need to start with https://',
-    invalid_instagram: 'Enter your Instagram username, like @yourcafe.',
-    invalid_tiktok: 'Enter your TikTok username, like @yourcafe.',
-    invalid_phone: 'Enter a phone number using digits, spaces and +.',
+    checkout_disabled: 'Cupd. Treats sign-up isn’t open yet.',
+
+    /* Café profile and media */
+    version_conflict: 'Someone else saved changes while you were editing. Reload to see them, then make your change again.',
+    invalid_field: 'That part of the profile can’t be changed here.',
+    invalid_description: 'Keep the short description to 600 characters.',
+    invalid_story: 'Keep your story to 2,000 characters.',
+    invalid_website_url: 'Website addresses need to start with https:// (200 characters at most).',
+    invalid_socials: 'Social handles use letters, numbers, dots and underscores, up to 30 characters, without the @.',
+    invalid_contact_email: 'Enter an email address like hello@yourcafe.co.uk.',
+    invalid_contact_phone: 'Enter a UK phone number, like 028 9000 0000 or +44 28 9000 0000.',
+    invalid_coffee: 'Check the coffee section: every roaster and bean needs a name, and links need https://.',
+    invalid_dietary_options: 'Choose dietary options from the list.',
+    invalid_amenities: 'Choose amenities from the list.',
+    invalid_opening_hours: 'Check the opening hours: each day needs an opening and a closing time, and they can’t be the same.',
+    invalid_kind: 'That type of upload isn’t supported.',
+    invalid_mime: 'Photos need to be JPEG, PNG or WebP. Menus can also be PDFs.',
+    too_large: 'That file is too big. Photos can be up to 5 MB and PDFs up to 10 MB.',
+    quota_reached: 'You’ve reached the limit: 24 gallery photos and 10 menu files. Remove one to add another.',
+    upload_not_allowed: 'The upload took too long. Try again.',
+    invalid_caption: 'Keep captions to 140 characters.',
+
+    /* Accounts and claims */
     invalid_name: 'Enter your name.',
     weak_password: 'Use at least 8 characters for your password.',
     email_in_use: 'There’s already a Cupd. account with that email. Sign in instead.',
-    already_claimed: 'This café has already been claimed. If you run it, email support@cupd.co.uk and we’ll help.',
-    claim_exists: 'You’ve already sent a claim for this café. You can check its status below.',
-    invalid_business_name: 'Enter your business name (2 to 80 characters).',
-    confirm_required: 'Please confirm that you own or manage this café.',
-    claim_not_approved: 'This café claim is still being checked.',
-    code_ambiguous: 'Two codes match those digits. Ask the customer to show the QR code instead.',
-    cannot_scan_own_code: 'You can’t stamp your own card. Ask a colleague to scan it.',
-    customer_not_enabled: 'This customer isn’t in the test group yet. Loyalty is only open to test accounts for now.',
-    pass_revoked: 'That Wallet pass has been replaced. Ask the customer to open the Cupd. app.',
-    pass_wrong_business: 'That pass can’t be used here.',
-    eligible_purchases_too_long: 'Keep eligible purchases under 300 characters.',
-    invalid_filter: 'That filter isn’t available.',
-    invalid_search: 'Search with 60 characters or fewer.',
-    invalid_cursor: 'The list changed. Start again from the first page.',
-    invalid_range: 'Choose a shorter date range.',
-    session_not_found: 'That scan timed out. Scan the customer again.',
-    not_authenticated: 'Please sign in again.',
+    invalid_business_name: 'Enter your business name (2 to 120 characters).',
+    invalid_business_email: 'Enter a business email address like hello@yourcafe.co.uk.',
+    note_too_long: 'Keep the note to 1,000 characters.',
+    cafe_already_claimed: 'This café has already been claimed. If you run it, email support@cupd.co.uk and we’ll help.',
+    claim_already_pending: 'You’ve already sent a claim for this café. We’ll email you when it’s been checked.',
+    claim_already_approved: 'This café is already yours. Open it from My cafés.',
+    claim_rate_limited: 'You’ve sent several claims today. Try again tomorrow.',
   };
 
   function wrap(fn) {
@@ -143,12 +186,15 @@
   }
 
   var S = { mode: mode, isDevHost: isDevHost, message: function (code) { return MESSAGES[code] || MESSAGES.server_error; } };
-  ['signIn', 'signOut', 'session', 'me', 'scan', 'addStamps', 'redeem', 'reverse', 'ledger', 'recentActivity', 'auditEntries', 'stats',
-    'customers', 'customerHistory', 'programme', 'saveProgramme', 'saveBrand', 'staff', 'invite', 'updateMember', 'revokeMember',
-    'billing', 'createCheckout', 'checkoutSession', 'payCheckout', 'checkoutStatus', 'setCancel', 'updateCard', 'openPortal',
-    'profile', 'saveProfile', 'publishProfile', 'discardProfileDraft', 'markPreviewSeen', 'checklist', 'insights',
-    'searchCafes', 'cafe', 'signUp', 'submitClaim', 'myClaims', 'onboarding', 'saveOnboarding', 'joinCode', 'issuePracticeCode', 'resetPracticeCard', 'regenerateJoinCode',
-    'requestApproval', 'approvalStatus', 'completeApproval', 'setWalletApproval', 'redemptionReports'].forEach(function (op) {
+  ['signIn', 'signOut', 'session', 'me', 'features', 'scan', 'addStamps', 'redeem', 'reverse', 'ledger', 'recentActivity', 'auditEntries',
+    'stats', 'treatsSummary', 'customerHistory', 'programme', 'saveProgramme', 'saveBrand', 'joinCode', 'issuePracticeCode',
+    'resetPracticeCard', 'regenerateJoinCode', 'requestApproval', 'approvalStatus', 'completeApproval', 'setWalletApproval',
+    'redemptionReports', 'teamList', 'inviteByEmail', 'resendInvitation', 'revokeInvitation', 'setMemberRole', 'removeMember',
+    'invitationPreview', 'invitationAccept', 'invitationDecline', 'invitationAcceptMine', 'invitationDeclineMine', 'treatsPlan',
+    'treatsStatus', 'treatsCheckout', 'checkoutSession', 'payCheckout', 'treatsPortal', 'portalSetCancel', 'portalUpdateCard',
+    'profileGet', 'profileSave', 'profileHistory', 'mediaBegin', 'mediaUpload', 'mediaFinish', 'mediaUpdate', 'mediaRemove',
+    'cafePublicProfile', 'cafeInsights', 'cafeSearch', 'signUp', 'requestPasswordReset', 'updatePassword', 'submitClaim', 'myClaims',
+    'onboarding', 'saveOnboarding'].forEach(function (op) {
     S[op] = wrap(function () {
       var f = backend[op];
       return f ? f.apply(backend, arguments) : { ok: false, code: 'not_configured' };
@@ -165,7 +211,7 @@
   S.joinUrl = function (code) { return 'https://cupd.co.uk/j/' + code; };
   S.dev = mode === 'fixtures' || mode === 'demo' ? window.CupdBizFixtures.api.dev : null;
   S.demo = mode === 'demo';
-  S.exitDemo = function () { try { sessionStorage.removeItem('cupd-demo'); sessionStorage.removeItem('cupd-demo-db-v4'); sessionStorage.removeItem('cupd-biz-dev-session'); } catch (e) {} location.href = '/cafes/demo/'; };
+  S.exitDemo = function () { try { sessionStorage.removeItem('cupd-demo'); sessionStorage.removeItem('cupd-demo-db-v5'); sessionStorage.removeItem('cupd-biz-dev-session'); } catch (e) {} location.href = '/cafes/demo/'; };
   S.ready = function () { return readyPromise; };
 
   window.CupdBizService = S;

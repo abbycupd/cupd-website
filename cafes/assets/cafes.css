@@ -203,7 +203,7 @@
 @media (max-width: 720px) { .footer-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .cf-list-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(32px, 5vw, 72px); margin-bottom: clamp(40px, 5vw, 64px); }
-.cf-list-2 li:last-child { grid-column: 1 / -1; }
+#personalise .cf-note { margin: 0 0 clamp(40px, 5vw, 64px); }
 .cf-mini-demo { grid-template-columns: minmax(0, 1fr) auto; }
 .cf-mini-demo > div:first-child { max-width: 34em; }
 .mini-h { font-size: clamp(24px, 2.6vw, 34px); letter-spacing: -.05em; line-height: 1.1; margin: 18px 0 10px; }
@@ -303,3 +303,12 @@
 .tr-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tr-avail td { text-align: left; width: 12em; }
 @media (max-width: 720px) { .tr-cards .tc:nth-child(2) { transform: none; } }
+
+/* Account pages: invite, confirm, reset */
+.ac-box { max-width: 560px; display: grid; gap: 18px; padding-bottom: 72px; }
+.ac-box form { display: grid; gap: 16px; }
+.ac-card { display: grid; gap: 14px; padding: 24px; border: 1px solid var(--ink, #111); background: #FFFDF8; }
+.ac-card .cl-h { margin: 0; }
+.ac-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 14px; }
+.ac-facts dt { color: var(--muted, #6E6A63); }
+.ac-facts dd { margin: 0; overflow-wrap: anywhere; }

@@ -43,178 +43,56 @@
   var start = $('[data-tab="' + location.hash.slice(1) + '"]', mainTabs);
   if (start) showMain(start);
 
-  /* ===================================================== 01 PROFILE */
-  var published = S.profile();
-  var draft = S.profile();
-  var dirty = false;
-  var phone = $('[data-phone]');
-  var stateEl = $('[data-state]');
+  /* ===================================================== 01 PROFILE
+     The real editor (CupdProfileForm), with saving and uploads kept in
+     this page. Uploaded photos become blob: URLs only this tab can see. */
+  var F = window.CupdProfileForm;
+  var sample = S.profile();
+  var live = F.toFields(F.toWork(sample.owner)), media = sample.media.slice(), mid = 0;
+  var phone = $('[data-phone]'), stateEl = $('[data-state]');
   var pubBtn = $('[data-publish]'), discardBtn = $('[data-discard]');
-
+  var form;
+  function view() { return { cafe_name: sample.cafe_name, cafe_address: sample.cafe_address, claimed: true, stats: sample.stats, owner: form ? form.get() : live, media: media }; }
   function drawPhone() {
-    phone.innerHTML = P.cafe(draft, { label: 'Live preview of Halfway Coffee in the Cupd. app' });
+    phone.innerHTML = P.cafe(view(), { label: 'Live preview of Cupd Café in the Cupd. app' });
     P.paint(phone);
   }
   function changed() {
-    dirty = JSON.stringify(draft) !== JSON.stringify(published);
-    stateEl.textContent = dirty ? 'Saved as a draft · not published yet' : 'Published · no unpublished changes';
+    var dirty = JSON.stringify(form.get()) !== JSON.stringify(live), bad = Object.keys(form.errors()).length;
+    stateEl.textContent = bad ? 'Fix the highlighted ' + (bad === 1 ? 'field' : 'fields') + ' to save' : dirty ? 'Unsaved changes' : 'Everything is live';
     stateEl.classList.toggle('is-draft', dirty);
-    pubBtn.disabled = !dirty; discardBtn.disabled = !dirty;
+    pubBtn.disabled = !dirty || bad > 0; discardBtn.disabled = !dirty;
     drawPhone();
   }
-  pubBtn.addEventListener('click', function () {
-    published = JSON.parse(JSON.stringify(draft));
-    changed();
-    stateEl.textContent = 'Published just now · customers see this version';
-  });
-  discardBtn.addEventListener('click', function () { draft = JSON.parse(JSON.stringify(published)); fill(); changed(); });
-
-  tabs($('.dm-subtabs'), function (b, on) { $('[data-subpanel="' + b.getAttribute('data-sub') + '"]').hidden = !on; });
-
-  /* story + simple text binds */
-  function counts() {
-    $$('[data-count]').forEach(function (c) {
-      var k = c.getAttribute('data-count'), max = k === 'tagline' ? 80 : 1500;
-      c.textContent = (max - (draft[k] || '').length) + ' characters left';
-    });
+  function addMedia(kind, url, caption, name) {
+    if (kind === 'cover' || kind === 'logo') media = media.filter(function (m) { return m.kind !== kind; });
+    var group = kind === 'gallery' ? ['gallery'] : ['menu_image', 'menu_pdf'];
+    media.push({ media_id: 'demo-' + (++mid), kind: kind, url: url, caption: caption || null, file_name: name || null,
+      sort: media.filter(function (m) { return group.indexOf(m.kind) !== -1; }).length + 1 });
+    form.setMedia(media); drawPhone();
   }
-  $$('[data-bind]').forEach(function (el) {
-    el.addEventListener('input', function () { draft[el.getAttribute('data-bind')] = el.value; counts(); changed(); });
+  form = F.create($('[data-pform]'), {
+    fields: live, media: media, samples: S.photos,
+    onChange: changed,
+    upload: function (kind, pr) {
+      addMedia(kind, kind === 'menu_pdf' ? null : URL.createObjectURL(pr.blob), kind === 'menu_pdf' ? (pr.name || 'Menu').replace(/\.pdf$/i, '') : null, pr.name);
+      return Promise.resolve({ ok: true });
+    },
+    useSample: function (kind, ph) { addMedia(kind, ph.url, kind === 'gallery' ? ph.label : null); },
+    remove: function (id) { media = media.filter(function (m) { return m.media_id !== id; }); form.setMedia(media); drawPhone(); },
+    caption: function (id, text) { media.forEach(function (m) { if (m.media_id === id) m.caption = text; }); drawPhone(); },
+    move: function (id, dir) {
+      var m = media.filter(function (x) { return x.media_id === id; })[0]; if (!m) return;
+      var group = m.kind === 'gallery' ? ['gallery'] : ['menu_image', 'menu_pdf'];
+      var list = media.filter(function (x) { return group.indexOf(x.kind) !== -1; }).sort(function (a, c) { return a.sort - c.sort; });
+      var i = list.indexOf(m), j = i + dir; if (j < 0 || j >= list.length) return;
+      list.splice(i, 1); list.splice(j, 0, m); list.forEach(function (x, n) { x.sort = n + 1; });
+      form.setMedia(media); drawPhone();
+    },
   });
-
-  /* photos */
-  var uploads = [];
-  function photoList() { return S.photos.concat(uploads); }
-  function drawPhotos() {
-    $('[data-cover]').innerHTML = photoList().map(function (ph, i) {
-      return '<label class="dm-ph"><input type="radio" name="d-cover" value="' + esc(ph.url) + '"' + (draft.cover === ph.url ? ' checked' : '') + '><img src="' + esc(ph.url) + '" alt=""><span>' + esc(ph.label) + '</span></label>';
-    }).join('');
-    $('[data-gallery]').innerHTML = photoList().map(function (ph) {
-      return '<label class="dm-ph"><input type="checkbox" value="' + esc(ph.url) + '"' + (draft.photos.indexOf(ph.url) !== -1 ? ' checked' : '') + '><img src="' + esc(ph.url) + '" alt=""><span>' + esc(ph.label) + '</span></label>';
-    }).join('');
-  }
-  $('[data-cover]').addEventListener('change', function (e) { draft.cover = e.target.value; changed(); });
-  $('[data-gallery]').addEventListener('change', function () {
-    draft.photos = $$('[data-gallery] input:checked').map(function (x) { return x.value; });
-    changed();
-  });
-  $('#d-upload').addEventListener('change', function (e) {
-    var f = e.target.files && e.target.files[0];
-    if (!f || !/^image\/(jpeg|png|webp)$/.test(f.type)) return;
-    var url = URL.createObjectURL(f);
-    uploads.push({ url: url, label: 'Your photo' });
-    draft.cover = url;
-    drawPhotos(); changed();
-    e.target.value = '';
-  });
-
-  /* menu */
-  function priceText(p) { return p == null ? '' : (p / 100).toFixed(2); }
-  function drawMenu() {
-    $('[data-menu]').innerHTML = draft.menu.map(function (sec, si) {
-      return '<fieldset class="dm-sec"><legend class="visually-hidden">Menu section ' + (si + 1) + '</legend>' +
-        '<div class="field"><label for="ms-' + si + '">Section</label><input type="text" id="ms-' + si + '" maxlength="40" value="' + esc(sec.section) + '" data-ms="' + si + '"></div>' +
-        '<table class="dm-items"><thead><tr><th scope="col">Item</th><th scope="col">Price (£)</th><th scope="col">Marks</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead><tbody>' +
-        sec.items.map(function (it, ii) {
-          var id = si + '-' + ii;
-          return '<tr><td><input type="text" maxlength="60" aria-label="Item name" value="' + esc(it.name) + '" data-mi="' + id + '" data-f="name"></td>' +
-            '<td><input type="text" inputmode="decimal" aria-label="Price in pounds" value="' + esc(priceText(it.price_minor)) + '" data-mi="' + id + '" data-f="price"></td>' +
-            '<td class="dm-tags">' + ['v', 'vg', 'gf'].map(function (t) {
-              return '<label title="' + P.TAGS[t] + '"><input type="checkbox" data-mi="' + id + '" data-f="tag" value="' + t + '"' + ((it.tags || []).indexOf(t) !== -1 ? ' checked' : '') + '>' + t.toUpperCase() + '</label>';
-            }).join('') + '</td>' +
-            '<td><button type="button" class="dm-x" data-rm="' + id + '" aria-label="Remove ' + esc(it.name || 'item') + '">×</button></td></tr>';
-        }).join('') + '</tbody></table>' +
-        '<button type="button" class="text-link dm-add" data-add-item="' + si + '"><span>Add an item</span> <span aria-hidden="true">+</span></button></fieldset>';
-    }).join('');
-  }
-  var menuEl = $('[data-menu]');
-  menuEl.addEventListener('input', function (e) {
-    var t = e.target;
-    if (t.hasAttribute('data-ms')) { draft.menu[+t.getAttribute('data-ms')].section = t.value; return changed(); }
-    var mi = t.getAttribute('data-mi'); if (!mi) return;
-    var ix = mi.split('-'), it = draft.menu[+ix[0]].items[+ix[1]], f = t.getAttribute('data-f');
-    if (f === 'name') it.name = t.value;
-    if (f === 'price') {
-      var v = t.value.replace(/[£\s]/g, '');
-      var ok = v === '' || /^\d{1,3}(\.\d{1,2})?$/.test(v);
-      t.setAttribute('aria-invalid', String(!ok));
-      if (ok) it.price_minor = v === '' ? null : Math.round(parseFloat(v) * 100);
-    }
-    changed();
-  });
-  menuEl.addEventListener('change', function (e) {
-    var t = e.target; if (t.getAttribute('data-f') !== 'tag') return;
-    var ix = t.getAttribute('data-mi').split('-'), it = draft.menu[+ix[0]].items[+ix[1]];
-    it.tags = $$('[data-mi="' + ix.join('-') + '"][data-f="tag"]:checked', menuEl).map(function (x) { return x.value; });
-    changed();
-  });
-  menuEl.addEventListener('click', function (e) {
-    var rm = e.target.closest('[data-rm]'), add = e.target.closest('[data-add-item]');
-    if (rm) { var ix = rm.getAttribute('data-rm').split('-'); draft.menu[+ix[0]].items.splice(+ix[1], 1); drawMenu(); changed(); }
-    if (add) {
-      var si = +add.getAttribute('data-add-item');
-      draft.menu[si].items.push({ name: '', price_minor: null, note: '', tags: [] });
-      drawMenu(); changed();
-      var inputs = $$('[data-mi^="' + si + '-"][data-f="name"]', menuEl); inputs[inputs.length - 1].focus();
-    }
-  });
-  $('[data-add-section]').addEventListener('click', function () {
-    draft.menu.push({ section: 'New section', items: [{ name: '', price_minor: null, note: '', tags: [] }] });
-    drawMenu(); changed();
-    $('#ms-' + (draft.menu.length - 1)).select();
-  });
-
-  /* hours */
-  function drawHours() {
-    $('[data-hours]').innerHTML = '<caption class="visually-hidden">Opening hours</caption><tbody>' + P.DAYS.map(function (k) {
-      var r = draft.hours[k][0], open = !!r;
-      return '<tr><th scope="row">' + P.DAY_NAMES[k] + '</th>' +
-        '<td><label class="dm-switch"><input type="checkbox" data-open="' + k + '"' + (open ? ' checked' : '') + '> ' + (open ? 'Open' : 'Closed') + '</label></td>' +
-        '<td><label class="visually-hidden" for="h-' + k + '-a">' + P.DAY_NAMES[k] + ' opens</label><input type="time" id="h-' + k + '-a" data-time="' + k + '" data-i="0" value="' + (r ? r[0] : '08:00') + '"' + (open ? '' : ' disabled') + '></td>' +
-        '<td><label class="visually-hidden" for="h-' + k + '-b">' + P.DAY_NAMES[k] + ' closes</label><input type="time" id="h-' + k + '-b" data-time="' + k + '" data-i="1" value="' + (r ? r[1] : '17:00') + '"' + (open ? '' : ' disabled') + '></td></tr>';
-    }).join('') + '</tbody>';
-  }
-  var hoursEl = $('[data-hours]');
-  hoursEl.addEventListener('change', function (e) {
-    var t = e.target, k = t.getAttribute('data-open') || t.getAttribute('data-time');
-    if (!k) return;
-    if (t.hasAttribute('data-open')) {
-      draft.hours[k] = t.checked ? [[$('#h-' + k + '-a').value, $('#h-' + k + '-b').value]] : [];
-      drawHours();
-    } else {
-      var a = $('#h-' + k + '-a').value, b = $('#h-' + k + '-b').value;
-      var bad = !(a && b && a < b);
-      $('#h-' + k + '-b').setAttribute('aria-invalid', String(bad));
-      if (!bad) draft.hours[k] = [[a, b]];
-    }
-    changed();
-  });
-
-  /* links + features */
-  $$('[data-link]').forEach(function (el) {
-    el.addEventListener('input', function () {
-      var k = el.getAttribute('data-link'), v = el.value.trim();
-      if (k === 'instagram' || k === 'tiktok') v = v.replace(/^@/, '');
-      var ok = !v || (k === 'website' ? /^https:\/\/\S+\.\S+/.test(v) : k === 'phone' ? /^\+?[0-9 ()-]{6,20}$/.test(v) : /^[A-Za-z0-9._]{1,30}$/.test(v));
-      el.setAttribute('aria-invalid', String(!ok));
-      if (ok) { if (v) draft.links[k] = v; else delete draft.links[k]; changed(); }
-    });
-  });
-  $('[data-features]').innerHTML = S.features.map(function (f, i) {
-    return '<label class="check"><input type="checkbox" value="' + esc(f) + '" id="ft-' + i + '"><span>' + esc(f) + '</span></label>';
-  }).join('');
-  $('[data-features]').addEventListener('change', function () {
-    draft.features = $$('[data-features] input:checked').map(function (x) { return x.value; });
-    changed();
-  });
-
-  function fill() {
-    $$('[data-bind]').forEach(function (el) { el.value = draft[el.getAttribute('data-bind')] || ''; });
-    $$('[data-link]').forEach(function (el) { var k = el.getAttribute('data-link'); el.value = draft.links[k] ? (k === 'instagram' || k === 'tiktok' ? '@' : '') + draft.links[k] : ''; el.removeAttribute('aria-invalid'); });
-    $$('[data-features] input').forEach(function (x) { x.checked = draft.features.indexOf(x.value) !== -1; });
-    drawPhotos(); drawMenu(); drawHours(); counts();
-  }
-  fill(); changed();
+  pubBtn.addEventListener('click', function () { live = form.get(); changed(); stateEl.textContent = 'Saved · in the real app this is live now'; });
+  discardBtn.addEventListener('click', function () { form.set(live); changed(); });
+  changed();
 
   /* ====================================================== 02 TREATS */
   var T = {
@@ -236,7 +114,7 @@
   }
   function cardHtml() {
     var sw = SWATCHES[T.colours];
-    return P.card({ cafe: 'Halfway Coffee', stamps: T.stamps, required: T.required, reward: T.reward, bg: sw.bg, fg: sw.fg, justStamped: T.lastNew && !still });
+    return P.card({ cafe: 'Cupd Café', stamps: T.stamps, required: T.required, reward: T.reward, bg: sw.bg, fg: sw.fg, justStamped: T.lastNew && !still });
   }
   function setStage(s) {
     T.stage = s;
@@ -250,11 +128,11 @@
   function ready() { return T.stamps >= T.required; }
 
   function drawCustomer() {
-    var h = '<div class="dc-app"><div class="dc-bar"><span>‹ Halfway Coffee</span></div>';
+    var h = '<div class="dc-app"><div class="dc-bar"><span>‹ Cupd Café</span></div>';
     if (!T.joined) {
       h += '<div class="dc-body"><p class="dc-k">Cupd. Treats at this café</p><h4 class="dc-h">Collect a stamp with every visit.</h4>' +
         '<p class="dc-p">' + T.required + ' stamps → ' + esc(T.reward.toLowerCase()) + '. Free for customers.</p>' +
-        '<button type="button" class="dc-btn" data-c="join">Join Halfway Coffee’s Treats</button></div>';
+        '<button type="button" class="dc-btn" data-c="join">Join Cupd Café’s Treats</button></div>';
     } else {
       h += '<div class="dc-body">' + cardHtml();
       if (T.code && Date.now() < T.codeExp) {
@@ -274,7 +152,7 @@
   }
 
   function drawStaff() {
-    var h = '<div class="ds-app"><div class="ds-bar"><b>Cupd. Business</b><span>Halfway Coffee · Market Street</span></div>';
+    var h = '<div class="ds-app"><div class="ds-bar"><b>Cupd. Business</b><span>Cupd Café · Market Street</span></div>';
     if (!T.scanned) {
       var showing = T.joined && T.code && Date.now() < T.codeExp;
       h += '<div class="ds-view' + (showing ? ' is-ready' : '') + '"><span class="ds-frame" aria-hidden="true"></span><p>' + (showing ? 'Jamie’s code is in view' : 'Point the camera at the customer’s code') + '</p></div>' +
@@ -357,7 +235,7 @@
   /* wallet pass */
   function drawPass() {
     var el = $('[data-pass]'), sw = SWATCHES[T.colours];
-    el.innerHTML = P.pass({ cafe: 'Halfway Coffee', stamps: T.stamps, required: T.required, reward: T.reward, bg: sw.bg, fg: sw.fg, member: 'Jamie R.' });
+    el.innerHTML = P.pass({ cafe: 'Cupd Café', stamps: T.stamps, required: T.required, reward: T.reward, bg: sw.bg, fg: sw.fg, member: 'Jamie R.' });
     P.paint(el);
   }
 

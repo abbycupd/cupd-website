@@ -29,11 +29,11 @@ window.CUPD_BUSINESS = {
   stages: {
     development: 'in development',
     interest: 'taking expressions of interest',
-    pilot: 'founding partner pilot',
+    pilot: 'limited pilot',
     available: 'available now',
   },
   products: {
-    loyalty: { name: 'Cupd. Treats', path: '/business/loyalty/', stage: 'pilot' },
+    loyalty: { name: 'Cupd. Treats', path: '/treats/', stage: 'interest' },
     advertising: { name: 'Cupd. Advertising', path: '/business/advertise/', stage: 'interest' },
     offers: { name: 'Cupd. Offers', path: '/business/offers/', stage: 'development' },
     insights: { name: 'Cupd. Insights', path: '/business/insights/', stage: 'development' },
@@ -41,7 +41,7 @@ window.CUPD_BUSINESS = {
 
   /* ------------------------------------------------------------------------
      Prices. Two products only (decided 8 Dec 2026): the free café profile
-     and Cupd. Treats at £19.99 per café location per month. Proposed
+     and Cupd. Treats at £19.99 per café per month. Proposed
      catalogue codes 'free' and 'treats' (see docs/cafes/APP-INTEGRATION.md).
      Pages fill prices from here ([data-price="treats"]); the HTML carries the
      same text as a fallback and tests check they agree.
@@ -51,7 +51,7 @@ window.CUPD_BUSINESS = {
     source: 'config', // later: 'catalogue' (commercial_plans via the anon key)
     plans: {
       free: { amount: 0, status: 'active' },
-      // Cupd. Treats: one subscription per café location. Purchases stay
+      // Cupd. Treats: one subscription per café. Purchases stay
       // switched off on the live site until launch is approved
       // (billing.checkoutEnabled below); the demo and local preview simulate them.
       treats: { amount: 1999, status: 'active', interval: 'month', per_location: true },
@@ -90,7 +90,7 @@ window.CUPD_BUSINESS = {
     },
     /* Stored with each enquiry, so it is clear what was agreed to. */
     consentText: {
-      loyalty: 'I agree to Cupd. contacting me by email or phone about the Cupd. Treats founding partner pilot.',
+      loyalty: 'I agree to Cupd. contacting me by email or phone about Cupd. Treats.',
       advertising: 'I agree to Cupd. contacting me by email or phone about advertising on Cupd.',
       partnership: 'I agree to Cupd. contacting me by email or phone about a partnership with Cupd.',
       licensing: 'I agree to Cupd. contacting me by email or phone about technology and licensing with Cupd.',

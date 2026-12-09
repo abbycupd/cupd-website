@@ -1,111 +1,80 @@
-# Café management: what the website needs from the shared backend
+# Café management: website integration with contract v2.2.0
 
-For: the app agent preparing the shared integration contract.
-From: the website branch `feature/cafe-management` (not pushed). All of this runs today on fictional fixtures in `business/assets/service/fixtures.js`. The website hasn't created or changed any table, function, policy, auth setting or Stripe object.
+For: the app agent (contract owner) and whoever connects the website.
+Contract: `/Users/abby/cupd/docs/business-loyalty/api-contract-v2.md`, v2.2.0.
+Website branch: `feature/cafe-management` in `~/cupd-cafes` (not pushed). Everything runs today on fictional fixtures. The website hasn't created or changed any table, function, policy, auth setting or Stripe object.
 
 **Ground rules**
 
 - Same production Supabase project. No new project.
-- No service-role key, Stripe secret or webhook secret in the browser.
-- RLS stays on.
-- Rate limits stay.
+- Public anon key only in the browser. No service-role key, Stripe secret or webhook secret.
+- RLS stays on. Rate limits stay.
+- Connecting, the Auth redirect URLs and live payments each need Abby's approval, preview branch first.
 
 ## 1. How the website calls the backend
 
-Every page goes through one service object (`business/assets/service/service.js`). Each operation returns either `{ ok: true, ... }` or `{ ok: false, code }`, and the codes map to plain-English messages in `service.js` `MESSAGES`.
+Every page goes through one service object (`business/assets/service/service.js`). Each operation returns `{ ok: true, … }` or `{ ok: false, code }`, and the codes map to plain-English messages in `service.js` `MESSAGES`.
 
-The Supabase adapter (`supabase-adapter.js`) maps operations to RPCs by name. The adapter already maps these:
+Two backends sit behind it, with the same operation names and response shapes:
 
-- signIn, signOut, session, me
-- programme, saveProgramme, saveBrand, joinCode, regenerateJoinCode
-- ledger, recentActivity, auditEntries, stats, customers, customerHistory
-- addStamps, completeApproval, setWalletApproval, redemptionReports, issuePracticeCode, resetPracticeCard
-- updateMember, revokeMember, myClaims, onboarding, saveOnboarding
+- `fixtures.js`: the in-browser preview, used only on development hosts and in `?demo=1`
+- `supabase-adapter.js`: the real backend. Prepared and switched off. It is the only file that knows function names.
 
-**Operations that exist only in fixtures and need a contract.** Shapes are taken from the fixtures; names are suggestions.
+## 2. Operation → contract mapping (`supabase-adapter.js`)
 
-| Operation | Purpose | Suggested backend | Who may call |
-|---|---|---|---|
-| `searchCafes(q)` | Find a café to claim. Returns `results[]`: id, name, address, claimed, my_claim, cupds | `search_cafes_for_claim(q)` RPC: SECURITY DEFINER, works for anonymous users, returns public fields only, limit 8, minimum 2 characters, rate-limited | anyone |
-| `cafe(id)` | Load the preselected café from an outreach link `?cafe=` | same RPC by id | anyone |
-| `signUp(name, email, password)` | Create a Cupd. account during a claim | Supabase Auth `signUp`, with the same confirmation email flow as the app | anyone |
-| `submitClaim({cafe_id, business_name, business_email, role, phone, evidence, note, confirm})` | Send a claim | insert into `cafe_claims` (the existing RLS allows inserting your own pending claim). Needs the new columns or a JSON `details` column | signed in |
-| `myClaims()` | Claim status list. After approval it adds `business_id` and `location_id` | `get_my_cafe_claims` (exists) plus the business and location ids | signed in |
-| `profile(locationId)` | Published, draft, pending_photos, saved_at, published_at, preview_seen, stats, features | new tables, see §2 | owner, manager |
-| `saveProfile(locationId, draft)` | Save the private draft (validated server-side, see §2) | RPC | owner, manager (scoped) |
-| `publishProfile(locationId)` | Draft becomes published. New photos go to review | RPC | owner, manager (scoped) |
-| `discardProfileDraft`, `markPreviewSeen` | — | RPC | owner, manager |
-| `checklist(businessId)` | Per-location set-up steps: `{id, done, draft_only}` for story, cover, menu, hours, links, team, preview | RPC, or work it out in the client from `profile` and `staff` | owner, manager |
-| `insights(locationId)` | 28-day cupds, people, new people, rating, ratings split, want-to-try, weekly series, top drinks. **Counts under 5 come back as the threshold, never exact** | RPC over cupd posts at that café, aggregate only | owner, manager |
-| `billing(businessId)` | Per-location Treats status, current period end, cancel_at_period_end, open checkout, invoices, card summary | RPC reading `business_subscriptions` (per location) | owner only |
-| `createCheckout(locationId)` | Returns `{url}` for Stripe Checkout | Edge Function (see STRIPE.md) | owner only |
-| `checkoutStatus(sessionId)` | `open`, `complete`, `active` or `expired`. "Active" only after the webhook has been applied | RPC reading a checkout table | owner only |
-| `setCancel(locationId, bool)` | Cancel or resume at period end | Edge Function calling Stripe | owner only |
-| `openPortal(businessId)` | Stripe Customer Portal URL | Edge Function | owner only |
+| Area | Website operation | Contract |
+|---|---|---|
+| Memberships | `me` | `get_my_cafe_memberships()` + `auth.getUser()` |
+| | `features` | `get_my_features()` |
+| Team (§5) | `teamList` | `business_list_team` (the page marks your own `member_id` for "Leave") |
+| | `inviteByEmail`, `resendInvitation`, `revokeInvitation` | `business_invite_by_email`, `business_resend_invitation`, `business_revoke_invitation` |
+| | `setMemberRole`, `removeMember` | `business_set_member_role`, `business_remove_member` |
+| | `invitationPreview`, `invitationAccept`, `invitationDecline` | `invitation_preview`, `invitation_accept`, `invitation_decline` (token from `sessionStorage` `cupd.invite_token`) |
+| | `invitationAcceptMine`, `invitationDeclineMine` | `invitation_accept_mine`, `invitation_decline_mine` |
+| Claims (§6) | `cafeSearch`, `submitClaim`, `myClaims` | `cafe_search`, `submit_cafe_claim`, `get_my_cafe_claims` |
+| Profile (§7) | `profileGet`, `profileSave`, `profileHistory` | `cafe_profile_get`, `cafe_profile_save`, `cafe_profile_history` |
+| Media (§8) | `mediaBegin` → `mediaUpload` → `mediaFinish` | `cafe_media_begin_upload` → `storage.from('cafe-media').upload(path, blob, {upsert:false})` → `cafe_media_finish` |
+| | `mediaUpdate`, `mediaRemove` | `cafe_media_update`, `cafe_media_remove` |
+| Public profile (§9) | `cafePublicProfile` | `get_cafe_public_profile` |
+| Insights (§9a) | `cafeInsights` | `cafe_insights` (dates as `YYYY-MM-DD`, Europe/London) |
+| Treats (§11) | `treatsPlan` | `get_treats_plan()`; falls back to the configured price while the catalogue flag is off |
+| | `treatsStatus` | `business_treats_status` |
+| | `treatsCheckout`, `treatsPortal` | Edge Functions `treats-checkout`, `treats-portal` with `{ business_id }`. The page only follows a `https://checkout.stripe.com/` or `https://billing.stripe.com/` URL |
+| | `treatsSummary`, `customerHistory` | `business_treats_summary`, `business_member_history` (by `p_card_ref`) |
+| Counter (§11.4) | `scan`, `addStamps`, `redeem`, `reverse`, approvals, practice codes, `regenerateJoinCode` | unchanged v1 names |
+| | `ledger`, `recentActivity`, `auditEntries`, `stats`, `redemptionReports` | unchanged names; `card_ref` and `staff {user_id, username}` instead of customer fields |
+| Accounts (§2, §15) | `signIn`, `signUp`, `requestPasswordReset`, `updatePassword`, `session`, `signOut` | Supabase Auth. `emailRedirectTo` is `/cafes/confirm/`; `redirectTo` is `/cafes/reset/`. The return path is never in the email link |
 
-Preview-only operations, never built for production: `checkoutSession`, `payCheckout` and `updateCard` stand in for Stripe's hosted pages, and `S.dev.*` simulates webhooks and approvals.
+Preview-only, never called on the real backend: `checkoutSession`, `payCheckout`, `portalSetCancel`, `portalUpdateCard` (they stand in for Stripe's hosted pages) and everything under `S.dev` (simulated webhooks, approvals, emails). With the adapter they return `not_configured`.
 
-## 2. Profile data (new shared structures; the app agent leads)
+The test suite checks that the adapter has a mapping for every fixture operation, declares contract 2.2.0, holds no keys, and no longer uses v1-only names (`business_loyalty_members`, `business_invite_member`, `p_card_id`).
 
-`cafes` has no fields for story, menu, photos, hours or links. The website needs, per location (`business_locations` → `cafe_id`):
+## 3. Return paths and the invite token (§15)
 
-- **published** and **draft** copies, each with these fields:
-  - `tagline` (80 characters maximum)
-  - `story` (1500)
-  - `cover` (photo ref)
-  - `photos` (up to 12; the app shows 6)
-  - `menu`: up to 12 sections. Each section has a name (40) and up to 40 items. Each item has a name (60), `price_minor` (an integer, 0 to 100000, in pence), a note (120) and `tags` from v, vg, gf
-  - `hours`: mon to sun, each up to 3 `[open, close]` pairs in `HH:MM` with open before close
-  - `hours_note` (120) and `hours_confirmed` (true or false)
-  - `links`: website (must be https), instagram (`[A-Za-z0-9._]{1,30}`), tiktok (`{2,24}`), phone (`+?[0-9 ()-]{6,20}`), email
-  - `features`: from a fixed list, ideally a table so the app and the web share it
-- `saved_at`, `published_at`, `preview_seen`
-- **photo moderation**: new uploads go into storage (a private bucket) and wait as `pending` until a Cupd admin approves them. Only approved photos appear in the published profile. Sample photos are exempt (preview only).
-- **stats** (read-only): avg rating, cupds, people. The same numbers the app shows on the café page.
+- `business/assets/next.js` (`CupdNext`) keeps the return path in `sessionStorage` `cupd.next`. It accepts only paths that start with `/cafes/claim/`, `/cafes/invite/` or `/business/app/`, match the contract pattern on the raw string, and contain no `//`, `\`, `@`, `:`, `%` or dot segments. Anything else goes to `/business/app/`. There is no `?next=` parameter anywhere.
+- `/cafes/invite/` runs a blocking script in `<head>` that moves `#t=` into `sessionStorage` and removes it with `history.replaceState` before any other script or request. The token is deleted after accept, decline or `invalid_or_expired`.
+- Different device: no stored return path, so after sign-in My cafés lists pending invitations and claims.
 
-Draft and published both need validation in the RPC; the client validation is only for convenience. The app must read **published** only.
+## 4. CSP
 
-Open question for the app agent: one table with `published jsonb` and `draft jsonb`, or normalised `cafe_menu_sections` and `cafe_hours`? Either works for the website, provided the shape above comes back.
+Every private page currently allows `connect-src 'self'` only. There are no `*.supabase.co` wildcards (a test enforces this). To connect, after approval:
 
-## 3. Plans, entitlements and roles
+1. Vendor `@supabase/supabase-js` v2 under `business/assets/vendor/` (no CDN; `script-src 'self'`).
+2. Set `service.backend = 'supabase'` and `service.supabase = { url, anonKey }` in `business/assets/config.js`.
+3. On the private pages, change `connect-src 'self'` to `connect-src 'self' https://<ref>.supabase.co`, and add `https://<ref>.supabase.co https://lh3.googleusercontent.com` to `img-src`. No `wss`. Stripe needs no entry (top-level navigation).
+4. Abby adds the two Auth redirect URLs (`/cafes/confirm/`, `/cafes/reset/`) on the preview branch first.
 
-- **Catalogue**: `commercial_plans` becomes `free` (café management, always on once a claim is approved) and `treats` (£19.99 per location per month). Remove `standard_partner`, `founding_partner` and `partner_plus`, and `commercial_plan_reservations` with them.
-- **Per location**: `business_subscriptions` changes from per-business with `quantity` to one row per `location_id`, unique on the live state (`trialing`, `active`, `past_due`), so a location can't end up with two subscriptions.
-- **Entitlements**: a separate `cafe_management` entitlement that is granted on claim approval and never touched by billing. `treats` entitlement per location comes from subscription status (active, trialing, or past_due within grace).
-- **Feature flags**: keep `cupd_feature_flags` and test accounts. Add a `cafe_management_web` flag so the dashboard can be switched on for test accounts first.
-- **Roles**: the codes stay (`owner`, `manager`, `barista`). The website only changes their labels to Owner, Editor and Treats Staff. Permission changes needed in `business_role_permissions`:
-  - `manager` gains `profile` and `insights`, and loses `staff` (team management) and `subscription`
-  - `owner` gains `profile` and `insights`
-  - `barista` is unchanged: `scan` and `ledger.reverse.own`
-  - location-scoped members (`location_id` set) can only touch their own location's profile
+## 5. Open questions for the app agent
 
-## 4. Claim → business bridge
+1. **Programme and join code reader.** v2 has no reader for the Treats programme (rules, rewards, wallet approval) or a location's join code. The adapter reads both from v1 `get_my_businesses` for now. Is that function staying, or will there be a v2 reader (for example `business_get_program(p_business_id)`)?
+2. **`cafe_profile_get` shape.** The adapter accepts the fields flat or under `fields`, and `content_status` either per field as `{content_status, reason}` or as a string with reasons alongside. Which is it?
+3. **`stats` on `cafe_profile_get` / `get_cafe_public_profile`.** The preview shows average rating, Cupds and people on the profile. The contract doesn't list a `stats` object. Is it returned, or should the page hide that row?
+4. **Sign-up metadata.** The website sends `display_name` in `user_metadata`. Does the app's profile trigger need a username at sign-up, or does it create one?
+5. **`business_treats_summary` dates and shape.** The adapter sends `YYYY-MM-DD` and expects the fixture shape (members_total, new_members, active_members, lapsed_members, rewards_ready, redemptions, stamps_issued, progress_bands). Please confirm.
+6. **Edge Function errors.** On refusal, do `treats-checkout` and `treats-portal` return `{ code }` in the body with a non-2xx status? The adapter reads `data.code` and otherwise shows a generic error.
 
-When an admin approves a `cafe_claims` row, one transaction should:
+## 6. What the website will do once connected
 
-1. create or attach `businesses`
-2. create `business_locations` with that `cafe_id`
-3. add the claimant to `business_members` as `owner`
-4. create a blank profile row
-5. set `cafes.claimed = true` and `owner_user_id`
-
-`admin_import_v0_cafe` may already cover part of this.
-
-Already-claimed cafés and a second pending claim by the same user must be refused. The fixtures use the codes `already_claimed` and `claim_exists`.
-
-## 5. Team invites
-
-`business_invite_member(p_business_id, p_username, p_role, p_location_id)` invites by username. The website's Team page asks for an **email**, because a café owner is unlikely to know a barista's Cupd username. Two things are needed:
-
-- invite by email, for someone who already has an account
-- for someone without an account: a pending invite that's claimed on sign-up, plus an email (needs your approval before any real email is sent)
-
-## 6. Auth on the web
-
-The web login uses the same Supabase Auth as the app. Email and password work today. Before Apple and Google can be offered on the web, they need production Auth settings (redirect URLs, the Apple Services ID and the Google web client). Those need the user's approval, and the login page currently says "isn't available on the web yet". Username login could reuse `resolve-login` if wanted.
-
-## 7. What the website will do once the contract lands
-
-- Point the adapter at the agreed RPCs and functions. The operation names above stay, so pages don't change.
-- Turn on `billing.checkoutEnabled` only after the user approves live Stripe. Until then, test mode only.
-- Remove fixtures from public pages unless the public demo is approved (decision 8 in README.md).
+- Point `config.js` at the preview project (after approval) and run the same journeys against it with test accounts only.
+- Keep `billing.checkoutEnabled` false until live Stripe is approved. Test mode only before that.
+- Remove the fixtures from public pages unless the public demo is approved (decision 6 in README.md).

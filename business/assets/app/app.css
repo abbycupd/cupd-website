@@ -588,3 +588,46 @@ dialog.drawer { margin: 0 0 0 auto; height: 100vh; max-height: none; width: min(
 .co-grid > *, .co-pay label { min-width: 0; }
 .co-pay input { width: 100%; min-width: 0; }
 .co-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+
+/* Café profile v2 */
+.pf-rule { margin: -4px 0 0; font-size: 12.5px; color: var(--muted); }
+.pf-bar .pf-state.is-bad { color: #F4C2B4; }
+.pf-hidden { border: 1px solid var(--bad); background: #F6E7E2; border-radius: 10px; padding: 12px 14px; display: grid; gap: 4px; font-size: 13.5px; }
+.pf-hidden p { margin: 0; }
+.pf-hist { list-style: none; margin: 0; padding: 0; display: grid; }
+.pf-hist li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.pf-hist li .muted { white-space: nowrap; font-size: 12px; }
+.pf-edit .pfm { margin-top: 4px; }
+.ins-top { display: flex; flex-wrap: wrap; gap: 10px 16px; justify-content: space-between; align-items: center; }
+.ins-top p { margin: 0; }
+.ins-of { font-style: normal; font-size: .4em; letter-spacing: 0; color: var(--muted); margin-left: 2px; }
+
+/* Team */
+.role-set { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.role-opt { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); cursor: pointer; }
+.role-opt:has(input:checked) { border-color: var(--ink); background: #FFFDF8; }
+.role-opt input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--ink); flex: none; }
+.role-opt span { display: grid; gap: 3px; }
+.role-opt small { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.tbl-matrix td.c { text-align: center; width: 6.5em; }
+.tbl tr.is-invite td { background: rgba(233, 227, 216, .45); }
+.link-btn[disabled] { opacity: .4; cursor: not-allowed; text-decoration: none; }
+.mail-preview { border: 1px solid var(--line); background: #FFFDF8; padding: 14px 16px; display: grid; gap: 8px; }
+.mail-preview p { margin: 0; }
+.dev-only { color: var(--crema); }
+/* simulated portal */
+.co-pay.portal { display: grid; gap: 10px; align-content: start; }
+.co-pay.portal h2 { font-size: 13px; letter-spacing: 0; margin-top: 10px; color: #6B7280; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 600; }
+.co-pay.portal p { margin: 0; }
+.co-btn-ghost { background: #fff !important; color: #30313D !important; border: 1px solid #D5D7DC !important; }
+.co-err { color: #DF1B41; font-size: 13px; }
+.cu-look { display: grid; gap: 12px; max-width: 360px; }
+.cu-look input { text-transform: uppercase; letter-spacing: .18em; font-size: 20px !important; }
+.h3 { font-size: 15px; margin: 8px 0 0; }
+.ref { font-family: ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .08em; font-weight: 700; }
+.my-cafes > li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.my-cafes > li > .my-act { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
+.claims li > div { flex: 1 1 260px; display: grid; gap: 3px; }
+.claims li > div span { font-size: 12px; }
+.claim-msg { margin: 6px 0 0; font-size: 13px; padding: 8px 10px; background: var(--oat); }
+.dev-row { flex-basis: 100%; font-size: 12px; color: var(--muted); }

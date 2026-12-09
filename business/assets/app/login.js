@@ -5,26 +5,30 @@
   var S = window.CupdBizService;
   var $ = function (id) { return document.getElementById(id); };
   var DEMO = [
-    ['owner@example.com', 'Owner · Halfway Coffee, 2 locations'],
-    ['manager@example.com', 'Editor · Quay Road only'],
+    ['owner@example.com', 'Owner · Cupd Café and Cupd Café Quay'],
+    ['chris@example.com', 'Second owner · Cupd Café'],
+    ['manager@example.com', 'Editor · Cupd Café Quay'],
     ['barista@example.com', 'Treats Staff · three cafés'],
     ['fern@example.com', 'Owner · Little Fern'],
-    ['new@example.com', 'New · claim waiting for review'],
+    ['new@example.com', 'No café yet · claims and an invitation'],
   ];
 
-  function next() {
-    var n = new URLSearchParams(location.search).get('next') || '';
-    // only paths inside /business/, never another site
-    return /^\/business\/[A-Za-z0-9/_\-?=&.%]*$/.test(n) && n.indexOf('//') === -1 ? n : null;
-  }
+  /* After sign-in: the stored return path (contract §15), else by role. */
   function land(me) {
-    var n = next();
-    if (n) return location.replace(n);
+    var n = window.CupdNext.take();
+    if (n !== window.CupdNext.HOME) return location.replace(n);
     if (!me.businesses.length) return location.replace('/business/app/cafes/');
-    var dash = me.businesses.some(function (b) { return b.permissions.indexOf('dashboard') !== -1; });
+    var dash = me.businesses.some(function (b) { return b.permissions.indexOf('profile.edit') !== -1; });
     location.replace(dash ? '/business/app/' : '/business/scan/');
   }
   function err(msg) { var e = $('lg-err'); e.textContent = msg; e.hidden = !msg; }
+  /* Preview only: shows the link the confirmation email would contain. */
+  function errHtml(msg, link) {
+    err(msg);
+    if (!link) return;
+    var a = document.createElement('a'); a.href = link; a.textContent = 'Open the confirmation email (preview)';
+    var e = $('lg-err'); e.appendChild(document.createTextNode(' ')); e.appendChild(a);
+  }
 
   function init() {
     if (new URLSearchParams(location.search).get('signed-out')) $('lg-out').hidden = false;
@@ -56,7 +60,11 @@
       err('');
       var go = $('lg-go'); go.disabled = true; go.textContent = 'Signing in…';
       S.signIn(email, pw).then(function (r) {
-        if (!r.ok) { go.disabled = false; go.textContent = 'Sign in'; return err(S.message(r.code)); }
+        if (!r.ok) {
+          go.disabled = false; go.textContent = 'Sign in';
+          if (r.code === 'email_not_confirmed' && S.dev) return errHtml(S.message(r.code), S.dev.confirmLink(email));
+          return err(S.message(r.code));
+        }
         return S.me().then(function (me) {
           if (!me.ok) { go.disabled = false; go.textContent = 'Sign in'; return err(S.message(me.code)); }
           land(me);

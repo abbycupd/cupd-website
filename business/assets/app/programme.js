@@ -8,7 +8,7 @@
   var BRAND_DEFAULT = { display_name: '', logo: null, bg: '#111111', fg: '#F5F1E8', label: '#A88A63' };
 
   App.page({
-    id: 'programme', title: 'Treats rewards', perm: 'programme', treats: true, locationPicker: false,
+    id: 'programme', title: 'Treats card', perm: 'loyalty.configure', treats: true,
     render: function (ctx, el) {
       var S = ctx.S, b = ctx.business;
       return S.programme(b.id).then(function (r) {
@@ -52,8 +52,6 @@
                 '</div><span class="hint">Square PNG, JPEG or WebP, under 200 KB.</span><span class="err" id="pg-logo-err" role="alert"></span></div>' +
               '<div class="colours">' + colour('pg-bg', 'card', brand.bg) + colour('pg-fg', 'text', brand.fg) + colour('pg-lb', 'accent', brand.label) + '</div>' +
               '<p class="contrast" id="pg-contrast" aria-live="polite"></p>') +
-            sec('locations', 'The programme runs at every participating location. Per-location programmes may come later.',
-              '<dl class="facts">' + r.locations.map(function (l) { return '<dt>' + U.esc(l.name) + '</dt><dd>' + (l.entitled ? '<span class="status">loyalty active</span>' : '<span class="status status-off">not covered by a plan</span>') + '</dd>'; }).join('') + '</dl>') +
             (edit ? '<div class="savebar" id="pg-save" hidden><span id="pg-save-msg">Unsaved changes</span><span class="toolbar"><button type="button" class="btn btn-small btn-ghost" id="pg-undo">discard</button><button type="submit" class="btn btn-small" id="pg-submit">save programme</button></span></div>' : '') +
           '</form>' +
           '<aside class="preview" aria-label="preview in the Cupd. app"><div class="pv-phone"><div class="pv-screen" id="pv"></div></div><p class="pv-cap">Preview of your card in the Cupd. app. Illustration only; the app is updated separately.</p></aside>' +

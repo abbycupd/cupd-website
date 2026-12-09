@@ -2,7 +2,7 @@
    Cupd. Business: dashboard shell
    --------------------------------------------------------------------------
    Sign-in check, role-aware navigation (rail on laptops, tab bar on
-   phones), business and location pickers, and small shared helpers.
+   phones), café switcher, and small shared helpers.
    Pages register with CupdBizApp.page({...}); all data comes from
    CupdBizService.
    ========================================================================== */
@@ -11,22 +11,25 @@
 
   var S = window.CupdBizService;
   var BIZ_KEY = 'cupd-biz-business';
-  /* Café management is free; the Treats group needs a Treats subscription
-     for at least one location; Account is owner-only billing plus your cafés. */
+  /* One café per membership (contract §4). Café pages need profile.edit
+     (Owner, Editor); the Treats group needs loyalty permissions and a café
+     that has had Treats; Billing is billing.view (Owner). */
+  var DASH = 'profile.edit';
   var NAV = [
-    { id: 'overview', label: 'Overview', href: '/business/app/', perm: 'dashboard', group: 'Café' },
-    { id: 'profile', label: 'Café profile', href: '/business/app/profile/', perm: 'profile', group: 'Café' },
-    { id: 'insights', label: 'Insights', href: '/business/app/insights/', perm: 'insights', group: 'Café' },
-    { id: 'staff', label: 'Team', href: '/business/app/staff/', perm: 'staff', group: 'Café' },
-    { id: 'onboarding', label: 'Set-up checklist', href: '/business/app/onboarding/', perm: 'profile', group: 'Café' },
-    { id: 'programme', label: 'Rewards', href: '/business/app/programme/', perm: 'programme', group: 'Treats', treats: true },
-    { id: 'customers', label: 'Members', href: '/business/app/customers/', perm: 'customers', group: 'Treats', treats: true },
-    { id: 'transactions', label: 'Stamps & rewards', href: '/business/app/transactions/', perm: 'scan', group: 'Treats', treats: true },
-    { id: 'analytics', label: 'Loyalty analytics', href: '/business/app/analytics/', perm: 'analytics', group: 'Treats', treats: true },
-    { id: 'billing', label: 'Billing', href: '/business/app/billing/', perm: 'subscription', group: 'Account' },
+    { id: 'overview', label: 'Overview', href: '/business/app/', perm: DASH, group: 'Café' },
+    { id: 'profile', label: 'Café profile', href: '/business/app/profile/', perm: 'profile.edit', group: 'Café' },
+    { id: 'insights', label: 'Insights', href: '/business/app/insights/', perm: 'insights.view', group: 'Café' },
+    { id: 'staff', label: 'Team', href: '/business/app/staff/', perm: 'team.manage', group: 'Café' },
+    { id: 'onboarding', label: 'Set-up checklist', href: '/business/app/onboarding/', perm: 'profile.edit', group: 'Café' },
+    { id: 'programme', label: 'Treats card', href: '/business/app/programme/', perm: 'loyalty.configure', group: 'Treats', treats: true },
+    { id: 'customers', label: 'Members', href: '/business/app/customers/', perm: 'activity.view_all', group: 'Treats', treats: true },
+    { id: 'transactions', label: 'Stamps & rewards', href: '/business/app/transactions/', perm: 'activity.view_own', group: 'Treats', treats: true },
+    { id: 'analytics', label: 'Treats analytics', href: '/business/app/analytics/', perm: 'activity.view_all', group: 'Treats', treats: true },
+    { id: 'billing', label: 'Billing', href: '/business/app/billing/', perm: 'billing.view', group: 'Account' },
     { id: 'cafes', label: 'My cafés', href: '/business/app/cafes/', perm: null, group: 'Account' },
   ];
-  var ROLE = { owner: 'Owner', manager: 'Editor', barista: 'Treats Staff' };
+  var STAFF_PAGES = ['loyalty.scan', 'activity.view_own'];
+  var ROLE = { owner: 'Owner', editor: 'Editor', barista: 'Treats Staff' };
 
 
   /* ------------------------------------------------------------- helpers */
@@ -35,7 +38,13 @@
   U.$ = function (sel, root) { return (root || document).querySelector(sel); };
   U.$$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   U.num = function (n) { return n == null ? '—' : Number(n).toLocaleString('en-GB'); };
-  U.money = function (p) { if (p === 0) return 'free'; return '£' + (p % 100 === 0 ? String(p / 100) : (p / 100).toFixed(2)); };
+  /* Prices come from the server with their currency (contract §11): never assume pounds. */
+  U.money = function (p, cur) {
+    if (p === 0) return 'free';
+    try { return new Intl.NumberFormat('en-GB', { style: 'currency', currency: cur || 'GBP', minimumFractionDigits: p % 100 === 0 ? 0 : 2 }).format(p / 100); }
+    catch (e) { return (p / 100).toFixed(2) + ' ' + (cur || ''); }
+  };
+  U.treatsPrice = function () { var t = ((window.CUPD_BUSINESS || {}).pricing || {}).plans; t = t && t.treats; return U.money2(t ? t.amount : 1999, t && t.currency); };
   U.date = function (iso) { return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
   U.short = function (iso) { return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
   U.time = function (iso) { return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
@@ -57,9 +66,11 @@
 
   U.planName = function (c) { return { free: 'Café profile (free)', treats: 'Cupd. Treats' }[c] || c; };
   U.role = function (r) { return ROLE[r] || r; };
-  U.money2 = function (p) { return '£' + (p / 100).toFixed(2); };
+  U.money2 = function (p, cur) {
+    try { return new Intl.NumberFormat('en-GB', { style: 'currency', currency: cur || 'GBP' }).format(p / 100); } catch (e) { return (p / 100).toFixed(2) + ' ' + (cur || ''); }
+  };
   U.statusPill = function (s) {
-    var m = { trialing: ['trial', ''], active: ['active', ''], past_due: ['payment failed', ' status-bad'], canceled: ['ended', ' status-off'], none: ['off', ' status-off'] }[s] || [s, ''];
+    var m = { active: ['on', ''], past_due: ['payment problem', ' status-bad'], honour: ['ended · redeem only', ' status-warn'], paused: ['ended', ' status-off'], none: ['off', ' status-off'] }[s] || [s, ''];
     return '<span class="status' + m[1] + '">' + U.esc(m[0]) + '</span>';
   };
 
@@ -144,30 +155,29 @@
   function start() {
     if (S.mode === 'unavailable') { document.body.innerHTML = '<main class="lg"><p>Cupd. Business isn’t open yet.</p></main>'; return; }
     S.ready().then(function () { return S.session(); }).then(function (s) {
-      if (!s.ok || !s.user) { location.replace('/business/login/?next=' + encodeURIComponent(location.pathname + location.search)); return; }
+      if (!s.ok || !s.user) { location.replace(window.CupdNext ? window.CupdNext.loginUrl(location.pathname + location.search) : '/business/login/'); return; }
       return S.me().then(function (me) {
         if (!me.ok) { chrome(null); var c = U.$('#ap-content'); U.error(c, me); return; }
         ctx.me = me;
-        var withDash = me.businesses.filter(function (b) { return b.permissions.indexOf('dashboard') !== -1; });
+        var withDash = me.businesses.filter(function (b) { return b.permissions.indexOf(DASH) !== -1; });
         if (!me.businesses.length || def.id === 'cafes') {
           if (!me.businesses.length && def.id !== 'cafes') { location.replace('/business/app/cafes/'); return; }
-          ctx.business = me.businesses[0] || null; chrome(ctx.business); return render();
+          ctx.business = me.businesses[0] || null; if (ctx.business) ctx.locationId = ctx.business.location_id; chrome(ctx.business); return render();
         }
-        // baristas: the scanner and their own recent stamps only
-        if (!withDash.length && def.perm !== 'scan') { location.replace('/business/scan/'); return; }
-        var pool = def.perm === 'scan' ? me.businesses : withDash;
+        var staffPage = STAFF_PAGES.indexOf(def.perm) !== -1;
+        // Treats Staff only: the scanner and their own recent stamps
+        if (!withDash.length && !staffPage) { location.replace('/business/scan/'); return; }
+        var pool = staffPage ? me.businesses : withDash;
         var saved = localStorage.getItem(BIZ_KEY);
         ctx.business = pool.filter(function (b) { return b.id === saved; })[0] || pool[0];
         if (def.perm && ctx.business.permissions.indexOf(def.perm) === -1) {
           var alt = pool.filter(function (b) { return b.permissions.indexOf(def.perm) !== -1; })[0];
-          if (!alt) { chrome(ctx.business); U.$('#ap-content').innerHTML = '<div class="empty">Your role doesn’t include ' + U.esc(def.title) + '. Ask the owner if you need it.</div>'; return; }
+          if (!alt) { chrome(ctx.business); U.$('#ap-content').innerHTML = '<div class="empty">Your role at ' + U.esc(ctx.business.name) + ' doesn’t include ' + U.esc(def.title) + '. An owner of the café can change your role.</div>'; return; }
           ctx.business = alt;
         }
-        ctx.locationId = localStorage.getItem('cupd-biz-loc:' + ctx.business.id) || null;
-        if (ctx.locationId && !ctx.business.locations.some(function (l) { return l.id === ctx.locationId; })) ctx.locationId = null;
-        if (ctx.business.location_scope) ctx.locationId = ctx.business.location_scope;
+        ctx.locationId = ctx.business.location_id;
         chrome(ctx.business);
-        if (def.treats && !ctx.business.locations.some(function (l) { return l.entitled; }) && !hasTreatsHistory()) return treatsLocked();
+        if (def.treats && treatsState() === 'none') return treatsLocked();
         render();
       });
     });
@@ -175,12 +185,13 @@
 
   /* Treats pages stay readable after Treats ends (history is kept), but a
      café that has never had Treats sees what it is instead. */
-  function hasTreatsHistory() { return ctx.business.locations.some(function (l) { return l.treats_status && l.treats_status !== 'none'; }); }
+  function treatsState() { return ctx.business && ctx.business.treats ? ctx.business.treats.state : 'none'; }
+  ctx.treatsState = treatsState;
   function treatsLocked() {
-    var owner = can('subscription');
+    var owner = can('billing.manage');
     U.$('#ap-content').innerHTML = '<section class="lock"><p class="lock-k">Cupd. Treats · optional</p><h2>Treats isn’t on for ' + U.esc(ctx.business.name) + ' yet.</h2>' +
-      '<p>Treats is a digital stamp card for your regulars, in the Cupd. app. Your staff scan customers’ codes from any phone or tablet. It costs £19.99 per location a month, and your café page stays free either way.</p>' +
-      '<p class="lock-actions">' + (owner ? '<a class="btn" href="/business/app/billing/">Start Treats</a>' : '<span class="muted">Ask the Owner if you’d like to use Treats.</span>') +
+      '<p>Treats is a digital stamp card for your regulars, in the Cupd. app. Your staff scan customers’ codes from any phone or tablet. It’s ' + U.esc(U.treatsPrice()) + ' a month for this café, and your café profile stays free either way.</p>' +
+      '<p class="lock-actions">' + (owner ? '<a class="btn" href="/business/app/billing/">Start Treats</a>' : '<span class="muted">An owner of the café can start Treats.</span>') +
       '<a class="btn btn-ghost" href="/cafes/demo/#treats">See how it works</a></p></section>';
   }
 
@@ -189,33 +200,32 @@
 
   function chrome(b) {
     var navItems = NAV.filter(function (n) { return n.perm === null || (b && b.permissions.indexOf(n.perm) !== -1); });
-    var anyTreats = b && b.locations.some(function (l) { return l.entitled; });
-    var dash = b && b.permissions.indexOf('dashboard') !== -1;
-    var multi = ctx.me ? ctx.me.businesses.filter(function (x) { return x.permissions.indexOf('dashboard') !== -1; }) : [];
-    var bizPick = multi.length > 1 ? '<label class="sr" for="ap-biz">business</label><select class="ap-pick" id="ap-biz">' + multi.map(function (x) { return '<option value="' + U.esc(x.id) + '"' + (x.id === b.id ? ' selected' : '') + '>' + U.esc(x.name) + '</option>'; }).join('') + '</select>' : (b ? '<span class="ap-bizname">' + U.esc(b.name) + '</span>' : '');
+    var st = b && b.treats ? b.treats.state : 'none';
+    var anyTreats = st === 'active' || st === 'past_due' || st === 'honour';
+    var dash = b && b.permissions.indexOf(DASH) !== -1;
+    var cafes = ctx.me ? ctx.me.businesses.filter(function (x) { return STAFF_PAGES.indexOf(def.perm) !== -1 || x.permissions.indexOf(DASH) !== -1; }) : [];
+    var bizPick = cafes.length > 1 && def.id !== 'cafes'
+      ? '<label class="sr" for="ap-biz">café</label><select class="ap-pick" id="ap-biz">' + cafes.map(function (x) { return '<option value="' + U.esc(x.id) + '"' + (x.id === b.id ? ' selected' : '') + '>' + U.esc(x.name) + ' · ' + U.esc(U.role(x.role)) + '</option>'; }).join('') + '</select>'
+      : (b && def.id !== 'cafes' ? '<span class="ap-bizname">' + U.esc(b.name) + '</span>' : '');
     var locPick = '';
-    if (b && def.locationPicker !== false && b.locations.length > 1 && !b.location_scope) {
-      locPick = '<label class="sr" for="ap-loc">location</label><select class="ap-pick" id="ap-loc"><option value="">all locations</option>' + b.locations.map(function (l) { return '<option value="' + U.esc(l.id) + '"' + (l.id === ctx.locationId ? ' selected' : '') + '>' + U.esc(l.name) + '</option>'; }).join('') + '</select>';
-    } else if (b && b.location_scope) {
-      locPick = '<span class="muted">' + U.esc((b.locations[0] || {}).name || '') + ' only</span>';
-    }
+    var treatsTag = { none: 'off', honour: 'ending', paused: 'ended' }[st];
     var tabs = [
       { id: 'overview', label: 'Overview', href: '/business/app/', show: dash },
-      { id: 'profile', label: 'Profile', href: '/business/app/profile/', show: can('profile') },
-      { id: 'scan', label: 'Scan', href: '/business/scan/', show: !!anyTreats && can('scan'), scan: true },
-      { id: 'insights', label: 'Insights', href: '/business/app/insights/', show: can('insights') && !anyTreats },
-      { id: 'transactions', label: 'Stamps', href: '/business/app/transactions/', show: !!anyTreats && !can('profile') },
+      { id: 'profile', label: 'Profile', href: '/business/app/profile/', show: can('profile.edit') },
+      { id: 'scan', label: 'Scan', href: '/business/scan/', show: anyTreats && can('loyalty.scan'), scan: true },
+      { id: 'insights', label: 'Insights', href: '/business/app/insights/', show: can('insights.view') && !(anyTreats && can('loyalty.scan')) },
+      { id: 'transactions', label: 'Stamps', href: '/business/app/transactions/', show: st !== 'none' && !can('profile.edit') },
       { id: 'more', label: 'More', show: true, more: true },
     ].filter(function (t) { return t.show; });
     var html =
       '<div class="ap">' +
       '<aside class="ap-rail" aria-label="Cupd. Business">' +
         '<a class="ap-brand" href="/business/app/">Cupd.<span>Business</span></a>' +
-        (anyTreats && b.permissions.indexOf('scan') !== -1 ? '<a class="ap-rail-scan" href="/business/scan/">Open the Treats scanner <span aria-hidden="true">→</span></a>' : '') +
+        (anyTreats && b.permissions.indexOf('loyalty.scan') !== -1 ? '<a class="ap-rail-scan" href="/business/scan/">Open the Treats scanner <span aria-hidden="true">→</span></a>' : '') +
         '<nav aria-label="Dashboard">' + ['Café', 'Treats', 'Account'].map(function (g) {
           var items = navItems.filter(function (n) { return n.group === g; });
           if (!items.length) return '';
-          return '<p class="ap-group">' + g + (g === 'Treats' && !anyTreats ? ' <span class="ap-off">off</span>' : '') + '</p>' +
+          return '<p class="ap-group">' + g + (g === 'Treats' && treatsTag ? ' <span class="ap-off">' + treatsTag + '</span>' : '') + '</p>' +
             items.map(function (n) { return '<a href="' + n.href + '"' + (n.id === def.id ? ' aria-current="page"' : '') + '>' + U.esc(n.label) + '</a>'; }).join('');
         }).join('') + '</nav>' +
         '<div class="ap-rail-foot"><span>' + U.esc(ctx.me ? ctx.me.user.name : '') + '</span><span class="muted">' + U.esc(b ? U.role(b.role) : '') + '</span><a href="/cafes/">Cupd. for cafés</a><button type="button" data-signout>Sign out</button></div>' +
@@ -239,11 +249,6 @@
     U.$$('[data-signout]').forEach(function (x) { x.addEventListener('click', signOut); });
     U.$$('[data-exit-demo]').forEach(function (x) { x.addEventListener('click', function () { S.exitDemo(); }); });
     var bp = U.$('#ap-biz'); if (bp) bp.addEventListener('change', function () { localStorage.setItem(BIZ_KEY, bp.value); location.reload(); });
-    var lp = U.$('#ap-loc'); if (lp) lp.addEventListener('change', function () {
-      ctx.locationId = lp.value || null;
-      if (ctx.locationId) localStorage.setItem('cupd-biz-loc:' + ctx.business.id, ctx.locationId); else localStorage.removeItem('cupd-biz-loc:' + ctx.business.id);
-      render();
-    });
     var more = U.$('[data-more]'); if (more) more.addEventListener('click', function () { openMore(navItems); });
   }
 
@@ -270,7 +275,37 @@
   /* Refresh a page while it's open, so stamps from a phone show on a laptop. */
   ctx.poll = function (fn, ms) { ctx.polls.push(setInterval(function () { if (!document.hidden) fn(); }, ms || 8000)); };
 
+  /* The set-up checklist, worked out from saved state so it can't drift
+     (profile fields, media, team). Shared by Overview and the checklist. */
+  var STEPS = [
+    { id: 'description', t: 'Write a short description', d: 'One or two lines under your name: what someone should know in five seconds.', href: '/business/app/profile/#story' },
+    { id: 'cover', t: 'Add a cover photo', d: 'The first thing people see. Bright, wide shots of the counter or the room work best.', href: '/business/app/profile/#photos' },
+    { id: 'story', t: 'Tell your story', d: 'Who you are, where your coffee comes from, what makes a visit worth it.', href: '/business/app/profile/#story' },
+    { id: 'hours', t: 'Add your opening hours', d: 'Breaks and late closing are fine. Add a note for holidays.', href: '/business/app/profile/#hours' },
+    { id: 'menu', t: 'Add your menu', d: 'A photo of the menu board or a PDF. No need to type out prices.', href: '/business/app/profile/#menu' },
+    { id: 'details', t: 'Dietary options and amenities', d: 'Oat milk, decaf, gluten-free food, Wi-Fi, dog friendly: what people ask about.', href: '/business/app/profile/#details' },
+    { id: 'links', t: 'Add your links', d: 'Website, Instagram and the other places people can find you.', href: '/business/app/profile/#links' },
+    { id: 'team', t: 'Invite your team', d: 'Editors help with the profile. Treats Staff use the scanner. Team access is free.', href: '/business/app/staff/', owner: true },
+    { id: 'preview', t: 'Preview your profile', d: 'See it exactly as customers will in the Cupd. app.', href: '/business/app/profile/#preview' },
+  ];
+  function checklist(c) {
+    var b = c.business, owner = b.permissions.indexOf('team.manage') !== -1;
+    return Promise.all([S.profileGet(b.cafe_id), owner ? S.teamList(b.id) : Promise.resolve(null)]).then(function (r) {
+      if (!r[0].ok) return r[0];
+      var f = r[0].fields, media = r[0].media, team = r[1] && r[1].ok ? r[1] : null;
+      var has = function (k) { return media.some(function (m) { return m.kind === k || (k === 'menu' && (m.kind === 'menu_image' || m.kind === 'menu_pdf')); }); };
+      var seen = false; try { seen = !!localStorage.getItem('cupd-preview-seen:' + b.cafe_id); } catch (e) {}
+      var done = {
+        description: !!f.description, cover: has('cover'), story: !!f.story, hours: !!f.opening_hours, menu: has('menu'),
+        details: !!(f.dietary_options || f.amenities), links: !!(f.website_url || f.socials || f.contact_email || f.contact_phone),
+        team: !!team && (team.members.length > 1 || team.invitations.length > 0), preview: seen,
+      };
+      return { ok: true, profile: r[0], items: STEPS.filter(function (s) { return !s.owner || owner; }).map(function (s) { return { id: s.id, t: s.t, d: s.d, href: s.href, done: done[s.id] }; }) };
+    });
+  }
+
   window.CupdBizApp = {
+    checklist: checklist,
     U: U,
     page: function (d) { def = d; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start(); },
   };

@@ -9,7 +9,7 @@
     var n = 3, req = 8;
     var cardEl = box.querySelector('[data-tr-card]'), stamp = box.querySelector('[data-tr-stamp]'), reset = box.querySelector('[data-tr-reset]'), note = box.querySelector('[data-tr-note]');
     var draw = function (fresh) {
-      cardEl.innerHTML = P.card({ cafe: 'Halfway Coffee', stamps: n, required: req, reward: 'Any drink', bg: '#1F2A24', fg: '#F5F1E8', justStamped: fresh });
+      cardEl.innerHTML = P.card({ cafe: 'Cupd Café', stamps: n, required: req, reward: 'Any drink', bg: '#1F2A24', fg: '#F5F1E8', justStamped: fresh });
       P.paint(cardEl);
       var full = n >= req;
       stamp.hidden = full; reset.hidden = !full;
@@ -22,7 +22,7 @@
   var cards = document.querySelector('[data-tr-cards]');
   if (cards) {
     cards.innerHTML = [
-      P.card({ cafe: 'Halfway Coffee', stamps: 6, required: 8, reward: 'Any drink', bg: '#1F2A24', fg: '#F5F1E8' }),
+      P.card({ cafe: 'Cupd Café', stamps: 6, required: 8, reward: 'Any drink', bg: '#1F2A24', fg: '#F5F1E8' }),
       P.card({ cafe: 'Little Fern', stamps: 4, required: 10, reward: 'Free coffee', bg: '#E7E1D2', fg: '#17261C' }),
       P.card({ cafe: 'North Pour', stamps: 6, required: 6, reward: 'Any pastry', bg: '#3B2A20', fg: '#F2E6D2' }),
     ].join('') + '<p class="tr-try-note">Sample cards for fictional cafés</p>';

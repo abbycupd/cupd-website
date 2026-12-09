@@ -161,15 +161,20 @@ test('public café pages: free profile and £19.99 Treats agree with config; ret
   await ctx.close();
 });
 
-test('claim page: an outreach link preselects the café; the page has a strict CSP and is noindex', async () => {
+test('claim page: an outreach link preselects the café after sign-in; the page has a strict CSP and is noindex', async () => {
   const { ctx, page, errors } = await open({ width: 390 });
-  await page.goto(LOCAL + '/cafes/claim/?cafe=cafe-corner');
+  await page.goto(LOCAL + '/cafes/claim/?cafe=cafe-tidewater');
   await page.waitForLoadState('load');
   const csp = await page.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content');
-  assert.match(csp, /form-action 'none'/); assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
+  assert.match(csp, /form-action 'none'/); assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|\*/);
   assert.match(await page.getAttribute('meta[name="robots"]', 'content'), /noindex/);
   await page.waitForSelector('.cl-chosen');
-  assert.match(await page.locator('.cl-chosen').first().innerText(), /Corner Cup/);
+  assert.match(await page.locator('.cl-chosen').first().innerText(), /Sign in to continue/, 'search needs a signed-in user (§6)');
+  await page.fill('#si-email', 'manager@example.com');
+  await page.fill('#si-pw', 'cupd-demo');
+  await page.click('[data-signin] button[type="submit"]');
+  await page.waitForSelector('.cl-chosen:visible b:has-text("Tidewater Coffee")');
+  assert.equal(await page.inputValue('#c-email'), 'manager@example.com', 'the business email starts as the account email');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -185,8 +190,8 @@ test('demo: needs no sign-in, never touches the network or the development data,
   await page.goto(LOCAL + '/business/app/?demo=1&as=editor');
   await loaded(page);
   assert.match(await page.locator('.ap-rail-foot').innerText(), /Editor/);
-  assert.equal(await page.evaluate(() => localStorage.getItem('cupd-biz-dev-db-v4')), null, 'demo keeps its data in this tab only');
-  assert.ok(await page.evaluate(() => sessionStorage.getItem('cupd-demo-db-v4')), 'demo data lives in sessionStorage');
+  assert.equal(await page.evaluate(() => localStorage.getItem('cupd-biz-dev-db-v5')), null, 'demo keeps its data in this tab only');
+  assert.ok(await page.evaluate(() => sessionStorage.getItem('cupd-demo-db-v5')), 'demo data lives in sessionStorage');
   await Promise.all([page.waitForURL('**/cafes/demo/'), page.click('[data-exit-demo]')]);
   assert.equal(await page.evaluate(() => sessionStorage.getItem('cupd-demo')), null);
   assert.deepEqual(external, []);
@@ -203,7 +208,7 @@ test('service: fixtures run only on development hosts; the live site refuses', a
   assert.match(await page.locator('#lg-err').innerText(), /isn’t open yet/);
   assert.equal(await page.isDisabled('#lg-go'), true);
   assert.equal(await page.locator('#lg-demo').isHidden(), true, 'no demo accounts on the live site');
-  const r = await page.evaluate(() => window.CupdBizService.scan('anything', 'l-halfway-market'));
+  const r = await page.evaluate(() => window.CupdBizService.scan('anything', 'l-cupd'));
   assert.deepEqual(r, { ok: false, code: 'not_configured' });
   await page.goto(LIVE + '/business/app/');
   assert.match(await page.locator('body').innerText(), /isn’t open yet/);
@@ -215,16 +220,16 @@ test('service: one customer code works at every café; each café sees only its 
   const { ctx, page } = await open();
   await signIn(page, 'barista@example.com');   // Sam works at all three fictional businesses
   const seen = {};
-  for (const loc of ['l-halfway-market', 'l-fern', 'l-pour']) {
+  for (const loc of ['l-cupd', 'l-fern', 'l-pour']) {
     const tok = await page.evaluate(() => window.CupdBizService.dev.issueToken('c-jamie'));
     const r = await S(page, 'scan', tok.code, loc);
     assert.equal(r.ok, true, loc + ' ' + r.code);
     seen[loc] = r;
     const keys = JSON.stringify(r);
-    for (const other of ['b-halfway', 'b-fern', 'b-pour']) if (!loc.includes(other.slice(2))) assert.ok(!keys.includes(other), loc + ' response leaks ' + other);
+    for (const other of ['b-cupd', 'b-fern', 'b-pour']) if (!loc.includes(other.slice(2))) assert.ok(!keys.includes(other), loc + ' response leaks ' + other);
     assert.deepEqual(Object.keys(r.card).sort(), ['balance', 'card_id', 'lifetime_stamps', 'new_card', 'stamps_required']);
   }
-  assert.deepEqual([seen['l-halfway-market'].card.balance, seen['l-fern'].card.balance, seen['l-pour'].card.balance], [6, 9, 6]);
+  assert.deepEqual([seen['l-cupd'].card.balance, seen['l-fern'].card.balance, seen['l-pour'].card.balance], [6, 9, 6]);
   assert.equal(new Set(Object.values(seen).map((r) => r.card.card_id)).size, 3, 'three independent cards');
   await ctx.close();
 });
@@ -232,7 +237,7 @@ test('service: one customer code works at every café; each café sees only its 
 test('service: codes are single use and expire; typed codes match the QR; Wallet passes stamp but never redeem', async () => {
   const { ctx, page } = await open();
   await signIn(page, 'barista@example.com');
-  const loc = 'l-halfway-market';
+  const loc = 'l-cupd';
   const tok = await page.evaluate(() => window.CupdBizService.dev.issueToken('c-0003'));
   assert.equal((await S(page, 'scan', tok.code, loc)).ok, true);
   assert.equal((await S(page, 'scan', tok.code, loc)).code, 'code_already_used');
@@ -244,9 +249,9 @@ test('service: codes are single use and expire; typed codes match the QR; Wallet
   assert.equal((await S(page, 'scan', 'CUPD:L1:' + 'a'.repeat(64), loc)).code, 'invalid_code', 'real production codes are refused by fixtures');
   // an expired token
   const t3 = await page.evaluate(() => window.CupdBizService.dev.issueToken('c-0004'));
-  await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('cupd-biz-dev-db-v4')); d.tokens.forEach((t) => { t.expires_at -= 120000; }); localStorage.setItem('cupd-biz-dev-db-v4', JSON.stringify(d)); window.CupdBizFixtures.reloadLocal && window.CupdBizFixtures.reloadLocal(); });
+  await page.evaluate(() => window.CupdBizService.dev.expireTokens());
   assert.equal((await S(page, 'scan', t3.code, loc)).code, 'code_expired');
-  // Wallet pass: Jamie has a reward ready at Halfway, but the pass can't redeem it
+  // Wallet pass: Jamie has a reward ready at Cupd Café, but the pass can't redeem it
   const w = await S(page, 'scan', 'CUPD:DEV:P1:c-jamie', loc);
   assert.equal(w.ok, true); assert.equal(w.source, 'wallet_pass'); assert.equal(w.can_redeem, false);
   const reward = w.rewards.find((x) => x.available);
@@ -259,27 +264,48 @@ test('service: stamps need a session, honour limits, and an idempotency key neve
   const { ctx, page } = await open();
   await signIn(page, 'barista@example.com');
   const tok = await page.evaluate(() => window.CupdBizService.dev.issueToken('c-0005'));
-  const r = await S(page, 'scan', tok.code, 'l-halfway-market');
+  const r = await S(page, 'scan', tok.code, 'l-cupd');
   const key = await page.evaluate(() => window.CupdBizService.newKey());
   assert.equal((await S(page, 'addStamps', r.session_id, 3, key)).code, 'invalid_count', 'over the per-visit maximum');
   const a = await S(page, 'addStamps', r.session_id, 1, key);
   const b = await S(page, 'addStamps', r.session_id, 1, key);
   assert.equal(a.ok, true); assert.equal(b.duplicate, true); assert.equal(b.balance, a.balance, 'retry with the same key is not a second stamp');
   assert.equal((await S(page, 'addStamps', r.session_id, 1, await page.evaluate(() => window.CupdBizService.newKey()))).code, 'already_stamped');
-  const again = await S(page, 'scan', (await page.evaluate(() => window.CupdBizService.dev.issueToken('c-0005'))).code, 'l-halfway-market');
+  const again = await S(page, 'scan', (await page.evaluate(() => window.CupdBizService.dev.issueToken('c-0005'))).code, 'l-cupd');
   assert.equal(again.stamps_allowed_now, 0); assert.ok(again.cooldown_seconds_remaining > 0, 'cooldown after a stamp');
   await ctx.close();
 });
 
-test('service: the feature flag and plan entitlement are checked on every call', async () => {
+test('service: feature flags and the Treats state are checked on every call; free management never depends on Treats', async () => {
   const { ctx, page } = await open();
-  await signIn(page, 'barista@example.com');
-  await page.evaluate(() => window.CupdBizService.dev.setFlag('off'));
+  await signIn(page, 'owner@example.com');
+  const D = (fn, ...a) => page.evaluate(([f, x]) => window.CupdBizService.dev[f](...x), [fn, a]);
+  const code = async () => (await D('issueToken', 'c-jamie')).code;
+  // Treats flag off: the counter refuses, the café profile still works
+  await D('setFlag', 'off');
+  assert.equal((await S(page, 'scan', await code(), 'l-cupd')).code, 'feature_unavailable');
+  assert.equal((await S(page, 'profileGet', 'cafe-cupd')).ok, true, 'free management does not need Treats');
+  await D('setFlag', 'allowlist');
+  // café management flag off: memberships refuse
+  await D('setCafeManagementFlag', 'off');
+  await D('setFlag', 'off');
   assert.equal((await S(page, 'me')).code, 'feature_unavailable');
-  await page.evaluate(() => window.CupdBizService.dev.setFlag('allowlist'));
-  await page.evaluate(() => window.CupdBizService.dev.expireSubscription('l-pour'));
-  const tok = await page.evaluate(() => window.CupdBizService.dev.issueToken('c-jamie'));
-  assert.equal((await S(page, 'scan', tok.code, 'l-pour')).code, 'not_entitled', 'claiming a café is not a plan');
+  await D('setCafeManagementFlag', 'allowlist'); await D('setFlag', 'allowlist');
+  // a claimed café without Treats is not entitled
+  assert.equal((await S(page, 'scan', await code(), 'l-cupd-quay')).code, 'not_entitled', 'claiming a café is not Treats');
+  // Treats ended: 30 days of redeem-only, then paused
+  await D('endTreats', 'b-cupd');
+  assert.equal((await S(page, 'treatsStatus', 'b-cupd')).state, 'honour');
+  const h = await S(page, 'scan', await code(), 'l-cupd');
+  assert.equal(h.ok, true); assert.ok(h.honour_until, 'the scan says when redeeming stops');
+  assert.equal((await S(page, 'addStamps', h.session_id, 1, await page.evaluate(() => window.CupdBizService.newKey()))).code, 'treats_paused');
+  const reward = h.rewards.find((x) => x.available);
+  assert.ok(reward, 'Jamie has a reward ready');
+  assert.equal((await S(page, 'redeem', h.session_id, reward.id, await page.evaluate(() => window.CupdBizService.newKey()))).ok, true, 'earned rewards can still be redeemed');
+  await D('pauseTreats', 'b-cupd');
+  assert.equal((await S(page, 'scan', await code(), 'l-cupd')).code, 'honour_period_ended');
+  assert.equal((await S(page, 'profileGet', 'cafe-cupd')).ok, true, 'the profile is untouched');
+  assert.equal((await S(page, 'teamList', 'b-cupd')).ok, true, 'and so is the team');
   await ctx.close();
 });
 
@@ -290,7 +316,7 @@ test('scanner: a barista scans, stamps, redeems, undoes; the same code fails the
   await signIn(page, 'barista@example.com');
   await page.waitForURL('**/business/scan/**');
   await page.waitForSelector('.sc-loc-opt');
-  await page.click('.sc-loc-opt[data-id="l-halfway-market"]');
+  await page.click('.sc-loc-opt[data-id="l-cupd"]');
   await page.waitForSelector('#sc-panel:not([hidden])');
   const tok = await page.evaluate(() => window.CupdBizService.dev.issueToken('c-jamie'));
   await page.evaluate((c) => window.CupdBizScanner.lookUp(c), tok.code);
@@ -311,7 +337,7 @@ test('scanner: a barista scans, stamps, redeems, undoes; the same code fails the
   await page.evaluate((c) => window.CupdBizScanner.lookUp(c), tok.code);
   await page.waitForSelector('#sc-again');
   assert.match(await page.locator('#sc-sheet').innerText(), /just been used/);
-  const ledger = await S(page, 'ledger', 'b-halfway', {});
+  const ledger = await S(page, 'ledger', 'b-cupd', {});
   assert.deepEqual(ledger.entries.slice(0, 3).map((e) => e.type), ['reversal', 'redeem', 'stamp']);
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -387,8 +413,9 @@ test('scanner: a failed stamp can be retried with the same key and is counted on
   assert.match(await page.locator('.sc-flash').innerText(), /won’t be counted twice/);
   await page.click('[data-act="stamp"][data-n="1"]');
   await page.waitForSelector('#sc-confirm:not([hidden])');
-  const ledger = await S(page, 'ledger', 'b-halfway', {});
-  assert.equal(ledger.entries.filter((e) => e.customer.display_name === ledger.entries[0].customer.display_name && e.type === 'stamp' && Date.now() - new Date(e.created_at) < 60000).length, 1);
+  const ledger = await S(page, 'ledger', 'b-cupd', {});
+  assert.ok(ledger.entries.every((e) => !('customer' in e) && /^[0-9A-Z]{6}$/.test(e.card_ref)), 'outside a live scan a card is only a card_ref (§11.5)');
+  assert.equal(ledger.entries.filter((e) => e.card_ref === ledger.entries[0].card_ref && e.type === 'stamp' && Date.now() - new Date(e.created_at) < 60000).length, 1);
   await ctx.close();
 });
 
@@ -404,58 +431,73 @@ test('dashboard: Owner, Editor and Treats Staff see the right things', async () 
   await loaded(page);
   assert.match(await page.locator('#ap-content').innerText(), /last 12 hours/);
   assert.deepEqual(await page.locator('.ap-rail nav a').allInnerTexts(), ['Stamps & rewards', 'My cafés']);
-  assert.equal((await S(page, 'customers', 'b-halfway', {})).code, 'forbidden');
-  assert.equal((await S(page, 'profile', 'l-halfway-market')).code, 'forbidden', 'Treats Staff can’t edit the café page');
-  // Editor (scoped to one location): profile and insights, no team and no billing
+  assert.equal((await S(page, 'treatsSummary', 'b-cupd')).code, 'forbidden');
+  assert.equal((await S(page, 'profileGet', 'cafe-cupd')).code, 'forbidden', 'Treats Staff can’t edit the café profile');
+  assert.equal((await S(page, 'treatsStatus', 'b-cupd')).current_period_end, undefined, 'staff see the Treats state only');
+  // Editor at Cupd Café Quay: profile and insights; no team, Treats set-up or billing
   await page.evaluate(() => window.CupdBizService.signOut());
   await signIn(page, 'manager@example.com');
   await loaded(page);
   const links = await page.locator('.ap-rail nav a').allInnerTexts();
   assert.ok(links.includes('Café profile') && links.includes('Insights'));
-  assert.ok(!links.includes('Billing') && !links.includes('Team'), 'Editors don’t manage billing or the team');
+  for (const no of ['Billing', 'Team', 'Treats card']) assert.ok(!links.includes(no), 'Editors don’t see ' + no);
   assert.match(await page.locator('.ap-rail-foot').innerText(), /Editor/);
-  assert.equal((await S(page, 'billing', 'b-halfway')).code, 'forbidden');
-  assert.equal((await S(page, 'createCheckout', 'l-halfway-quay')).code, 'forbidden');
-  assert.equal((await S(page, 'staff', 'b-halfway')).code, 'forbidden');
-  assert.equal((await S(page, 'profile', 'l-halfway-market')).code, 'forbidden', 'scoped Editors only edit their own location');
-  assert.equal((await S(page, 'profile', 'l-halfway-quay')).ok, true);
-  // Quay Road has no Treats yet, so its Editor sees the free café tools and a note to ask the Owner
+  assert.equal((await S(page, 'treatsCheckout', 'b-quay')).code, 'forbidden');
+  assert.equal((await S(page, 'teamList', 'b-quay')).code, 'forbidden');
+  assert.equal((await S(page, 'programme', 'b-quay')).code, 'forbidden', 'only owners set up Treats');
+  assert.equal((await S(page, 'profileGet', 'cafe-cupd')).code, 'forbidden', 'roles are per café');
+  assert.equal((await S(page, 'profileGet', 'cafe-cupd-quay')).ok, true);
+  assert.equal((await S(page, 'profileHistory', 'cafe-cupd-quay')).ok, true, 'Editors can see who changed what');
+  // Owner of two cafés: the Quay has no Treats, so its Treats pages offer to start it
+  await page.evaluate(() => window.CupdBizService.signOut());
+  await signIn(page, 'owner@example.com');
+  await page.evaluate(() => localStorage.setItem('cupd-biz-business', 'b-quay'));
   await page.goto(LOCAL + '/business/app/programme/');
   await page.waitForSelector('.lock');
-  assert.match(await page.locator('.lock').innerText(), /Ask the Owner/);
-  assert.equal(await page.locator('.lock a[href="/business/app/billing/"]').count(), 0, 'Editors can’t start Treats');
-  assert.match(await page.locator('.ap-pickers').innerText(), /Quay Road only/);
+  assert.match(await page.locator('.lock').innerText(), /Treats isn’t on for Cupd Café Quay/);
+  assert.equal(await page.locator('.lock a[href="/business/app/billing/"]').count(), 1, 'Owners can start Treats');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
-test('dashboard: overview, customers and analytics show this café’s numbers only, labelled as fictional', async () => {
+test('dashboard: overview, Treats members and analytics show this café’s numbers only, without customer names', async () => {
   const { ctx, page, errors } = await open({ width: 1440 });
   await signIn(page);
+  await page.evaluate(() => localStorage.setItem('cupd-biz-business', 'b-cupd'));
+  await page.goto(LOCAL + '/business/app/');
   await loaded(page);
   assert.equal(await page.locator('.ap-dev').textContent(), 'private preview · fictional data');
-  assert.equal(await page.locator('.kpi').count(), 3);
-  assert.match(await page.locator('main').innerText(), /Cupds logged[\s\S]*Next steps/);
-  assert.equal(await page.locator('.ov-phone .cp-phone').count(), 1, 'shows the published page');
+  assert.equal(await page.locator('.ov-phone .cp-phone').count(), 1, 'shows the published profile');
   await page.goto(LOCAL + '/business/app/customers/');
   await loaded(page);
-  await page.fill('#cu-q', 'jamie');
-  await page.waitForFunction(() => /Jamie/.test(document.getElementById('cu-rows').textContent) && document.querySelectorAll('#cu-rows tr').length === 1);
-  await page.click('[data-card]');
+  const main = await page.locator('main').innerText();
+  assert.doesNotMatch(main, /Jamie/, 'no customer names outside a live scan (§11.5)');
+  const ledger = await S(page, 'ledger', 'b-cupd', { limit: 5 });
+  await page.fill('#cu-ref', 'zz');
+  await page.click('#cu-form button[type="submit"]');
+  await page.waitForFunction(() => document.getElementById('cu-err').textContent.length > 0);
+  assert.match(await page.locator('#cu-err').innerText(), /6 letters/);
+  await page.fill('#cu-ref', ledger.entries[0].card_ref.toLowerCase());
+  await page.click('#cu-form button[type="submit"]');
+  await page.waitForSelector('dialog.drawer');
   const d = await page.locator('dialog.drawer').innerText();
-  assert.match(d, /Jamie \(demo\)/);
-  assert.doesNotMatch(d, /Little Fern|North Pour/, 'history never shows other cafés');
+  assert.match(d, new RegExp('Card ' + ledger.entries[0].card_ref));
+  assert.doesNotMatch(d, /Jamie|Little Fern|North Pour/, 'history never shows names or other cafés');
+  assert.equal((await S(page, 'customerHistory', 'b-cupd', 'ZZZZZZ')).code, 'not_found');
   await page.click('dialog.drawer button[value=""]');
   await page.goto(LOCAL + '/business/app/analytics/');
   await loaded(page);
   await page.click('[data-r="90"]');
-  await page.waitForFunction(() => document.querySelectorAll('.chart').length >= 4);
+  await page.waitForFunction(() => document.querySelectorAll('.chart').length >= 3);
   for (const fig of await page.locator('figure.chart:has(.bars)').all()) {
     assert.equal(await fig.locator('.bar').count(), await fig.locator('tbody tr').count());
   }
+  assert.doesNotMatch(await page.locator('main').innerText(), /Alex Morgan|Sam Kelly|Jo Byrne/, 'staff appear by username');
   await page.goto(LOCAL + '/business/app/insights/');
   await loaded(page);
-  assert.match(await page.locator('main').innerText(), /Sample figures for a fictional café[\s\S]*Counts under 5 are hidden/);
+  assert.match(await page.locator('main').innerText(), /fewer than 5|Fewer than 5/i);
+  const ins = await S(page, 'cafeInsights', 'cafe-cupd');
+  for (const v of Object.values(ins.rating.by_score)) assert.ok(v === null || v === 0 || v >= 5, 'counts 1–4 are suppressed');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -478,7 +520,7 @@ test('dashboard: programme saves, validates and previews', async () => {
   await page.fill('#pg-fg-t', '#F5F1E8');
   await page.click('#pg-submit');
   await page.waitForSelector('.toast:text("Programme saved.")');
-  const pg = await S(page, 'programme', 'b-halfway');
+  const pg = await S(page, 'programme', 'b-cupd');
   assert.equal(pg.programme.stamps_required, 9);
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -497,7 +539,7 @@ test('dashboard: reversals need a reason and keep the original entry', async () 
   await page.fill('#rv-why', 'stamped twice by mistake');
   await page.click('dialog button[value="go"]');
   await page.waitForSelector('.toast');
-  const l = await S(page, 'ledger', 'b-halfway', {});
+  const l = await S(page, 'ledger', 'b-cupd', {});
   const rev = l.entries.find((e) => e.reverses_entry_id === id);
   assert.ok(rev, 'reversal recorded'); assert.equal(rev.reason, 'stamped twice by mistake');
   assert.equal(l.entries.find((e) => e.id === id)?.reversed ?? true, true, 'original kept, marked reversed');
@@ -507,85 +549,98 @@ test('dashboard: reversals need a reason and keep the original entry', async () 
   await ctx.close();
 });
 
-test('dashboard: staff invites check email and roles; owners can add managers', async () => {
-  const { ctx, page } = await open();
+test('team: owners invite by email with a role; the token never reaches the café; the last owner stays', async () => {
+  const { ctx, page, errors } = await open();
   await signIn(page);
+  await page.evaluate(() => localStorage.setItem('cupd-biz-business', 'b-cupd'));
   await page.goto(LOCAL + '/business/app/staff/');
   await loaded(page);
+  assert.equal((await S(page, 'inviteByEmail', 'b-cupd', 'not-an-email', 'editor')).code, 'invalid_email');
+  assert.equal((await S(page, 'inviteByEmail', 'b-cupd', 'x@example.com', 'manager')).code, 'invalid_role', 'there is no manager role');
   await page.click('#st-add');
-  await page.fill('#st-email', 'not-an-email');
+  await page.fill('#inv-em', 'new.editor@example.com');
+  await page.check('input[name="role"][value="editor"]');
   await page.click('dialog button[value="go"]');
-  assert.match(await page.locator('#st-err').innerText(), /name@example\.com/);
-  await page.fill('#st-email', 'new.barista@example.com');
-  await page.click('dialog button[value="go"]');
-  await page.waitForSelector('text=new.barista@example.com');
-  assert.equal((await S(page, 'invite', 'b-halfway', 'someone@example.com', 'owner', null)).code, 'invalid_role', 'no one can be invited as owner');
+  await page.waitForSelector('.toast:has-text("Invitation sent to new.editor@example.com")');
+  const team = await S(page, 'teamList', 'b-cupd');
+  const inv = team.invitations.find((i) => i.role === 'editor');
+  assert.ok(inv && !JSON.stringify(team).includes('devtok-'), 'invitation listed without its token');
+  assert.equal((await S(page, 'inviteByEmail', 'b-cupd', 'new.editor@example.com', 'editor')).code, 'already_invited');
+  // several owners: one can step down while another remains, but never the last
+  const chris = team.members.find((m) => m.username === 'chris.demo');
+  assert.equal((await S(page, 'setMemberRole', team.me, 'editor')).code, 'cannot_change_self');
+  assert.equal((await S(page, 'removeMember', chris.member_id)).ok, true);
+  assert.equal((await S(page, 'removeMember', team.me)).code, 'last_owner');
+  assert.deepEqual(errors, []);
   await ctx.close();
 });
 
-test('billing: one Treats subscription per location; Treats turns on only after the (simulated) webhook', async () => {
+test('billing: one Treats subscription per café; Treats turns on only after the (simulated) webhook', async () => {
   const { ctx, page, errors } = await open({ width: 1440 });
   await signIn(page);
   await page.goto(LOCAL + '/business/app/billing/');
   await loaded(page);
   assert.match(await page.locator('.ap-test').textContent(), /Test mode · no real payments/);
-  assert.match(await page.locator('#ap-content').innerText(), /£19\.99 per location per month/);
-  assert.equal((await S(page, 'createCheckout', 'l-halfway-market')).code, 'already_subscribed', 'no duplicate for a live location');
-  // start Treats at Quay Road
-  await page.click('[data-start="l-halfway-quay"]');
-  assert.match(await page.locator('dialog').innerText(), /Quay Road[\s\S]*£19\.99 a month/);
+  const text = await page.locator('#ap-content').innerText();
+  assert.match(text, /£19\.99 a month for each café\. No trial/);
+  assert.doesNotMatch(text, /VAT/, 'no VAT wording while vat_inclusive is null');
+  assert.equal((await S(page, 'treatsCheckout', 'b-cupd')).code, 'already_subscribed', 'no duplicate for a café with Treats');
+  // start Treats at the Quay
+  await page.click('[data-start="b-quay"]');
+  assert.match(await page.locator('dialog').innerText(), /Cupd Café Quay[\s\S]*£19\.99 a month/);
   await page.click('dialog button[value="go"]');
   await page.waitForURL('**/billing/checkout/?session=cs_test_*');
   await page.waitForSelector('#co-card');
-  const again = await S(page, 'createCheckout', 'l-halfway-quay');
+  const again = await S(page, 'treatsCheckout', 'b-quay');
   assert.equal(again.ok, true); assert.match(again.url, new RegExp(new URL(page.url()).searchParams.get('session')), 'an open checkout is reused, not duplicated');
   await page.fill('#co-card', '4000 0000 0000 0002');
   await page.click('.co-btn');
   await page.waitForFunction(() => document.getElementById('co-err').textContent.length > 0);
   assert.match(await page.locator('#co-err').innerText(), /declined/);
-  await page.fill('#co-card', '1234 5678 9012 3456');
-  await page.click('.co-btn');
-  await page.waitForFunction(() => /test card/i.test(document.getElementById('co-err').textContent));
   await page.fill('#co-card', '4242 4242 4242 4242');
   await page.click('.co-btn');
-  await page.waitForURL('**/billing/?checkout=success*');
+  await page.waitForURL('**/billing/?checkout=success&business_id=b-quay');
   await loaded(page);
   // the return page never turns Treats on by itself
-  const me1 = await S(page, 'me');
-  assert.equal(me1.businesses[0].locations.find((l) => l.id === 'l-halfway-quay').entitled, false, 'not entitled until the webhook');
+  assert.equal((await S(page, 'treatsStatus', 'b-quay')).confirming, true, 'not entitled until the webhook');
   assert.match(await page.locator('#ap-content').innerText(), /Confirming/);
-  await page.waitForFunction(() => /Treats on/.test(((document.querySelector('.bl-locs') || {}).textContent || '').split('Quay Road').slice(1).join('')), null, { timeout: 15000 });
-  const me2 = await S(page, 'me');
-  assert.equal(me2.businesses[0].locations.find((l) => l.id === 'l-halfway-quay').entitled, true);
-  // cancel at period end: Treats stays on until then, and the profile is untouched
-  assert.equal((await S(page, 'setCancel', 'l-halfway-quay', true)).ok, true);
-  const b = await S(page, 'billing', 'b-halfway');
-  const q = b.locations.find((l) => l.id === 'l-halfway-quay');
-  assert.equal(q.subscription.cancel_at_period_end, true); assert.equal(q.status, 'active');
-  await page.evaluate(() => window.CupdBizService.dev.expireSubscription('l-halfway-quay'));
-  const me3 = await S(page, 'me');
-  assert.equal(me3.businesses[0].locations.find((l) => l.id === 'l-halfway-quay').entitled, false);
-  assert.equal(me3.businesses[0].role, 'owner', 'ending Treats never removes ownership');
-  assert.equal((await S(page, 'profile', 'l-halfway-quay')).ok, true, 'the free profile still works');
+  await page.waitForSelector('#bl-confirm.banner-good', { timeout: 15000 });
+  assert.equal((await S(page, 'treatsStatus', 'b-quay')).state, 'active');
+  // cancel in the (simulated) Customer Portal: Treats stays on until the period end
+  await page.goto(LOCAL + '/business/app/billing/');
+  await loaded(page);
+  await page.click('[data-portal="b-quay"]');
+  await page.waitForURL('**/billing/portal/?business_id=b-quay');
+  page.once('dialog', (d) => d.accept());
+  await Promise.all([page.waitForURL('**/billing/?portal=return&business_id=b-quay'), page.click('#pt-cancel')]);
+  await loaded(page);
+  assert.match(await page.locator('#ap-content').innerText(), /Back from Stripe[\s\S]*Ends on/);
+  const st = await S(page, 'treatsStatus', 'b-quay');
+  assert.equal(st.cancel_at_period_end, true); assert.equal(st.state, 'active');
+  await page.evaluate(() => window.CupdBizService.dev.endTreats('b-quay'));
+  assert.equal((await S(page, 'treatsStatus', 'b-quay')).state, 'honour');
+  const me = await S(page, 'me');
+  assert.equal(me.businesses.find((x) => x.id === 'b-quay').role, 'owner', 'ending Treats never removes ownership');
+  assert.equal((await S(page, 'profileGet', 'cafe-cupd-quay')).ok, true, 'the free profile still works');
   // a cancelled checkout charges nothing and says so
-  await page.goto(LOCAL + '/business/app/billing/?checkout=cancelled');
+  await page.goto(LOCAL + '/business/app/billing/?checkout=cancelled&business_id=b-quay');
   await loaded(page);
   assert.match(await page.locator('#ap-content').innerText(), /Checkout cancelled\. Nothing was charged/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
-test('billing: a failed payment flags the location but keeps the profile; checkout is refused on the live site', async () => {
+test('billing: a failed payment flags the café but keeps the profile; checkout is refused on the live site', async () => {
   const { ctx, page, errors } = await open({ width: 1440 });
   await signIn(page);
-  await page.evaluate(() => window.CupdBizService.dev.setPastDue('l-halfway-market'));
+  await page.evaluate(() => { localStorage.setItem('cupd-biz-business', 'b-cupd'); return window.CupdBizService.dev.setPastDue('b-cupd'); });
   await page.goto(LOCAL + '/business/app/');
   await loaded(page);
-  assert.match(await page.locator('.banner-bad').innerText(), /payment failed[\s\S]*café profile is not affected/i);
+  assert.match(await page.locator('.banner-bad').innerText(), /payment failed[\s\S]*café profile isn’t affected/i);
   await page.goto(LOCAL + '/business/app/billing/');
   await loaded(page);
   assert.match(await page.locator('.bl-locs').innerText(), /couldn’t take the last payment/);
-  await page.evaluate(() => window.CupdBizService.dev.restoreSubscription('l-halfway-market'));
+  await page.evaluate(() => window.CupdBizService.dev.restoreTreats('b-cupd'));
   assert.deepEqual(errors, []);
   await ctx.close();
   const cfg = await loadConfig();
@@ -595,96 +650,193 @@ test('billing: a failed payment flags the location but keeps the profile; checko
   assert.equal(cfg.pricing.plans.treats.amount, 1999);
 });
 
-test('claim: a new owner finds their café, waits for review, and gets a free profile and checklist once approved', async () => {
+test('claim and invitation: a new owner waits for review, then gets a free profile; an invitation is accepted from My cafés', async () => {
   const { ctx, page, errors } = await open({ width: 1440 });
   await signIn(page, 'new@example.com');
   await page.waitForURL('**/business/app/cafes/');
   await loaded(page);
   assert.match(await page.locator('.welcome').innerText(), /Your claim is with us/);
-  assert.match(await page.locator('.claims').innerText(), /Corner Cup[\s\S]*/);
-  // already-claimed and duplicate claims are refused
-  const found = await S(page, 'searchCafes', 'halfway');
-  const taken = found.results.find((c) => c.claimed);
+  assert.match(await page.locator('.claims').innerText(), /Corner Cup[\s\S]*Kiln Coffee House[\s\S]*more information/);
+  // refusals come from the server, with the contract's codes
+  const found = await S(page, 'cafeSearch', 'cupd');
+  const taken = found.cafes.find((c) => c.claimed);
   assert.ok(taken, 'a claimed café is in the results');
-  assert.equal((await S(page, 'submitClaim', { cafe_id: taken.id, business_name: 'X', business_email: 'x@example.com', role: 'owner', confirm: true })).code, 'already_claimed');
-  assert.equal((await S(page, 'submitClaim', { cafe_id: 'cafe-corner', business_name: 'X', business_email: 'x@example.com', role: 'owner', confirm: true })).code, 'claim_exists');
-  await Promise.all([page.waitForURL('**/business/app/onboarding/'), page.click('[data-approve]')]);
+  assert.equal((await S(page, 'submitClaim', taken.cafe_id, 'X Ltd', 'x@example.com', '')).code, 'cafe_already_claimed');
+  assert.equal((await S(page, 'submitClaim', 'cafe-corner', 'X Ltd', 'x@example.com', '')).code, 'claim_already_pending');
+  assert.equal((await S(page, 'submitClaim', 'cafe-tidewater', 'X Ltd', 'x@example.com', 'n'.repeat(1001))).code, 'note_too_long');
+  assert.equal((await S(page, 'submitClaim', 'cafe-kiln', 'Kiln Coffee House', 'hello@kiln.example', 'Call us on the café number.')).ok, true, 'a claim that needed more information can be sent again');
+  // Cupd. approves (simulated): the new owner gets a free profile, not Treats
+  await page.reload(); await loaded(page);
+  await page.click('[data-dev="approveClaim"][data-id="claim-1"]');
+  await page.waitForSelector('[data-open][data-to="/business/app/onboarding/"]');
+  await Promise.all([page.waitForURL('**/business/app/onboarding/'), page.click('[data-open][data-to="/business/app/onboarding/"]')]);
   await loaded(page);
-  assert.match(await page.locator('#ap-content').innerText(), /0 of \d done/);
   const me = await S(page, 'me');
-  assert.equal(me.businesses[0].role, 'owner');
-  assert.equal(me.businesses[0].treats_locations, 0, 'an approved claim is a free profile, not a paid plan');
-  await page.goto(LOCAL + '/business/app/programme/');
+  const corner = me.businesses.find((x) => x.cafe_id === 'cafe-corner');
+  assert.equal(corner.role, 'owner');
+  assert.equal(corner.treats.state, 'none', 'an approved claim is a free profile, not a paid plan');
+  // the invitation from Little Fern, accepted without a token
+  await page.goto(LOCAL + '/business/app/cafes/');
   await loaded(page);
-  assert.match(await page.locator('.lock').innerText(), /Treats isn’t on/);
+  await page.click('[data-accept]');
+  let me2 = null;
+  for (let i = 0; i < 60 && !(me2 && me2.businesses.some((x) => x.id === 'b-fern')); i++) {
+    await page.waitForTimeout(100);
+    try { await page.waitForLoadState('load'); me2 = await S(page, 'me'); } catch { /* the page reloaded mid-call */ }
+  }
+  assert.equal(me2.businesses.find((x) => x.id === 'b-fern').role, 'editor');
+  assert.equal(me2.invitations.length, 0);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
-test('profile: drafts save privately, publish goes live, new photos wait for review, bad input is refused', async () => {
+test('invite link: the token leaves the URL before any request, is never sent anywhere, and needs the invited email', async () => {
+  const seen = [];
+  const { ctx, page, errors } = await open({ width: 390, onRequest: async (route, url) => { seen.push(url.href); return false; } });
+  await signIn(page, 'owner@example.com');
+  const inv = await page.evaluate(() => window.CupdBizService.inviteByEmail('b-cupd', 'manager@example.com', 'editor'));
+  assert.equal(inv.ok, true);
+  const mail = await page.evaluate((id) => window.CupdBizService.dev.inviteEmail(id), inv.invitation_id);
+  const token = mail.link.split('#t=')[1];
+  assert.match(mail.link, /^\/cafes\/invite\/#t=/);
+  // the wrong account: refused, nothing joined
+  await page.goto(LOCAL + mail.link);
+  await page.waitForLoadState('load');
+  assert.equal(new URL(page.url()).hash, '', 'the token is stripped from the address bar');
+  assert.ok(!seen.some((u) => u.includes(token)), 'the token is never in a request');
+  await page.waitForSelector('[data-yes]');
+  assert.match(await page.locator('main').innerText(), /Cupd Café[\s\S]*Editor[\s\S]*Signed in as\s*owner@example\.com/);
+  await page.click('[data-yes]');
+  await page.waitForSelector('[data-out]');
+  assert.match(await page.locator('main').innerText(), /signed in as owner@example\.com/i);
+  assert.equal((await S(page, 'teamList', 'b-cupd')).members.filter((m) => m.username === 'alex.demo').length, 1, 'nobody joined');
+  // the invited account accepts
+  await page.click('[data-out]');
+  await page.waitForSelector('#a-em');
+  await page.fill('#a-em', 'manager@example.com');
+  await page.fill('#a-pw', 'cupd-demo');
+  await page.click('form:has(#a-em) button[type="submit"]');
+  await page.waitForSelector('[data-yes]');
+  await page.click('[data-yes]');
+  await page.waitForSelector('main .cf-alert:has-text("on the team at Cupd Café")');
+  const me = await S(page, 'me');
+  assert.equal(me.businesses.find((x) => x.id === 'b-cupd').role, 'editor');
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('cupd.invite_token')), null, 'the token is deleted after use');
+  assert.ok(!seen.some((u) => u.includes(token)));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('profile: save and publish goes live at once with a version check; bad input is refused like the server', async () => {
   const { ctx, page, errors } = await open({ width: 1440 });
   await signIn(page);
+  await page.evaluate(() => localStorage.setItem('cupd-biz-business', 'b-cupd'));
   await page.goto(LOCAL + '/business/app/profile/');
   await loaded(page);
-  await page.fill('#pf-tag', 'A test tagline for the preview.');
-  await page.waitForFunction(() => /Draft saved/.test(document.getElementById('pf-state').textContent));
-  let pr = await S(page, 'profile', 'l-halfway-market');
-  assert.equal(pr.draft.tagline, 'A test tagline for the preview.');
-  assert.notEqual(pr.published.tagline, pr.draft.tagline, 'customers still see the published version');
-  assert.match(await page.locator('#pf-phone').innerText(), /A test tagline/);
-  const draft = pr.draft;
-  draft.cover = 'data:image/jpeg;base64,' + 'A'.repeat(40);
-  assert.equal((await S(page, 'saveProfile', 'l-halfway-market', { ...draft, hours: { ...draft.hours, mon: [['18:00', '09:00']] } })).code, 'invalid_hours');
-  assert.equal((await S(page, 'saveProfile', 'l-halfway-market', { ...draft, links: { website: 'http://insecure.example' } })).code, 'invalid_website');
-  assert.equal((await S(page, 'saveProfile', 'l-halfway-market', { ...draft, story: 'x'.repeat(1501) })).code, 'story_too_long');
-  assert.equal((await S(page, 'saveProfile', 'l-halfway-market', draft)).ok, true);
-  const pub = await S(page, 'publishProfile', 'l-halfway-market');
-  assert.equal(pub.ok, true); assert.equal(pub.pending_photos, 1);
-  pr = await S(page, 'profile', 'l-halfway-market');
-  assert.equal(pr.published.tagline, 'A test tagline for the preview.');
-  assert.notEqual(pr.published.cover, draft.cover, 'a new photo is not public until reviewed');
-  assert.equal(pr.pending_photos.length, 1);
-  assert.equal((await S(page, 'publishProfile', 'l-halfway-market')).code, 'nothing_to_publish');
+  const v0 = (await S(page, 'profileGet', 'cafe-cupd')).version;
+  await page.fill('textarea[data-k="description"]', 'Small-batch coffee and good bakes on Market Street.');
+  await page.click('#pf-save');
+  await page.waitForSelector('.toast:has-text("live in the Cupd. app")');
+  const pr = await S(page, 'profileGet', 'cafe-cupd');
+  assert.equal(pr.version, v0 + 1);
+  assert.equal(pr.fields.description, 'Small-batch coffee and good bakes on Market Street.');
+  const pub = await S(page, 'cafePublicProfile', 'cafe-cupd');
+  assert.equal(pub.owner.description, pr.fields.description, 'no draft: what was saved is what app users see');
+  const hist = await S(page, 'profileHistory', 'cafe-cupd');
+  assert.deepEqual(hist.revisions[0].changed_fields, ['description']); assert.equal(hist.revisions[0].actor_username, 'alex.demo');
+  // someone else saved in between
+  assert.equal((await S(page, 'profileSave', 'cafe-cupd', { story: 'x' }, v0)).code, 'version_conflict');
+  const v = pr.version;
+  assert.equal((await S(page, 'profileSave', 'cafe-cupd', { website_url: 'http://insecure.example' }, v)).code, 'invalid_website_url');
+  assert.equal((await S(page, 'profileSave', 'cafe-cupd', { description: 'x'.repeat(601) }, v)).code, 'invalid_description');
+  assert.equal((await S(page, 'profileSave', 'cafe-cupd', { socials: { instagram: 'bad handle!' } }, v)).code, 'invalid_socials');
+  assert.equal((await S(page, 'profileSave', 'cafe-cupd', { menu: [] }, v)).code, 'invalid_field', 'there is no typed menu');
+  const late = { weekly: [{ day: 5, opens: '18:00', closes: '01:00' }], notes: '' };
+  assert.equal((await S(page, 'profileSave', 'cafe-cupd', { opening_hours: late }, v)).ok, true, 'closing after midnight is allowed');
+  // media: begin → upload → finish; quotas and types are checked
+  assert.equal((await S(page, 'mediaBegin', 'cafe-cupd', 'gallery', 'image/gif', 1000)).code, 'invalid_mime');
+  assert.equal((await S(page, 'mediaBegin', 'cafe-cupd', 'menu_pdf', 'application/pdf', 11 * 1024 * 1024)).code, 'too_large');
+  const b = await S(page, 'mediaBegin', 'cafe-cupd', 'gallery', 'image/webp', 1000);
+  assert.equal((await S(page, 'mediaFinish', b.media_id, 10, 10)).code, 'not_found', 'nothing to finish before the upload');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
-test('onboarding: practice codes land on a hidden practice card, never in customers or analytics', async () => {
+test('onboarding: practice codes land on a hidden practice card, never in Treats figures', async () => {
   const { ctx, page } = await open();
   await signIn(page);
-  const before = await S(page, 'stats', 'b-halfway', {});
-  const p = await S(page, 'issuePracticeCode', 'l-halfway-market');
+  const before = await S(page, 'stats', 'b-cupd', {});
+  const sumBefore = await S(page, 'treatsSummary', 'b-cupd');
+  const p = await S(page, 'issuePracticeCode', 'l-cupd');
   assert.equal(p.practice, true);
-  const r = await S(page, 'scan', p.code, 'l-halfway-market');
+  const r = await S(page, 'scan', p.code, 'l-cupd');
   assert.equal(r.practice, true);
   const a = await S(page, 'addStamps', r.session_id, 1, await page.evaluate(() => window.CupdBizService.newKey()));
   assert.equal(a.ok, true);
-  const after = await S(page, 'stats', 'b-halfway', {});
+  const after = await S(page, 'stats', 'b-cupd', {});
   assert.equal(after.totals.stamps_issued, before.totals.stamps_issued, 'practice stamps are not counted');
-  assert.equal((await S(page, 'customers', 'b-halfway', { search: 'practice' })).customers.length, 0);
-  assert.equal((await S(page, 'ledger', 'b-halfway', { limit: 1 })).entries[0].practice, false);
-  assert.equal((await S(page, 'ledger', 'b-halfway', { limit: 1, include_practice: true })).entries[0].practice, true);
-  assert.equal((await S(page, 'scan', p.code, 'l-fern')).code, 'forbidden', 'and only at its own business');
+  assert.equal((await S(page, 'treatsSummary', 'b-cupd')).members_total, sumBefore.members_total, 'nor is the practice card');
+  assert.equal((await S(page, 'ledger', 'b-cupd', { limit: 1 })).entries[0].practice, false);
+  assert.equal((await S(page, 'ledger', 'b-cupd', { limit: 1, include_practice: true })).entries[0].practice, true);
+  assert.equal((await S(page, 'scan', p.code, 'l-fern')).code, 'forbidden', 'and only at its own café');
   await ctx.close();
 });
 
-test('login: wrong password is refused; next can’t leave /business/', async () => {
+test('login: wrong password is refused; the return path is an allowlist kept in this tab, never a URL parameter', async () => {
   const { ctx, page } = await open();
   await page.goto(LOCAL + '/business/login/');
+  await page.waitForSelector('#lg-demo:not([hidden])');
   await page.fill('#lg-email', 'owner@example.com');
   await page.fill('#lg-pw', 'wrong');
   await page.click('#lg-go');
   await page.waitForSelector('#lg-err:not([hidden])');
   assert.match(await page.locator('#lg-err').innerText(), /don’t match/);
+  // a hostile ?next= is ignored; so is a hostile stored value
   await page.goto(LOCAL + '/business/login/?next=https://evil.example/');
+  await page.evaluate(() => sessionStorage.setItem('cupd.next', '//evil.example/'));
+  await page.waitForSelector('#lg-demo:not([hidden])');
   await page.fill('#lg-email', 'owner@example.com');
   await page.fill('#lg-pw', 'cupd-demo');
   await page.click('#lg-go');
-  await page.waitForURL(LOCAL + '/business/app/');
+  for (let i = 0; i < 100 && /\/login\//.test(page.url()); i++) await page.waitForTimeout(100);
+  assert.equal(new URL(page.url()).href, LOCAL + '/business/app/', 'hostile return paths go home');
+  // signed out, a private page sends you to sign in and back
+  await page.waitForFunction(() => window.CupdBizService);
   await page.evaluate(() => window.CupdBizService.signOut());
   await page.goto(LOCAL + '/business/app/staff/');
-  await page.waitForURL('**/business/login/?next=%2Fbusiness%2Fapp%2Fstaff%2F');
+  await page.waitForURL('**/business/login/');
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('cupd.next')), '/business/app/staff/');
   await ctx.close();
+});
+
+test('adapter: contract v2.2.0, covers every operation the pages use, holds no keys; CSP never uses a wildcard', async () => {
+  const src = await readFile(join(ROOT, 'business/assets/service/supabase-adapter.js'), 'utf8');
+  const ctx = { location: { origin: LOCAL }, localStorage: { getItem: () => null, setItem() {} }, console };
+  ctx.window = ctx; vm.runInNewContext(src, ctx);
+  const A = ctx.CupdBizSupabaseAdapter;
+  assert.equal(A.contract, '2.2.0');
+  const api = A.create({});
+  const fx = [...(await readFile(join(ROOT, 'business/assets/service/fixtures.js'), 'utf8')).matchAll(/^  api\.([A-Za-z0-9]+) = function/gm)].map((m) => m[1]);
+  assert.deepEqual(fx.filter((k) => !(k in api)), [], 'every fixture operation has a real mapping');
+  assert.equal(api.profileGet('cafe-x').code, 'not_configured', 'unconfigured, it refuses instead of guessing');
+  assert.doesNotMatch(src, /service_role|sk_(live|test)_|whsec_|eyJ[A-Za-z0-9_-]{20,}/, 'no secrets');
+  for (const fn of ['get_my_cafe_memberships', 'business_invite_by_email', 'cafe_profile_save', 'cafe_media_begin_upload', 'business_treats_status', 'cafe_insights', 'submit_cafe_claim', 'business_member_history']) assert.match(src, new RegExp("'" + fn + "'"));
+  assert.doesNotMatch(src, /business_loyalty_members|business_invite_member|p_card_id/, 'v1-only names are gone');
+  const pages = [...PUBLIC, ...PRIVATE, '/cafes/invite/', '/cafes/confirm/', '/cafes/reset/'];
+  for (const p of pages) {
+    const html = await readFile(join(ROOT, p, 'index.html'), 'utf8').catch(() => '');
+    const csp = (html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
+    assert.doesNotMatch(csp, /\*/, p + ' CSP has a wildcard');
+  }
+});
+
+test('next.js: only the allowlisted relative paths survive', async () => {
+  const N = (await import(join(ROOT, 'business/assets/next.js'))).default;
+  const good = ['/business/app/', '/business/app/staff/', '/cafes/claim/?cafe=cafe-corner', '/cafes/invite/'];
+  const bad = ['//evil.com', '/\\evil.com', 'javascript:alert(1)', '/business/app/%2F%2Fevil.com', 'https://cupd.co.uk/business/app/', '/business/app/@evil.com',
+    '/cafes/', '/business/app/../../evil', '/business/app/./x', 'business/app/', '/cafes/claim/?next=http://x', '/cafes/invite/#t=abc', '', null, undefined, 42];
+  for (const g of good) assert.equal(N.safe(g), g, g);
+  for (const b of bad) assert.equal(N.safe(b), N.HOME, String(b));
 });
 
 test('PWA: manifest starts at the scanner inside /business/; the service worker never caches data', async () => {
@@ -707,7 +859,7 @@ const answer = (page, id, yes) => page.evaluate(([i, y]) => window.CupdBizServic
 test('approval: a Treats Card redeems only after the customer approves, once, for the staff member who asked', async () => {
   const { ctx, page } = await open();
   await signIn(page, 'barista@example.com');
-  const loc = 'l-halfway-market';
+  const loc = 'l-cupd';
   // app codes still redeem directly; a Treats Card at an opted-in café goes through approval
   const tok = await page.evaluate(() => window.CupdBizService.dev.issueToken('c-0003'));
   assert.equal((await S(page, 'scan', tok.code, loc)).redeem_via, 'direct');
@@ -737,7 +889,7 @@ test('approval: a Treats Card redeems only after the customer approves, once, fo
   await signIn(page, 'owner@example.com');
   assert.equal((await S(page, 'approvalStatus', req.request_id)).code, 'forbidden');
   assert.equal((await S(page, 'completeApproval', req.request_id, await KEY(page))).code, 'forbidden');
-  const led = await S(page, 'ledger', 'b-halfway', { limit: 1 });
+  const led = await S(page, 'ledger', 'b-cupd', { limit: 1 });
   assert.equal(led.entries[0].type, 'redeem'); assert.equal(led.entries[0].source, 'wallet_pass'); assert.equal(led.entries[0].via, 'approval');
   await ctx.close();
 });
@@ -745,7 +897,7 @@ test('approval: a Treats Card redeems only after the customer approves, once, fo
 test('approval: declines, opt-out, the flag and practice cards all fall back to the app code', async () => {
   const { ctx, page } = await open();
   await signIn(page, 'barista@example.com');
-  const loc = 'l-halfway-market';
+  const loc = 'l-cupd';
   // three declines in 24 hours pause phone approval for that card
   for (let i = 0; i < 3; i++) {
     const w = await S(page, 'scan', 'CUPD:DEV:P1:c-jamie', loc);
@@ -762,14 +914,14 @@ test('approval: declines, opt-out, the flag and practice cards all fall back to 
   assert.equal(f.redeem_via, 'app_code');
   assert.equal((await S(page, 'requestApproval', f.session_id, f.rewards[0].id, await KEY(page))).code, 'needs_app_code');
   // only business-wide owners and managers can change the setting, and it's audited
-  assert.equal((await S(page, 'setWalletApproval', 'b-halfway', false)).code, 'forbidden');
+  assert.equal((await S(page, 'setWalletApproval', 'b-cupd', false)).code, 'forbidden');
   await page.evaluate(() => window.CupdBizService.signOut());
   await signIn(page, 'owner@example.com');
-  assert.equal((await S(page, 'setWalletApproval', 'b-halfway', false)).wallet_approval_enabled, false);
-  const audit = await S(page, 'auditEntries', 'b-halfway');
+  assert.equal((await S(page, 'setWalletApproval', 'b-cupd', false)).wallet_approval_enabled, false);
+  const audit = await S(page, 'auditEntries', 'b-cupd');
   assert.ok(audit.entries.some((a) => /Phone approval switched off/.test(a.detail)));
   assert.equal((await S(page, 'scan', 'CUPD:DEV:P1:c-0002', loc)).redeem_via, 'app_code');
-  await S(page, 'setWalletApproval', 'b-halfway', true);
+  await S(page, 'setWalletApproval', 'b-cupd', true);
   // the server flag off: no approval anywhere
   await page.evaluate(() => window.CupdBizService.dev.setApprovalFlag('off'));
   const off = await S(page, 'scan', 'CUPD:DEV:P1:c-0002', loc);
@@ -789,7 +941,7 @@ test('approval: the scanner waits for the customer, redeems on approve and expla
   await signIn(page, 'barista@example.com');
   await page.waitForURL('**/business/scan/**');
   await page.waitForSelector('.sc-loc-opt');
-  await page.click('.sc-loc-opt[data-id="l-halfway-market"]');
+  await page.click('.sc-loc-opt[data-id="l-cupd"]');
   await page.waitForSelector('#sc-panel:not([hidden])');
   // decline first
   await page.evaluate(() => window.CupdBizScanner.lookUp('CUPD:DEV:P1:c-jamie'));
@@ -820,22 +972,24 @@ test('approval: the scanner waits for the customer, redeems on approve and expla
 test('approval: a customer’s “not me?” report reaches owners, who can reverse the redemption', async () => {
   const { ctx, page, errors } = await open({ width: 1440 });
   await signIn(page, 'barista@example.com');
-  const w = await S(page, 'scan', 'CUPD:DEV:P1:c-jamie', 'l-halfway-market');
+  const w = await S(page, 'scan', 'CUPD:DEV:P1:c-jamie', 'l-cupd');
   const req = await S(page, 'requestApproval', w.session_id, w.rewards.find((x) => x.available).id, await KEY(page));
   await answer(page, req.request_id, true);
   const done = await S(page, 'completeApproval', req.request_id, await KEY(page));
   await page.evaluate((id) => window.CupdBizService.dev.reportRedemption(id, 'I wasn’t at the café today.'), done.entry_id);
-  assert.equal((await S(page, 'redemptionReports', 'b-halfway')).code, 'forbidden', 'baristas don’t see reports');
+  assert.equal((await S(page, 'redemptionReports', 'b-cupd')).code, 'forbidden', 'baristas don’t see reports');
   await page.evaluate(() => window.CupdBizService.signOut());
   await signIn(page, 'owner@example.com');
   await page.goto(LOCAL + '/business/app/transactions/?tab=reports');
   await page.waitForSelector('#tx-reports:not([hidden]) [data-rrev]');
-  assert.match(await page.locator('#tx-reports').innerText(), /Jamie \(demo\)[\s\S]*Slice of cake[\s\S]*I wasn’t at the café today/);
+  const reps = await page.locator('#tx-reports').innerText();
+  assert.match(reps, /[0-9A-Z]{6}[\s\S]*Slice of cake[\s\S]*I wasn’t at the café today/);
+  assert.doesNotMatch(reps, /Jamie/, 'reports show a card_ref, never the customer’s name');
   await page.click('[data-rrev]');
   await page.fill('#rv-why', 'Customer reported it wasn’t them.');
   await page.click('dialog[open] button:has-text("reverse entry")');
   await page.waitForSelector('#tx-reports >> text=reversed');
-  const led = await S(page, 'ledger', 'b-halfway', { limit: 1 });
+  const led = await S(page, 'ledger', 'b-cupd', { limit: 1 });
   assert.equal(led.entries[0].type, 'reversal'); assert.equal(led.entries[0].reverses_entry_id, done.entry_id);
   assert.deepEqual(errors, []);
   await ctx.close();

@@ -95,3 +95,19 @@
 @media (prefers-reduced-motion: reduce) {
   .tc, .tc-dot.is-new { transition: none; animation: none; }
 }
+
+/* v2 profile sections */
+.cp-head { display: flex; gap: 10px; align-items: flex-start; }
+.cp-logo { flex: none; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; background: #E9E3D8; border: 1px solid #D6D0C4; }
+.cp-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cp-stats dd small { font-size: 10px; font-weight: 400; color: #6B665E; letter-spacing: 0; }
+.cp-menus { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.cp-menuimg img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; display: block; background: #E9E3D8; border: 1px solid #D6D0C4; }
+.cp-menuimg small { display: block; font-size: 9.5px; color: #6B665E; margin-top: 3px; }
+.cp-pdf { display: flex; flex-direction: column; justify-content: center; gap: 4px; aspect-ratio: 3 / 4; padding: 8px; border: 1px solid #D6D0C4; background: #FBF9F4; font-size: 10.5px; }
+.cp-pdf b { font-size: 9px; letter-spacing: .08em; color: #F5F1E8; background: #111; width: max-content; padding: 1px 5px; }
+.cp-roasters { margin: 0 0 6px; font-size: 11.5px; }
+.cp-beans { list-style: none; margin: 0; padding: 0; }
+.cp-beans li { padding: 6px 0; border-bottom: 1px dotted #D6D0C4; font-size: 11.5px; }
+.cp-beans small { display: block; font-size: 10px; color: #6B665E; }
+.cp-beans i { display: block; font-style: normal; font-size: 10.5px; margin-top: 2px; }

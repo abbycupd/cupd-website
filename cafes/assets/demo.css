@@ -29,40 +29,7 @@
 .dm-state::before { content: "● "; color: #2F5B3A; }
 .dm-state.is-draft::before { color: #B07A2A; }
 .dm-save-actions { display: flex; gap: 8px; }
-.dm-subtabs { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 1px solid var(--line); margin-bottom: 22px; }
-.dm-subtabs button { font: inherit; font-size: 14px; background: none; border: 0; padding: 12px 14px 11px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; min-height: 44px; }
-.dm-subtabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
-.dm-sub { display: grid; gap: 20px; }
-.dm-fs { border: 0; padding: 0; margin: 0; min-width: 0; }
-.dm-fs legend { padding: 0; margin-bottom: 8px; }
-.dm-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
-.dm-ph { position: relative; display: grid; gap: 4px; font-size: 11px; color: var(--muted); cursor: pointer; }
-.dm-ph input { position: absolute; top: 6px; left: 6px; width: 18px; height: 18px; accent-color: var(--ink); z-index: 1; }
-.dm-ph img { width: 100%; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--line); }
-.dm-ph input:checked ~ img { outline: 2px solid var(--ink); outline-offset: 2px; }
-.dm-sec { border: 1px solid var(--line); background: var(--paper); padding: 16px; margin: 0 0 14px; display: grid; gap: 12px; min-width: 0; }
-.dm-items { width: 100%; border-collapse: collapse; font-size: 13px; }
-.dm-items th { text-align: left; font-weight: 400; color: var(--muted); font-size: 12px; padding: 0 6px 6px 0; }
-.dm-items td { padding: 4px 6px 4px 0; vertical-align: middle; }
-.dm-items input[type="text"] { width: 100%; min-height: 40px; border: 1px solid var(--line); padding: 6px 8px; font: inherit; font-size: 14px; background: #fff; border-radius: 0; }
-.dm-items td:nth-child(2) { width: 6.5em; }
-.dm-items td:nth-child(3) { width: 9.5em; }
-.dm-items [aria-invalid="true"] { border-color: #8A2B1E; }
-.dm-tags { white-space: nowrap; }
-.dm-tags label { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; margin-right: 6px; }
-.dm-tags input { accent-color: var(--ink); }
-.dm-x { width: 36px; height: 36px; border: 1px solid var(--line); background: none; cursor: pointer; font-size: 18px; line-height: 1; }
-.dm-add { border: 0; background: none; cursor: pointer; font: inherit; padding: 0; justify-self: start; }
-.dm-hours { border-collapse: collapse; width: 100%; font-size: 14px; }
-.dm-hours th { text-align: left; font-weight: 400; padding: 8px 10px 8px 0; width: 8em; }
-.dm-hours td { padding: 6px 8px 6px 0; }
-.dm-hours input[type="time"] { min-height: 42px; border: 1px solid var(--ink); background: #fff; padding: 4px 8px; font: inherit; border-radius: 0; }
-.dm-hours input:disabled { opacity: .35; }
-.dm-hours [aria-invalid="true"] { border-color: #8A2B1E; box-shadow: 0 0 0 1px #8A2B1E; }
-.dm-switch { display: inline-flex; gap: 6px; align-items: center; min-width: 6em; cursor: pointer; }
-.dm-switch input { width: 18px; height: 18px; accent-color: var(--ink); }
-.dm-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.dm-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+.dm-rule { margin: 0 0 18px; font-size: 13px; color: var(--muted); }
 
 /* treats */
 .dm-steps { list-style: none; margin: 0 0 26px; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); counter-reset: s; border-top: 1px solid var(--line); }
@@ -157,13 +124,8 @@
 @media (max-width: 720px) {
   .dm-tabs button { grid-template-columns: 1fr; padding: 12px 10px; font-size: 14px; gap: 2px; }
   .dm-tabs button small { display: none; }
-  .dm-two, .dm-checks, .dm-tools, .dm-roles, .dm-try { grid-template-columns: 1fr; }
+  .dm-tools, .dm-roles, .dm-try { grid-template-columns: 1fr; }
   .dm-tool + .dm-tool { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
   .dm-role + .dm-role { border-left: 0; border-top: 1px solid var(--ink); }
   .dm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dm-items td:nth-child(3) { width: auto; }
-  .dm-items thead th:nth-child(3) { font-size: 0; }
-  .dm-tags label { display: flex; margin: 2px 0; }
-  .dm-hours th { width: auto; }
-  .dm-hours input[type="time"] { width: 100%; }
 }

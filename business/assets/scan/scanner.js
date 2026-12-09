@@ -39,13 +39,13 @@
   function boot() {
     if (S.mode === 'unavailable') return panel('not open yet.', 'Cupd. Business isn’t open yet. This scanner works only for invited cafés.', []);
     S.ready().then(function () { return S.session(); }).then(function (r) {
-      if (!r.ok || !r.user) { location.replace('/business/login/?next=' + encodeURIComponent('/business/scan/')); return; }
+      if (!r.ok || !r.user) { location.replace('/business/login/'); return; }
       return S.me().then(function (me) {
         if (!me.ok) return panel('can’t open the scanner.', S.message(me.code), [btn('sign out', signOut, 'ghost')]);
         st.me = me;
         me.businesses.forEach(function (b) {
-          if (b.permissions.indexOf('scan') === -1) return;
-          b.locations.forEach(function (l) { st.locations.push({ id: l.id, name: l.name, business: b.name, business_id: b.id, entitled: l.entitled, dashboard: b.permissions.indexOf('dashboard') !== -1 }); });
+          if (b.permissions.indexOf('loyalty.scan') === -1) return;
+          st.locations.push({ id: b.location_id, name: b.name, business: b.name, business_id: b.id, treats: b.treats.state, entitled: b.treats.enabled, dashboard: b.permissions.indexOf('profile.edit') !== -1 });
         });
         if (!st.locations.some(function (l) { return l.dashboard; })) $('sc-home').setAttribute('href', '#');
         if (!st.locations.length) return panel('no café yet.', 'Your account isn’t on a café team yet. Ask the owner to invite you.', [btn('sign out', signOut, 'ghost')]);
@@ -231,7 +231,8 @@
       if (!r.ok) {
         var msg = S.message(r.code);
         if (r.hint === 'real_code_in_dev') msg = 'That’s a real Cupd. code. This development scanner only reads the fictional codes on the development codes page.';
-        return showError(r.code === 'cooldown_active' ? 'already stamped.' : 'can’t use this code.', msg);
+        var head = r.code === 'cooldown_active' ? 'already stamped.' : r.code === 'treats_paused' || r.code === 'honour_period_ended' || r.code === 'not_entitled' ? 'Treats isn’t on here.' : 'can’t use this code.';
+        return showError(head, msg);
       }
       st.result = r;
       renderResult();
@@ -264,7 +265,10 @@
     h += '<div class="sc-card"><div class="sc-count"><strong>' + r.card.balance + '</strong> of ' + r.card.stamps_required + '</div>' + dots(r.card.balance, r.card.stamps_required) +
       '<p class="sc-next' + (nr.ready ? ' ready' : '') + '">' + esc(nr.text) + '</p></div>';
     h += '<div class="sc-actions">';
-    if (allowed > 0) {
+    if (r.treats_state === 'honour') {
+      // contract §11.3: after Treats ends, 30 days of rewards only
+      h += '<p class="sc-blocked">Treats has ended here, so no new stamps. Rewards already earned can still be redeemed' + (r.honour_until ? ' until ' + esc(new Date(r.honour_until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })) : '') + '.</p>';
+    } else if (allowed > 0) {
       h += '<button class="sc-btn sc-btn-xl" type="button" data-act="stamp" data-n="1">add stamp</button>';
       if (allowed > 1) h += '<button class="sc-btn sc-btn-xl sc-btn-ghost sc-btn-narrow" type="button" data-act="stamp" data-n="2" aria-label="add 2 stamps">+2</button>';
     } else if (r.stamped) {
@@ -507,15 +511,13 @@
 
   function pickLocation(required) {
     st.scanning = false;
-    var groups = {};
-    st.locations.forEach(function (l) { (groups[l.business] = groups[l.business] || []).push(l); });
     var h = '<h2 id="sc-sheet-title">where are you working?</h2><p class="sc-sub">Stamps go on this café’s card. You can change it any time.</p><div class="sc-locs">';
-    Object.keys(groups).forEach(function (g) {
-      h += '<p class="sc-locs-group">' + esc(g) + '</p>';
-      groups[g].forEach(function (l) {
-        h += '<button type="button" class="sc-loc-opt" data-id="' + esc(l.id) + '" aria-pressed="' + (st.location && st.location.id === l.id) + '"' + (l.entitled ? '' : ' data-off="1"') + '>' +
-          '<span>' + esc(l.name) + '</span><small>' + (l.entitled ? (st.location && st.location.id === l.id ? 'current' : '') : 'loyalty not active') + '</small></button>';
-      });
+    var NOTE = { honour: 'Treats ended · rewards only', paused: 'Treats ended', none: 'Treats not on', past_due: '' , active: '' };
+    st.locations.forEach(function (l) {
+      var cur = st.location && st.location.id === l.id;
+      var note = NOTE[l.treats] || (cur ? 'current' : '');
+      h += '<button type="button" class="sc-loc-opt" data-id="' + esc(l.id) + '" aria-pressed="' + cur + '"' + (l.entitled ? '' : ' data-off="1"') + '>' +
+        '<span>' + esc(l.name) + '</span><small>' + esc(note || (cur ? 'current' : '')) + '</small></button>';
     });
     h += '</div>' + (required ? '' : '<div class="sc-foot"><button class="sc-link" type="button" id="sc-back">back to camera</button></div>');
     openSheet('location', h);
@@ -548,7 +550,7 @@
   function signOut() {
     stopCamera();
     localStorage.removeItem(LOC_KEY);
-    S.signOut().then(function () { location.replace('/business/login/?signed-out=1&next=' + encodeURIComponent('/business/scan/')); });
+    S.signOut().then(function () { location.replace('/business/login/?signed-out=1'); });
   }
 
   if (S.mode === 'fixtures') document.documentElement.classList.add('is-dev');
