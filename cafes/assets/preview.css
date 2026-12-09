@@ -1,0 +1,113 @@
+/* Cupd. café previews: the café screen, the Treats card and the pass.
+   Shared by the For cafés pages, the demo and the dashboard. */
+
+.cp-phone {
+  --cp-w: 320px;
+  width: var(--cp-w); max-width: 100%;
+  aspect-ratio: 9 / 18.5;
+  border: 10px solid #111; border-radius: 42px;
+  background: #F5F1E8; color: #111;
+  overflow: hidden; position: relative;
+  box-shadow: 0 30px 60px -30px rgba(17, 17, 17, .45);
+  font-family: "Courier New", Courier, monospace;
+  text-align: left;
+}
+.cp-phone.cp-small { --cp-w: 260px; border-width: 8px; border-radius: 34px; }
+.cp-screen { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.cp-status { display: flex; justify-content: space-between; padding: 10px 22px 4px; font-size: 11px; font-weight: 700; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+.cp-status-r { letter-spacing: -1px; font-size: 9px; }
+.cp-bar { display: flex; justify-content: space-between; padding: 6px 16px 8px; font-size: 11px; color: #6B665E; border-bottom: 1px solid #D6D0C4; }
+.cp-want { color: #111; }
+.cp-scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 24px; }
+.cp-scroll::-webkit-scrollbar { display: none; }
+.cp-cover { aspect-ratio: 3 / 2; background: #E9E3D8; overflow: hidden; }
+.cp-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cp-head { padding: 14px 16px 0; }
+.cp-name { font-size: 24px; font-weight: 700; letter-spacing: -.06em; line-height: 1.02; margin: 0; }
+.cp-tick { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #111; color: #F5F1E8; font-size: 10px; vertical-align: 3px; letter-spacing: 0; }
+.cp-addr { margin: 6px 0 0; font-size: 11px; color: #6B665E; line-height: 1.4; }
+.cp-claimed { margin: 4px 0 0; font-size: 10px; text-transform: lowercase; color: #6B665E; }
+.cp-tagline { margin: 10px 16px 0; font-size: 12.5px; line-height: 1.45; }
+.cp-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 14px 16px 0; border-top: 1px solid #111; border-bottom: 1px solid #D6D0C4; }
+.cp-stats div { padding: 8px 0; }
+.cp-stats dt { font-size: 9px; color: #6B665E; }
+.cp-stats dd { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.04em; }
+.cp-treats { margin: 12px 16px 0; padding: 9px 11px; background: #111; color: #F5F1E8; display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px; }
+.cp-treats b { font-weight: 400; color: #D9C7A8; text-align: right; }
+.cp-open { margin: 12px 16px 0; font-size: 11px; color: #6B665E; }
+.cp-open.is-open { color: #2F5B3A; }
+.cp-open.is-open::before { content: "● "; }
+.cp-chips { list-style: none; margin: 10px 16px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; }
+.cp-chips li { font-size: 9.5px; border: 1px solid #D6D0C4; padding: 3px 7px; border-radius: 99px; background: #FBF9F4; }
+.cp-sec { margin: 18px 16px 0; padding-top: 10px; border-top: 1px solid #D6D0C4; }
+.cp-sec h4 { margin: 0 0 8px; font-size: 10px; font-weight: 400; color: #6B665E; text-transform: lowercase; }
+.cp-story { margin: 0; font-size: 12px; line-height: 1.55; white-space: pre-line; }
+.cp-story.is-clamped { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.cp-more { font-size: 11px; text-decoration: underline; }
+.cp-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.cp-photos img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #E9E3D8; }
+.cp-hours { width: 100%; border-collapse: collapse; font-size: 11px; }
+.cp-hours th { text-align: left; font-weight: 400; color: #6B665E; padding: 2px 0; width: 3.2em; }
+.cp-hours td { padding: 2px 0; text-align: right; }
+.cp-hours .is-today th, .cp-hours .is-today td { color: #111; font-weight: 700; }
+.cp-note { margin: 6px 0 0; font-size: 10.5px; color: #6B665E; }
+.cp-menu h5 { margin: 8px 0 4px; font-size: 12px; letter-spacing: -.02em; }
+.cp-menu ul { list-style: none; margin: 0; padding: 0; }
+.cp-menu li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px dotted #D6D0C4; font-size: 11.5px; }
+.cp-item i { font-style: normal; font-size: 8.5px; color: #6B665E; border: 1px solid #D6D0C4; padding: 0 3px; }
+.cp-item small { display: block; font-size: 10px; color: #6B665E; }
+.cp-price { white-space: nowrap; }
+.cp-links { list-style: none; margin: 0; padding: 0; }
+.cp-links li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid #ECE6DA; font-size: 11px; }
+.cp-links span { color: #6B665E; }
+.cp-links b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-cupds { list-style: none; margin: 0; padding: 0; }
+.cp-cupds li { display: flex; justify-content: space-between; font-size: 11px; padding: 5px 0; }
+.cp-cupds span { color: #6B665E; }
+
+/* Treats card */
+.tc { border-radius: 16px; padding: 16px; display: grid; gap: 16px; min-height: 170px; background: #1F2A24; color: #F5F1E8; font-family: "Courier New", Courier, monospace; transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
+.tc-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.tc-cafe { font-size: 18px; font-weight: 700; letter-spacing: -.05em; }
+.tc-brand { font-size: 10px; opacity: .75; }
+.tc-dots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.tc-n4, .tc-n6, .tc-n8, .tc-n12 { grid-template-columns: repeat(4, 1fr); }
+.tc-n6 { grid-template-columns: repeat(6, 1fr); }
+.tc-dot { aspect-ratio: 1; border-radius: 50%; border: 1.5px solid currentColor; opacity: .55; }
+.tc-dot.is-on { background: currentColor; opacity: 1; }
+.tc-dot.is-new { animation: tc-pop .5s cubic-bezier(.2, .7, .2, 1); }
+.tc-foot { font-size: 11px; opacity: .9; }
+.tc.is-ready { box-shadow: 0 0 0 2px #D9C7A8 inset; }
+@keyframes tc-pop { 0% { transform: scale(.4); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+/* Wallet-style pass */
+.wp { border-radius: 14px; padding: 14px; display: grid; gap: 12px; background: #111; color: #F5F1E8; font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; max-width: 300px; }
+.wp small { display: block; font-size: 8.5px; letter-spacing: .08em; opacity: .7; }
+.wp-top, .wp-row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.wp-logo { font-family: "Courier New", monospace; font-weight: 700; font-size: 18px; letter-spacing: -.06em; }
+.wp-field { text-align: right; font-size: 18px; }
+.wp-strip { background: rgba(255, 255, 255, .08); padding: 12px; font-size: 16px; }
+.wp-row span + span { text-align: right; }
+.wp-code { background: #fff; color: #111; padding: 10px; display: grid; justify-items: center; gap: 4px; width: 150px; margin: 4px auto 0; border-radius: 6px; }
+.wp-code svg { width: 120px; height: 120px; }
+.wp-code small { opacity: .6; letter-spacing: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tc, .tc-dot.is-new { transition: none; animation: none; }
+}
+
+/* v2 profile sections */
+.cp-head { display: flex; gap: 10px; align-items: flex-start; }
+.cp-logo { flex: none; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; background: #E9E3D8; border: 1px solid #D6D0C4; }
+.cp-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cp-stats dd small { font-size: 10px; font-weight: 400; color: #6B665E; letter-spacing: 0; }
+.cp-menus { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.cp-menuimg img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; display: block; background: #E9E3D8; border: 1px solid #D6D0C4; }
+.cp-menuimg small { display: block; font-size: 9.5px; color: #6B665E; margin-top: 3px; }
+.cp-pdf { display: flex; flex-direction: column; justify-content: center; gap: 4px; aspect-ratio: 3 / 4; padding: 8px; border: 1px solid #D6D0C4; background: #FBF9F4; font-size: 10.5px; }
+.cp-pdf b { font-size: 9px; letter-spacing: .08em; color: #F5F1E8; background: #111; width: max-content; padding: 1px 5px; }
+.cp-roasters { margin: 0 0 6px; font-size: 11.5px; }
+.cp-beans { list-style: none; margin: 0; padding: 0; }
+.cp-beans li { padding: 6px 0; border-bottom: 1px dotted #D6D0C4; font-size: 11.5px; }
+.cp-beans small { display: block; font-size: 10px; color: #6B665E; }
+.cp-beans i { display: block; font-style: normal; font-size: 10.5px; margin-top: 2px; }

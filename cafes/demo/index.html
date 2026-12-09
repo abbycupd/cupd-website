@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <title>Demo | Cupd. for cafés</title>
+  <meta name="description" content="Try Cupd. for cafés without signing up: edit a sample café page, collect and redeem Cupd. Treats stamps, and explore the café dashboard. Fictional data; nothing is saved or sent.">
+  <link rel="canonical" href="https://cupd.co.uk/cafes/demo/">
+  <meta name="theme-color" content="#F5F1E8">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Cupd.">
+  <meta property="og:url" content="https://cupd.co.uk/cafes/demo/">
+  <meta property="og:title" content="Try Cupd. for cafés">
+  <meta property="og:description" content="Edit a sample café page, run a Cupd. Treats stamp card from both sides of the counter, and explore the café dashboard. No sign-up.">
+  <meta property="og:image" content="https://cupd.co.uk/images/cafes-og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/cafes/assets/cafes.css">
+  <link rel="stylesheet" href="/cafes/assets/preview.css">
+  <link rel="stylesheet" href="/cafes/assets/profile-form.css">
+  <link rel="stylesheet" href="/cafes/assets/demo.css">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script src="/site.js" defer></script>
+  <script src="/business/assets/vendor/qrcode.js" defer></script>
+  <script src="/business/assets/qr.js" defer></script>
+  <script src="/cafes/assets/preview.js" defer></script>
+  <script src="/cafes/assets/sample.js" defer></script>
+  <script src="/cafes/assets/cafes.js" defer></script>
+  <script src="/cafes/assets/profile-form.js" defer></script>
+  <script src="/cafes/assets/demo.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap site-header-inner">
+      <a class="brand" href="/" aria-label="Cupd. home">Cupd.</a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="/#how">The app</a>
+        <a href="/#map">Coffee map</a>
+        <a href="/treats/">Treats</a>
+        <a href="/cafes/" aria-current="page">For cafés</a>
+        <a href="/journal/">Journal</a>
+      </nav>
+      <a class="btn btn-small header-cta" href="/cafes/#claim">Claim your café <span class="arrow" aria-hidden="true">→</span></a>
+      <details class="menu">
+        <summary><span class="menu-icon" aria-hidden="true"></span> Menu</summary>
+        <nav class="menu-panel" aria-label="Mobile navigation">
+          <a href="/#how">The app</a>
+          <a href="/#map">Coffee map</a>
+          <a href="/treats/">Treats</a>
+          <a href="/cafes/" aria-current="page">For cafés</a>
+          <a href="/journal/">Journal</a>
+          <a class="btn" href="/cafes/#claim">Claim your café</a>
+        </nav>
+      </details>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="wrap">
+      <section class="dm-hero" aria-labelledby="dm-title">
+        <p class="kicker"><a href="/cafes/">For cafés</a> / Demo</p>
+        <h1 class="h2" id="dm-title">Try it before it opens.</h1>
+        <p class="cf-lede">See how managing your café will work before it opens. Run a fictional café called Cupd Café: edit its page, serve a regular with Cupd. Treats, then open its dashboard. No sign-up. Nothing you do here is saved or sent anywhere, and no payment is ever taken.</p>
+        <p class="cf-demo-flag">Demonstration · fictional café and sample data</p>
+      </section>
+
+      <div class="dm-tabs" role="tablist" aria-label="Demos">
+        <button role="tab" id="tab-profile" aria-controls="panel-profile" aria-selected="true" data-tab="profile"><span>01</span>Café profile <small>Free</small></button>
+        <button role="tab" id="tab-treats" aria-controls="panel-treats" aria-selected="false" tabindex="-1" data-tab="treats"><span>02</span>Cupd. Treats <small>Optional</small></button>
+        <button role="tab" id="tab-dashboard" aria-controls="panel-dashboard" aria-selected="false" tabindex="-1" data-tab="dashboard"><span>03</span>Dashboard <small>Explore</small></button>
+      </div>
+
+      <!-- 01 PROFILE ------------------------------------------------------- -->
+      <section class="dm-panel" id="panel-profile" role="tabpanel" aria-labelledby="tab-profile" tabindex="0">
+        <div class="dm-grid">
+          <div class="dm-editor">
+            <div class="dm-head">
+              <h2>Edit Cupd Café</h2>
+              <p>This is the real profile editor. Change anything: the phone shows how the profile looks in the Cupd. app.</p>
+            </div>
+            <div class="dm-savebar" aria-live="polite">
+              <span class="dm-state" data-state>Everything is live</span>
+              <span class="dm-save-actions"><button type="button" class="btn btn-small btn-ghost" data-discard disabled>Discard</button><button type="button" class="btn btn-small" data-publish disabled>Save and publish</button></span>
+            </div>
+            <p class="dm-rule">In the real dashboard, saved changes appear in the Cupd. app straight away, and photos go live as they upload. Here nothing leaves this page.</p>
+            <div data-pform></div>
+          </div>
+          <div class="dm-stage">
+            <div class="dm-phone" data-phone></div>
+            <p class="dm-cap">Live preview · how the page looks in the Cupd. app</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02 TREATS -------------------------------------------------------- -->
+      <section class="dm-panel" id="panel-treats" role="tabpanel" aria-labelledby="tab-treats" tabindex="0" hidden>
+        <div class="dm-head">
+          <h2>Serve a regular</h2>
+          <p>Jamie is a regular with the Cupd. app. You’re behind the counter. Play both parts, follow the steps, or skip ahead.</p>
+          <p class="dm-soon">Cupd. Treats is coming soon. This shows how it’s designed to work.</p>
+        </div>
+        <ol class="dm-steps" data-steps>
+          <li data-step="join">Jamie joins</li>
+          <li data-step="show">Jamie shows a code</li>
+          <li data-step="scan">You scan it</li>
+          <li data-step="stamp">You add a stamp</li>
+          <li data-step="full">The card fills</li>
+          <li data-step="redeem">You redeem the treat</li>
+        </ol>
+        <div class="dm-counter">
+          <div class="dm-side">
+            <p class="dm-side-h">Customer · Jamie’s phone</p>
+            <div class="dm-device dm-device-phone"><div class="dm-screen" data-customer></div></div>
+          </div>
+          <div class="dm-side">
+            <p class="dm-side-h">Café · your phone or tablet at the counter</p>
+            <div class="dm-device dm-device-tablet"><div class="dm-screen" data-staff></div></div>
+            <p class="dm-tip" data-tip aria-live="polite"></p>
+          </div>
+        </div>
+        <div class="dm-tools">
+          <div class="dm-tool">
+            <h3>Your rules</h3>
+            <div class="field"><label for="t-reward">Reward</label><input type="text" id="t-reward" maxlength="40" value="Any drink"></div>
+            <div class="field"><label for="t-req">Stamps for a reward: <b data-req-out>8</b></label><input type="range" id="t-req" min="4" max="12" value="8" class="dm-range"></div>
+            <fieldset class="field dm-fs"><legend class="lbl">Card colours</legend><div class="dm-swatches" data-swatches></div></fieldset>
+            <p class="hint">Changes apply straight away to Jamie’s card.</p>
+          </div>
+          <div class="dm-tool dm-tool-wide">
+            <h3>What you’d see in Treats analytics</h3>
+            <p class="dm-soon">Example figures for a fictional café</p>
+            <div data-analytics></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 03 DASHBOARD ----------------------------------------------------- -->
+      <section class="dm-panel" id="panel-dashboard" role="tabpanel" aria-labelledby="tab-dashboard" tabindex="0" hidden>
+        <div class="dm-head">
+          <h2>Explore the café dashboard</h2>
+          <p>The real dashboard, signed in to a fictional café account with sample data. Nothing you do there leaves this browser tab, and it all resets when you close it.</p>
+        </div>
+        <div class="dm-roles">
+          <a class="dm-role" href="/business/app/?demo=1&amp;as=owner">
+            <span class="dm-role-h">Owner <span aria-hidden="true">→</span></span>
+            <span>Edit the profile and menu, invite your team, read café insights, set up Treats and try a test-mode checkout.</span>
+          </a>
+          <a class="dm-role" href="/business/app/?demo=1&amp;as=editor">
+            <span class="dm-role-h">Editor <span aria-hidden="true">→</span></span>
+            <span>See what a manager can do: the whole café profile and insights, but no team, Treats or billing.</span>
+          </a>
+          <a class="dm-role" href="/business/scan/?demo=1&amp;as=staff">
+            <span class="dm-role-h">Treats Staff <span aria-hidden="true">→</span></span>
+            <span>The counter view: scan a code, add stamps and redeem rewards. Use the demo codes on screen.</span>
+          </a>
+        </div>
+        <ul class="dm-try">
+          <li><b>Profile</b> Change the story, add a photo or a menu, set late opening hours, then save and publish.</li>
+          <li><b>Team</b> Invite an Editor or Treats Staff by email.</li>
+          <li><b>Billing</b> Start Treats for Cupd Café Quay with test card 4242 4242 4242 4242. Watch it confirm.</li>
+          <li><b>Insights</b> See how many people logged a coffee at the café this month.</li>
+        </ul>
+      </section>
+
+      <section class="cf-final" aria-labelledby="final-title">
+        <h2 class="h2" id="final-title">Ready for the real thing?</h2>
+        <p>Claiming your café is free. We check every claim by hand, then the page is yours.</p>
+        <div class="hero-actions">
+          <a class="btn" href="/cafes/#claim">Claim your café <span class="arrow" aria-hidden="true">→</span></a>
+          <a class="text-link" href="/cafes/pricing/"><span>See pricing</span> <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-top">
+        <div>
+          <a class="footer-brand" href="/">Cupd.</a>
+          <p class="footer-tagline">Coffee, captured.</p>
+          <a class="btn btn-small" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download Cupd. <span class="arrow" aria-hidden="true">↗</span></a>
+        </div>
+        <div class="footer-cols">
+          <div><h2 class="footer-h">Explore</h2><a href="/#how">The app</a><a href="/journal/">Journal</a><a href="/treats/">Treats</a><a href="/objects/">Objects preview</a></div>
+          <div><h2 class="footer-h">For cafés</h2><a href="/cafes/">Overview</a><a href="/cafes/#claim">Claim your café</a><a href="/cafes/demo/">Demo</a><a href="/cafes/pricing/">Pricing</a><a href="/cafes/faq/">Café FAQ</a></div>
+          <div><h2 class="footer-h">Help</h2><a href="/support.html">Support</a><a href="/community-guidelines.html">Community guidelines</a><a href="/delete-account.html">Delete account</a></div>
+          <div><h2 class="footer-h">Legal</h2><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></div>
+        </div>
+      </div>
+      <div class="footer-bottom">© 2026 Cupd.</div>
+    </div>
+  </footer>
+</body>
+</html>

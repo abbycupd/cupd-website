@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob: mediastream:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Scan · Cupd. Business</title>
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cupd. Business">
+<link rel="manifest" href="/business/manifest.webmanifest">
+<link rel="icon" href="/business/assets/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/business/assets/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/business/assets/scan/scanner.css">
+<script src="/business/assets/config.js" defer></script>
+<script src="/business/assets/service/fixtures-seed.js" defer></script>
+<script src="/business/assets/service/fixtures.js" defer></script>
+<script src="/business/assets/service/supabase-adapter.js" defer></script>
+<script src="/business/assets/next.js" defer></script>
+<script src="/business/assets/service/service.js" defer></script>
+<script src="/business/assets/pwa.js" defer></script>
+<script src="/business/assets/scan/scanner.js" defer></script>
+</head>
+<body class="sc-body">
+<div class="sc" id="sc" data-state="boot">
+  <h1 class="sc-sr">Cupd. Business scanner</h1>
+  <header class="sc-top">
+    <a class="sc-brand" href="/business/app/" id="sc-home" aria-label="Cupd. Business dashboard">Cupd.<span>business</span></a>
+    <button class="sc-loc" id="sc-loc" type="button" aria-haspopup="dialog"><span class="sc-loc-name" id="sc-loc-name">…</span><span aria-hidden="true">▾</span></button>
+    <span class="sc-net" id="sc-net" role="status"><i aria-hidden="true"></i><span>online</span></span>
+  </header>
+
+  <main class="sc-stage" id="sc-stage">
+    <video id="sc-video" playsinline muted autoplay aria-hidden="true"></video>
+    <div class="sc-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+    <div class="sc-panel" id="sc-panel" hidden>
+      <h2 class="sc-panel-title" id="sc-panel-title">scan Cupd. codes.</h2>
+      <p class="sc-panel-text" id="sc-panel-text"></p>
+      <div class="sc-panel-actions" id="sc-panel-actions"></div>
+    </div>
+
+    <p class="sc-hint" id="sc-hint" aria-live="polite">point at the customer’s Cupd. code</p>
+  </main>
+
+  <footer class="sc-bar">
+    <button class="sc-bar-btn" id="sc-manual" type="button">type a code</button>
+    <button class="sc-bar-btn" id="sc-torch" type="button" hidden aria-pressed="false">torch</button>
+    <button class="sc-bar-btn sc-bar-menu" id="sc-menu" type="button" aria-haspopup="dialog">menu</button>
+  </footer>
+
+  <!-- bottom sheet: checking / result / error / manual / location / menu -->
+  <div class="sc-scrim" id="sc-scrim" hidden></div>
+  <section class="sc-sheet" id="sc-sheet" role="dialog" aria-modal="true" aria-labelledby="sc-sheet-title" hidden tabindex="-1"></section>
+
+  <!-- confirmation -->
+  <section class="sc-confirm" id="sc-confirm" role="alertdialog" aria-labelledby="sc-confirm-title" hidden tabindex="-1"></section>
+
+  <div class="sc-live" id="sc-live" aria-live="assertive" role="status"></div>
+</div>
+<noscript><p class="sc-noscript">The scanner needs JavaScript.</p></noscript>
+</body>
+</html>
