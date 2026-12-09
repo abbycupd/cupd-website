@@ -27,9 +27,11 @@
       /^10\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h);
   }
 
-  var mode = cfg.backend === 'supabase' ? 'supabase' : (isDevHost() ? 'fixtures' : 'unavailable');
+  /* demo: the public demo, in this tab only (see fixtures.js). It never
+     loads Supabase, so nothing can reach the real backend. */
+  var mode = window.CupdBizDemo ? 'demo' : cfg.backend === 'supabase' ? 'supabase' : (isDevHost() ? 'fixtures' : 'unavailable');
   var backend = null, readyPromise;
-  if (mode === 'fixtures') {
+  if (mode === 'fixtures' || mode === 'demo') {
     backend = window.CupdBizFixtures.api;
     readyPromise = window.CupdBizFixtures.ready();
   } else if (mode === 'supabase') {
@@ -80,7 +82,29 @@
     already_member: 'That person is already on the team or invited.',
     invalid_colour: 'Use colours in #RRGGBB format.',
     invalid_logo: 'Use a PNG, JPEG or WebP logo under 200 KB.',
-    not_purchasable: 'This plan can’t be started right now.',
+    already_subscribed: 'Treats is already on for this location.',
+    checkout_confirming: 'We’re still confirming the last payment for this location. Give it a moment.',
+    session_closed: 'This checkout has finished. Start again from Billing.',
+    card_declined: 'Your card was declined. Nothing was charged. Try another card.',
+    insufficient_funds: 'Your card has insufficient funds. Nothing was charged.',
+    test_card_only: 'This is test mode: use the test card 4242 4242 4242 4242.',
+    checkout_disabled: 'Cupd. Treats isn’t open for sign-up yet. Join the waiting list and we’ll tell you first.',
+    nothing_to_publish: 'There are no unpublished changes.',
+    tagline_too_long: 'Keep the short description under 80 characters.',
+    story_too_long: 'Keep your story under 1,500 characters.',
+    invalid_price: 'Prices need to be between £0 and £1,000.',
+    invalid_hours: 'Check the opening hours: each closing time needs to be after its opening time.',
+    invalid_website: 'Website addresses need to start with https://',
+    invalid_instagram: 'Enter your Instagram username, like @yourcafe.',
+    invalid_tiktok: 'Enter your TikTok username, like @yourcafe.',
+    invalid_phone: 'Enter a phone number using digits, spaces and +.',
+    invalid_name: 'Enter your name.',
+    weak_password: 'Use at least 8 characters for your password.',
+    email_in_use: 'There’s already a Cupd. account with that email. Sign in instead.',
+    already_claimed: 'This café has already been claimed. If you run it, email support@cupd.co.uk and we’ll help.',
+    claim_exists: 'You’ve already sent a claim for this café. You can check its status below.',
+    invalid_business_name: 'Enter your business name (2 to 80 characters).',
+    confirm_required: 'Please confirm that you own or manage this café.',
     claim_not_approved: 'This café claim is still being checked.',
     code_ambiguous: 'Two codes match those digits. Ask the customer to show the QR code instead.',
     cannot_scan_own_code: 'You can’t stamp your own card. Ask a colleague to scan it.',
@@ -101,7 +125,7 @@
       var args = arguments;
       if (!backend) return Promise.resolve({ ok: false, code: 'not_configured' });
       return readyPromise.then(function () {
-        if (mode === 'fixtures') {
+        if (mode === 'fixtures' || mode === 'demo') {
           var f = window.CupdBizFixtures.api.dev.takeFail();
           var delay = 120 + Math.random() * 220;
           return new Promise(function (res) { setTimeout(res, delay); }).then(function () {
@@ -121,8 +145,9 @@
   var S = { mode: mode, isDevHost: isDevHost, message: function (code) { return MESSAGES[code] || MESSAGES.server_error; } };
   ['signIn', 'signOut', 'session', 'me', 'scan', 'addStamps', 'redeem', 'reverse', 'ledger', 'recentActivity', 'auditEntries', 'stats',
     'customers', 'customerHistory', 'programme', 'saveProgramme', 'saveBrand', 'staff', 'invite', 'updateMember', 'revokeMember',
-    'availability', 'subscription', 'simulateCheckout', 'setCancel', 'simulateCardFix', 'myClaims', 'onboarding', 'saveOnboarding',
-    'simulateApproval', 'joinCode', 'issuePracticeCode', 'resetPracticeCard', 'regenerateJoinCode',
+    'billing', 'createCheckout', 'checkoutSession', 'payCheckout', 'checkoutStatus', 'setCancel', 'updateCard', 'openPortal',
+    'profile', 'saveProfile', 'publishProfile', 'discardProfileDraft', 'markPreviewSeen', 'checklist', 'insights',
+    'searchCafes', 'cafe', 'signUp', 'submitClaim', 'myClaims', 'onboarding', 'saveOnboarding', 'joinCode', 'issuePracticeCode', 'resetPracticeCard', 'regenerateJoinCode',
     'requestApproval', 'approvalStatus', 'completeApproval', 'setWalletApproval', 'redemptionReports'].forEach(function (op) {
     S[op] = wrap(function () {
       var f = backend[op];
@@ -138,7 +163,9 @@
   };
   /* The countertop enrolment link. Format proposed to the app session; not live. */
   S.joinUrl = function (code) { return 'https://cupd.co.uk/j/' + code; };
-  S.dev = mode === 'fixtures' ? window.CupdBizFixtures.api.dev : null;
+  S.dev = mode === 'fixtures' || mode === 'demo' ? window.CupdBizFixtures.api.dev : null;
+  S.demo = mode === 'demo';
+  S.exitDemo = function () { try { sessionStorage.removeItem('cupd-demo'); sessionStorage.removeItem('cupd-demo-db-v4'); sessionStorage.removeItem('cupd-biz-dev-session'); } catch (e) {} location.href = '/cafes/demo/'; };
   S.ready = function () { return readyPromise; };
 
   window.CupdBizService = S;

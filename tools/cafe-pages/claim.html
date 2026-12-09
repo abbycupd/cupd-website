@@ -1,0 +1,106 @@
+  <main id="main">
+    <div class="wrap">
+      <section class="dm-hero cl-hero" aria-labelledby="cl-title">
+        <p class="kicker"><a href="/cafes/">For cafés</a> / Claim your café</p>
+        <h1 class="h2" id="cl-title">Claim your café.</h1>
+        <p class="cf-lede">It’s free and takes about two minutes. We check every claim by hand, then the page is yours to edit.</p>
+        <div data-mode-note></div>
+      </section>
+
+      <div class="cl-layout">
+        <ol class="cl-progress" aria-label="Steps">
+          <li data-p="find"><span>01</span>Find your café</li>
+          <li data-p="account"><span>02</span>Sign in</li>
+          <li data-p="details"><span>03</span>Your details</li>
+          <li data-p="done"><span>04</span>Sent</li>
+        </ol>
+
+        <div class="cl-main" aria-live="polite">
+          <!-- 1 FIND -->
+          <section class="cl-step" data-step="find" aria-labelledby="find-h">
+            <h2 class="cl-h" id="find-h">Find your café</h2>
+            <form class="cl-search" data-search role="search" novalidate>
+              <div class="field">
+                <label for="cl-q">Café name or street</label>
+                <input type="search" id="cl-q" autocomplete="off" maxlength="60" placeholder="e.g. Tidewater or Strand Road" aria-describedby="cl-q-hint">
+                <span class="hint" id="cl-q-hint">Type at least two letters.</span>
+              </div>
+            </form>
+            <div data-results></div>
+          </section>
+
+          <!-- 2 ACCOUNT -->
+          <section class="cl-step" data-step="account" aria-labelledby="acc-h" hidden>
+            <div data-chosen></div>
+            <h2 class="cl-h" id="acc-h">Sign in to Cupd.</h2>
+            <p class="cl-p">Use the same account as the Cupd. app, or create one. There’s no separate business account: your claim is linked to you.</p>
+            <div class="cl-social">
+              <button type="button" class="btn btn-ghost" data-social="apple">Continue with Apple</button>
+              <button type="button" class="btn btn-ghost" data-social="google">Continue with Google</button>
+            </div>
+            <div data-social-note></div>
+            <p class="cl-or"><span>or with email</span></p>
+            <div class="cl-switch" role="tablist" aria-label="Account">
+              <button type="button" role="tab" aria-selected="true" data-acc="signin">I have an account</button>
+              <button type="button" role="tab" aria-selected="false" data-acc="signup">Create an account</button>
+            </div>
+            <form data-signin novalidate>
+              <div class="field"><label for="si-email">Email</label><input type="email" id="si-email" autocomplete="email" required></div>
+              <div class="field"><label for="si-pw">Password</label><input type="password" id="si-pw" autocomplete="current-password" required></div>
+              <div data-err></div>
+              <button class="btn" type="submit">Sign in and continue <span class="arrow" aria-hidden="true">→</span></button>
+              <p class="cl-small"><a href="/support.html">Forgot your password?</a></p>
+            </form>
+            <form data-signup novalidate hidden>
+              <div class="field"><label for="su-name">Your name</label><input type="text" id="su-name" autocomplete="name" maxlength="60" required></div>
+              <div class="field"><label for="su-email">Email</label><input type="email" id="su-email" autocomplete="email" required></div>
+              <div class="field"><label for="su-pw">Password</label><input type="password" id="su-pw" autocomplete="new-password" minlength="8" required aria-describedby="su-pw-h"><span class="hint" id="su-pw-h">At least 8 characters.</span></div>
+              <div data-err></div>
+              <button class="btn" type="submit">Create account and continue <span class="arrow" aria-hidden="true">→</span></button>
+              <p class="cl-small">By creating an account you agree to the <a href="/terms.html">terms</a> and <a href="/privacy.html">privacy notice</a>. We’ll email you a link to confirm your address.</p>
+            </form>
+          </section>
+
+          <!-- 3 DETAILS -->
+          <section class="cl-step" data-step="details" aria-labelledby="det-h" hidden>
+            <div data-chosen></div>
+            <h2 class="cl-h" id="det-h">Tell us who you are</h2>
+            <p class="cl-p">This helps us confirm the café is yours. We only use it to check your claim and to contact you about it.</p>
+            <form data-claim novalidate>
+              <div class="field"><label for="c-biz">Business name</label><input type="text" id="c-biz" maxlength="80" required autocomplete="organization"><span class="hint">As it appears on invoices or your signage.</span></div>
+              <fieldset class="field cl-roles"><legend class="lbl">Your role</legend>
+                <label class="check"><input type="radio" name="role" value="owner" checked><span>Owner</span></label>
+                <label class="check"><input type="radio" name="role" value="manager"><span>Manager</span></label>
+                <label class="check"><input type="radio" name="role" value="other"><span>Something else</span></label>
+              </fieldset>
+              <div class="field"><label for="c-email">Business email</label><input type="email" id="c-email" required autocomplete="email"><span class="hint">An address at your café’s own domain helps us verify you faster.</span></div>
+              <div class="field"><label for="c-phone">Phone <span class="hint">(optional)</span></label><input type="tel" id="c-phone" maxlength="20" autocomplete="tel"></div>
+              <div class="field"><label for="c-ev">Where can we see you’re connected to the café? <span class="hint">(optional)</span></label><input type="text" id="c-ev" maxlength="200" placeholder="Website, Instagram or Google listing"></div>
+              <div class="field"><label for="c-note">Anything else? <span class="hint">(optional)</span></label><textarea id="c-note" maxlength="500" rows="3"></textarea></div>
+              <label class="check"><input type="checkbox" id="c-confirm"><span>I own or manage this café, and I’m allowed to manage its page on Cupd.</span></label>
+              <div data-err></div>
+              <div class="cl-actions"><button class="btn" type="submit">Send my claim <span class="arrow" aria-hidden="true">→</span></button><button type="button" class="text-link cl-back" data-back><span>Choose another café</span></button></div>
+            </form>
+          </section>
+
+          <!-- 4 DONE -->
+          <section class="cl-step" data-step="done" aria-labelledby="done-h" hidden tabindex="-1">
+            <p class="cl-tick" aria-hidden="true">✓</p>
+            <h2 class="cl-h" id="done-h">Claim sent.</h2>
+            <p class="cl-p" data-done-text></p>
+            <ol class="cl-next">
+              <li><b>We check your details</b>A person at Cupd. compares them with the café’s public listings, and may contact the café to confirm.</li>
+              <li><b>We email you</b>When it’s approved, or if we need anything else.</li>
+              <li><b>You make it yours</b>Sign in to manage your café and work through a short set-up checklist.</li>
+            </ol>
+            <div class="cl-actions"><a class="btn" href="#status" data-to-status>Check claim status</a><a class="text-link" href="/cafes/demo/"><span>Explore the demo while you wait</span> <span aria-hidden="true">→</span></a></div>
+          </section>
+        </div>
+      </div>
+
+      <section class="home-section" id="status" aria-labelledby="st-h">
+        <h2 class="h2" id="st-h">Your claims.</h2>
+        <div data-status class="cl-status"></div>
+      </section>
+    </div>
+  </main>

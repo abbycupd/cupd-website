@@ -11,22 +11,35 @@
    It proves nothing about real security. Only the real backend, tested
    with test accounts behind the feature flag, can do that.
 
-   State lives in this browser's localStorage. When the page is served by
+   State lives in this browser's store. When the page is served by
    tests/business/dev-server.mjs, it is also shared through that server,
    so a phone and a laptop see the same fictional data.
    ========================================================================== */
 (function () {
   'use strict';
 
-  var KEY = 'cupd-biz-dev-db-v1';
+  /* Demo mode: the public demo (/cafes/demo/) opens these pages with ?demo=1.
+     Then everything lives in this tab's sessionStorage only: no server, no
+     sync, signed in as the fictional owner, gone when the tab closes. */
+  var DEMO = (function () {
+    try {
+      if (/[?&]demo=1(&|$)/.test(location.search)) sessionStorage.setItem('cupd-demo', '1');
+      return sessionStorage.getItem('cupd-demo') === '1';
+    } catch (e) { return false; }
+  })();
+  var store = DEMO ? sessionStorage : localStorage;
+  var KEY = DEMO ? 'cupd-demo-db-v4' : 'cupd-biz-dev-db-v4';
   var SESSION_KEY = 'cupd-biz-dev-session';
   var SYNC_URL = '/__dev/fixture-db';
   var MIN = 60000;
   var Seed = window.CupdBizFixtureSeed;
 
   var PERMS = {
-    owner: ['scan', 'dashboard', 'customers', 'analytics', 'ledger', 'ledger.reverse.any', 'staff', 'staff.managers', 'programme', 'programme.edit', 'subscription', 'audit'],
-    manager: ['scan', 'dashboard', 'customers', 'analytics', 'ledger', 'ledger.reverse.any', 'staff', 'programme', 'programme.edit'],
+    /* owner = Owner, manager = Editor, barista = Treats staff (labels proposed
+       to the app session; the codes stay as they are). Only owners manage the
+       team and billing. */
+    owner: ['scan', 'dashboard', 'profile', 'insights', 'customers', 'analytics', 'ledger', 'ledger.reverse.any', 'staff', 'staff.managers', 'programme', 'programme.edit', 'subscription', 'audit'],
+    manager: ['scan', 'dashboard', 'profile', 'insights', 'customers', 'analytics', 'ledger', 'ledger.reverse.any', 'programme', 'programme.edit'],
     barista: ['scan', 'ledger.reverse.own'],
   };
   var LIMITS = { stampsRequired: [2, 50], rewardCost: [1, 50], perVisit: [1, 10], cooldown: [0, 240], dailyCap: [1, 50], rewards: 10, terms: 2000, eligible: 300, name: 60 };
@@ -37,26 +50,27 @@
   var failNext = null;
 
   function load() {
-    try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { db = null; }
-    if (!db || db.version !== 3) { db = Seed.build(); save(); }
+    try { db = JSON.parse(store.getItem(KEY) || 'null'); } catch (e) { db = null; }
+    if (!db || db.version !== 4) { db = Seed.build(); save(); }
+    if (DEMO && !store.getItem(SESSION_KEY)) store.setItem(SESSION_KEY, JSON.stringify({ user_id: 'u-owner', expires: now() + 12 * 3600000 }));
   }
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* storage full: keep in memory */ }
+    try { store.setItem(KEY, JSON.stringify(db)); } catch (e) { /* storage full: keep in memory */ }
   }
   function pull() {
-    if (sync.available === false) { load(); return Promise.resolve(); }   // no dev server: share between tabs through this browser's storage
+    if (DEMO || sync.available === false) { load(); return Promise.resolve(); }   // no dev server: share between tabs through this browser's storage
     return fetch(SYNC_URL, { cache: 'no-store' }).then(function (r) {
       if (r.status === 204) { sync.available = true; return push(); }   // server has nothing yet: give it ours
       if (!r.ok) { sync.available = false; load(); return; }
       sync.available = true;
       return r.json().then(function (remote) {
-        if (remote && remote.version === 3) { db = remote; save(); }
+        if (remote && remote.version === 4) { db = remote; save(); }
       });
     }).catch(function () { sync.available = false; load(); });
   }
   function push() {
     save();
-    if (!sync.available) return Promise.resolve();
+    if (DEMO || !sync.available) return Promise.resolve();
     return fetch(SYNC_URL, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(db) }).catch(function () {});
   }
 
@@ -73,7 +87,7 @@
   function loc(id) { return find(db.locations, id); }
 
   function currentUserId() {
-    try { var s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); return s && s.expires > now() ? s.user_id : null; } catch (e) { return null; }
+    try { var s = JSON.parse(store.getItem(SESSION_KEY) || 'null'); return s && s.expires > now() ? s.user_id : null; } catch (e) { return null; }
   }
   function approvalFlagOn(userId) {
     if (db.approvalFlag === 'on') return true;
@@ -107,16 +121,8 @@
     if (s.cancel_at_period_end && new Date(s.current_period_end).getTime() < now()) return 'canceled';
     return s.status;
   }
-  /* business_location_entitled(location, 'loyalty') */
-  function entitled(locationId) {
-    var l = loc(locationId); if (!l) return false;
-    var s = db.subscriptions[l.business_id];
-    var st = subStatus(s);
-    if (['trialing', 'active', 'past_due'].indexOf(st) === -1) return false;
-    if (s.plan_code === 'free') return false;
-    var ids = db.locations.filter(function (x) { return x.business_id === l.business_id; }).map(function (x) { return x.id; }).sort();
-    return ids.indexOf(locationId) < s.quantity;
-  }
+  /* business_location_entitled(location, 'loyalty'): one subscription per location */
+  function entitled(locationId) { return !!loc(locationId) && subLive(db.subs[locationId]); }
   function rateHit(bucket, windowMs, max) {
     var w = Math.floor(now() / windowMs);
     var k = bucket + ':' + w;
@@ -194,11 +200,11 @@
 
   api.signIn = function (email, password) {
     var u = db.users.filter(function (x) { return x.email.toLowerCase() === String(email || '').trim().toLowerCase(); })[0];
-    if (!u || password !== db.password) return fail('invalid_credentials');
-    localStorage.setItem(SESSION_KEY, JSON.stringify({ user_id: u.id, expires: now() + 12 * 3600000 }));
+    if (!u || password !== ((db.passwords || {})[u.id] || db.password)) return fail('invalid_credentials');
+    store.setItem(SESSION_KEY, JSON.stringify({ user_id: u.id, expires: now() + 12 * 3600000 }));
     return ok({ user: { id: u.id, email: u.email, name: u.name } });
   };
-  api.signOut = function () { localStorage.removeItem(SESSION_KEY); return ok(); };
+  api.signOut = function () { store.removeItem(SESSION_KEY); return ok(); };
   api.session = function () {
     var id = currentUserId(); var u = id && user(id);
     return ok({ user: u ? { id: u.id, email: u.email, name: u.name } : null });
@@ -210,12 +216,13 @@
     var u = user(g.user);
     var list = db.members.filter(function (m) { return m.user_id === g.user && m.status === 'active'; }).map(function (m) {
       var b = find(db.businesses, m.business_id);
-      var s = db.subscriptions[b.id];
+      var ls = scopeLocations(m);
       return {
         id: b.id, name: b.name, is_test: b.is_test, role: m.role, permissions: PERMS[m.role].slice(),
         location_scope: m.location_id,
-        locations: scopeLocations(m).map(function (l) { return { id: l.id, name: l.name, address: l.address, entitled: entitled(l.id) }; }),
-        plan_code: s ? s.plan_code : 'free', subscription_status: subStatus(s),
+        locations: ls.map(function (l) { return { id: l.id, name: l.name, address: l.address, entitled: entitled(l.id), treats_status: subStatus(db.subs[l.id]) }; }),
+        treats_locations: ls.filter(function (l) { return entitled(l.id); }).length,
+        payment_problem: ls.some(function (l) { return subStatus(db.subs[l.id]) === 'past_due'; }),
         programme_status: db.programmes[b.id] ? db.programmes[b.id].status : 'none',
       };
     });
@@ -734,64 +741,315 @@
     return ok();
   };
 
-  /* subscription (catalogue rules from config; Stripe is simulated) */
+  /* ==================================================================
+     BILLING: one Cupd. Treats subscription per café location.
+     Mirrors the proposed server flow (docs/cafes/STRIPE.md):
+       createCheckout   owner only, server-side price, refuses a location
+                        that already has a live subscription, reuses an
+                        open session instead of making a second one
+       payCheckout      stands in for Stripe Checkout (test cards only)
+       settleCheckouts  stands in for the verified webhook, which arrives
+                        a few seconds after payment. Nothing unlocks from
+                        the success page alone.
+     ================================================================== */
+  var LIVE_SUB = ['active', 'trialing', 'past_due'];
   function planCfg(code) { return ((window.CUPD_BUSINESS || {}).pricing || {}).plans[code] || null; }
-  api.availability = function (planCode, quantity) {
-    var p = planCfg(planCode); if (!p) return fail('not_found');
-    var max = p.max_enrolled_locations == null ? null : p.max_enrolled_locations;
-    var remaining = max == null ? null : Math.max(0, max - db.foundingPlacesUsed);
-    var purchasable = (p.status === 'active' || p.status === 'invite_only') && (remaining == null || remaining >= (quantity || 1));
-    return ok({ plan_code: planCode, status: p.status, purchasable: purchasable && planCode !== 'free', max_enrolled_locations: max, enrolled_locations: max == null ? null : db.foundingPlacesUsed, remaining: remaining });
-  };
-  api.subscription = function (businessId) {
+  function treatsPrice() { var p = planCfg('treats'); return p ? p.amount : 1999; }
+  function locSub(locationId) { return db.subs[locationId] || null; }
+  function subLive(s) { return LIVE_SUB.indexOf(subStatus(s)) !== -1; }
+  function copy(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
+  function iso(ms) { return new Date(ms).toISOString(); }
+
+  function settleCheckouts() {
+    db.checkouts.forEach(function (c) {
+      if (c.status === 'open' && c.expires_at < now()) c.status = 'expired';
+      if (c.status === 'complete' && !c.applied && c.webhook_at <= now()) {
+        var l = loc(c.location_id);
+        db.subs[c.location_id] = { plan_code: 'treats', status: 'active', current_period_end: iso(now() + 30 * 24 * 60 * MIN), cancel_at_period_end: false,
+          provider: 'stripe', mode: 'test', subscription_ref: 'sub_test_' + hex(14), started_at: iso(now()) };
+        (db.invoices[l.business_id] = db.invoices[l.business_id] || []).unshift({ number: 'TEST-' + String(fnv(c.id) % 100000).padStart(5, '0'), date: iso(now()), location: l.name, amount: treatsPrice(), status: 'paid' });
+        db.paymentMethods[l.business_id] = db.paymentMethods[l.business_id] || 'Visa ending 4242 (test)';
+        c.applied = true;
+        audit(l.business_id, c.user_id, 'billing.subscription_started', 'Treats started for ' + l.name + ' after a verified payment (simulated webhook).');
+      }
+    });
+  }
+  function locBilling(l) {
+    var s = locSub(l.id);
+    var open = db.checkouts.filter(function (c) { return c.location_id === l.id && (c.status === 'open' || (c.status === 'complete' && !c.applied)); })[0];
+    return { id: l.id, name: l.name, address: l.address, entitled: entitled(l.id), status: subStatus(s), subscription: copy(s),
+      checkout: open ? { id: open.id, status: open.status === 'complete' ? 'confirming' : 'open' } : null };
+  }
+
+  api.billing = function (businessId) {
     var g = guard(); if (g.error) return g.error;
     var m = membership(g.user, businessId);
     if (!can(m, 'subscription')) return fail('forbidden');
-    var s = db.subscriptions[businessId] || null;
-    return ok({ subscription: s ? JSON.parse(JSON.stringify(s)) : null, status: subStatus(s), invoices: (db.invoices[businessId] || []).slice(),
-      locations: db.locations.filter(function (l) { return l.business_id === businessId; }).map(function (l) { return { id: l.id, name: l.name, address: l.address, entitled: entitled(l.id) }; }) });
+    settleCheckouts();
+    return ok({ price_minor: treatsPrice(), currency: 'GBP', checkout_enabled: true, mode: 'test',
+      locations: db.locations.filter(function (l) { return l.business_id === businessId; }).map(locBilling),
+      invoices: (db.invoices[businessId] || []).slice(), payment_method: db.paymentMethods[businessId] || null });
   };
-  /* Simulates what the Stripe webhook would write after a test-mode Checkout. */
-  api.simulateCheckout = function (businessId, planCode) {
+  api.createCheckout = function (locationId) {
     var g = guard(); if (g.error) return g.error;
-    var m = membership(g.user, businessId);
+    var l = loc(locationId); if (!l) return fail('not_found');
+    var m = membership(g.user, l.business_id);
     if (!can(m, 'subscription')) return fail('forbidden');
-    var n = db.locations.filter(function (l) { return l.business_id === businessId; }).length;
-    var av = api.availability(planCode, n);
-    if (!av.ok || !av.purchasable) return fail('not_purchasable', { availability: av });
-    var p = planCfg(planCode);
-    var iso = function (d) { return new Date(now() + d * 24 * 60 * MIN).toISOString(); };
-    db.subscriptions[businessId] = { plan_code: planCode, status: p.trial_days ? 'trialing' : 'active', quantity: n, trial_end: p.trial_days ? iso(p.trial_days) : null,
-      current_period_end: iso(p.trial_days || 30), offer_ends: p.intro_paid_months ? iso((p.trial_days || 0) + 30 * p.intro_paid_months) : null,
-      cancel_at_period_end: false, payment_method: 'Visa ending 4242 (test)', provider: 'stripe', mode: 'test' };
-    if (planCode === 'founding_partner') db.foundingPlacesUsed += n;
-    if (planCode !== 'founding_partner' || !p.trial_days) (db.invoices[businessId] = db.invoices[businessId] || []).unshift({ number: 'DEV-' + Math.floor(Math.random() * 9000 + 1000), date: new Date().toISOString(), quantity: n, amount: p.amount * n, status: 'paid' });
-    audit(businessId, g.user, 'billing.subscription', 'Started ' + planCode + ' for ' + n + ' location(s) (simulated test-mode checkout).');
-    return ok();
+    settleCheckouts();
+    if (subLive(locSub(locationId))) return fail('already_subscribed');
+    var open = db.checkouts.filter(function (c) { return c.location_id === locationId && c.status === 'open'; })[0];
+    if (!open) {
+      var pending = db.checkouts.filter(function (c) { return c.location_id === locationId && c.status === 'complete' && !c.applied; })[0];
+      if (pending) return fail('checkout_confirming');
+      if (rateHit('checkout:' + g.user, 60 * MIN, 10)) return fail('rate_limited');
+      open = { id: 'cs_test_' + hex(24), business_id: l.business_id, location_id: locationId, user_id: g.user, status: 'open', created_at: now(), expires_at: now() + 30 * MIN };
+      db.checkouts.push(open);
+    }
+    return ok({ session_id: open.id, url: '/business/app/billing/checkout/?session=' + open.id });
   };
-  api.setCancel = function (businessId, cancel) {
+  api.checkoutSession = function (sessionId) {
     var g = guard(); if (g.error) return g.error;
-    var m = membership(g.user, businessId);
-    if (!can(m, 'subscription')) return fail('forbidden');
-    var s = db.subscriptions[businessId]; if (!s) return fail('not_found');
+    settleCheckouts();
+    var c = find(db.checkouts, sessionId);
+    if (!c || c.user_id !== g.user) return fail('not_found');
+    var l = loc(c.location_id);
+    return ok({ id: c.id, status: c.status, location_name: l.name, address: l.address, business_name: find(db.businesses, l.business_id).name,
+      amount: treatsPrice(), email: user(g.user).email, expires_at: iso(c.expires_at) });
+  };
+  /* Stripe's test cards: 4242… pays, 4000 0000 0000 0002 is declined, …9995 has insufficient funds. */
+  api.payCheckout = function (sessionId, card) {
+    var g = guard(); if (g.error) return g.error;
+    settleCheckouts();
+    var c = find(db.checkouts, sessionId);
+    if (!c || c.user_id !== g.user) return fail('not_found');
+    if (c.status !== 'open') return fail('session_closed');
+    var digits = String(card || '').replace(/\D/g, '');
+    if (digits === '4000000000000002') return fail('card_declined');
+    if (digits === '4000000000009995') return fail('insufficient_funds');
+    if (digits !== '4242424242424242') return fail('test_card_only');
+    c.status = 'complete'; c.webhook_at = now() + 3500;
+    return ok({ redirect: '/business/app/billing/?checkout=success&session_id=' + c.id });
+  };
+  api.checkoutStatus = function (sessionId) {
+    var g = guard(); if (g.error) return g.error;
+    settleCheckouts();
+    var c = find(db.checkouts, sessionId);
+    if (!c || c.user_id !== g.user) return fail('not_found');
+    return ok({ status: c.applied ? 'active' : c.status === 'complete' ? 'confirming' : c.status, location_id: c.location_id, location_name: loc(c.location_id).name });
+  };
+  /* What Stripe's Customer Portal does, simulated: cancel at period end, resume, update the card. */
+  api.setCancel = function (locationId, cancel) {
+    var g = guard(); if (g.error) return g.error;
+    var l = loc(locationId); if (!l) return fail('not_found');
+    if (!can(membership(g.user, l.business_id), 'subscription')) return fail('forbidden');
+    var s = locSub(locationId); if (!s || !subLive(s)) return fail('not_found');
     s.cancel_at_period_end = !!cancel;
-    audit(businessId, g.user, 'billing.subscription', cancel ? 'Set to cancel at period end (simulated).' : 'Kept subscription (simulated).');
+    audit(l.business_id, g.user, 'billing.subscription', (cancel ? 'Treats set to end on ' : 'Treats kept beyond ') + new Date(s.current_period_end).toLocaleDateString('en-GB') + ' for ' + l.name + ' (simulated portal).');
     return ok();
   };
-  api.simulateCardFix = function (businessId) {
+  /* With the real backend this returns a Stripe Customer Portal URL; here the billing page shows a simulated portal. */
+  api.openPortal = function (businessId) {
     var g = guard(); if (g.error) return g.error;
-    var m = membership(g.user, businessId);
-    if (!can(m, 'subscription')) return fail('forbidden');
-    var s = db.subscriptions[businessId]; if (!s) return fail('not_found');
-    s.status = 'active'; s.payment_method = 'Visa ending 4242 (test)';
+    if (!can(membership(g.user, businessId), 'subscription')) return fail('forbidden');
+    return ok({ simulated: true });
+  };
+  api.updateCard = function (businessId) {
+    var g = guard(); if (g.error) return g.error;
+    if (!can(membership(g.user, businessId), 'subscription')) return fail('forbidden');
+    db.paymentMethods[businessId] = 'Mastercard ending 4444 (test)';
+    db.locations.filter(function (l) { return l.business_id === businessId; }).forEach(function (l) {
+      var s = locSub(l.id); if (s && s.status === 'past_due') { s.status = 'active'; s.current_period_end = iso(now() + 30 * 24 * 60 * MIN); }
+    });
     (db.invoices[businessId] || []).forEach(function (i) { if (i.status === 'open') i.status = 'paid'; });
     return ok();
+  };
+
+  /* ==================================================================
+     CAFÉ PROFILES (free). Edits save as a private draft; "publish"
+     makes them public. New photos are checked before they appear.
+     ================================================================== */
+  var FEATURES = ['Oat milk at no extra cost', 'Decaf available', 'Dog friendly', 'Step-free access', 'Wi-Fi', 'Outdoor seating', 'Card only', 'Takeaway cups welcome'];
+  var DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  function profileOf(l) {
+    if (!db.profiles[l.id]) db.profiles[l.id] = Seed.blankProfile(l);
+    return db.profiles[l.id];
+  }
+  function canProfile(g, l) { var m = membership(g.user, l.business_id); return !!m && can(m, 'profile') && inScope(m, l.id); }
+  function cleanProfile(d) {
+    var s = function (v, n) { return String(v == null ? '' : v).replace(/\s+$/g, '').slice(0, n); };
+    var errs = [];
+    if (String(d.tagline || '').length > 80) errs.push('tagline_too_long');
+    if (String(d.story || '').length > 1500) errs.push('story_too_long');
+    var menu = (Array.isArray(d.menu) ? d.menu : []).slice(0, 12).map(function (sec) {
+      return { section: s(sec.section, 40) || 'Menu', items: (Array.isArray(sec.items) ? sec.items : []).slice(0, 40).map(function (it) {
+        var p = it.price_minor === '' || it.price_minor == null ? null : Math.round(Number(it.price_minor));
+        if (p != null && !(p >= 0 && p <= 100000)) errs.push('invalid_price');
+        return { name: s(it.name, 60), price_minor: p, note: s(it.note, 120), tags: (it.tags || []).filter(function (t) { return ['v', 'vg', 'gf'].indexOf(t) !== -1; }) };
+      }).filter(function (it) { return it.name; }) };
+    });
+    var hours = {};
+    DAYS.forEach(function (k) {
+      hours[k] = ((d.hours || {})[k] || []).slice(0, 3).filter(function (r) {
+        var okR = /^([01]\d|2[0-3]):[0-5]\d$/.test(r[0]) && /^([01]\d|2[0-3]):[0-5]\d$/.test(r[1]) && r[0] < r[1];
+        if (!okR) errs.push('invalid_hours');
+        return okR;
+      });
+    });
+    var L = d.links || {}, links = {};
+    if (L.website) { if (!/^https:\/\/[^\s/$.?#].[^\s]*$/i.test(L.website)) errs.push('invalid_website'); else links.website = s(L.website, 200); }
+    if (L.instagram) { var ig = String(L.instagram).replace(/^@/, ''); if (!/^[A-Za-z0-9._]{1,30}$/.test(ig)) errs.push('invalid_instagram'); else links.instagram = ig; }
+    if (L.tiktok) { var tt = String(L.tiktok).replace(/^@/, ''); if (!/^[A-Za-z0-9._]{2,24}$/.test(tt)) errs.push('invalid_tiktok'); else links.tiktok = tt; }
+    if (L.phone) { if (!/^\+?[0-9 ()-]{6,20}$/.test(L.phone)) errs.push('invalid_phone'); else links.phone = s(L.phone, 20); }
+    if (L.email) { if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(L.email)) errs.push('invalid_email'); else links.email = s(L.email, 120); }
+    return { errors: errs, value: {
+      tagline: s(d.tagline, 80), story: s(d.story, 1500), cover: d.cover || null,
+      photos: (Array.isArray(d.photos) ? d.photos : []).slice(0, 12), menu: menu, hours: hours, hours_note: s(d.hours_note, 120), hours_confirmed: !!d.hours_confirmed, links: links,
+      features: (d.features || []).filter(function (f) { return FEATURES.indexOf(f) !== -1; }),
+    } };
+  }
+  function profileOut(l, p) {
+    return ok({ location: { id: l.id, name: l.name, address: l.address }, business_name: find(db.businesses, l.business_id).name,
+      published: copy(p.published), draft: copy(p.draft), pending_photos: p.pending_photos.slice(), saved_at: p.saved_at ? iso(p.saved_at) : null,
+      published_at: p.published_at ? iso(p.published_at) : null, preview_seen: !!p.preview_seen, stats: copy(p.stats), features: FEATURES.slice() });
+  }
+  api.profile = function (locationId) {
+    var g = guard(); if (g.error) return g.error;
+    var l = loc(locationId); if (!l) return fail('not_found');
+    if (!canProfile(g, l)) return fail('forbidden');
+    return profileOut(l, profileOf(l));
+  };
+  api.saveProfile = function (locationId, draft) {
+    var g = guard(); if (g.error) return g.error;
+    var l = loc(locationId); if (!l) return fail('not_found');
+    if (!canProfile(g, l)) return fail('forbidden');
+    var c = cleanProfile(draft || {});
+    if (c.errors.length) return fail(c.errors[0]);
+    var p = profileOf(l);
+    p.draft = c.value; p.saved_at = now();
+    return ok({ saved_at: iso(p.saved_at) });
+  };
+  api.publishProfile = function (locationId) {
+    var g = guard(); if (g.error) return g.error;
+    var l = loc(locationId); if (!l) return fail('not_found');
+    if (!canProfile(g, l)) return fail('forbidden');
+    var p = profileOf(l);
+    if (!p.draft) return fail('nothing_to_publish');
+    var known = p.published.photos.concat(p.published.cover ? [p.published.cover] : []);
+    var isNew = function (u) { return u && known.indexOf(u) === -1 && !/^\/cafes\/assets\/photos\//.test(u); };
+    var fresh = p.draft.photos.filter(isNew).concat(isNew(p.draft.cover) ? [p.draft.cover] : []);
+    p.pending_photos = p.pending_photos.concat(fresh.filter(function (u) { return p.pending_photos.indexOf(u) === -1; }));
+    var pub = copy(p.draft);
+    pub.photos = pub.photos.filter(function (u) { return !isNew(u); });
+    if (isNew(pub.cover)) pub.cover = p.published.cover;
+    p.published = pub; p.draft = null; p.published_at = now();
+    audit(l.business_id, g.user, 'profile.published', 'Published profile changes for ' + l.name + (fresh.length ? '; ' + fresh.length + ' new photo(s) waiting for review.' : '.'));
+    return ok({ published_at: iso(p.published_at), pending_photos: fresh.length });
+  };
+  api.discardProfileDraft = function (locationId) {
+    var g = guard(); if (g.error) return g.error;
+    var l = loc(locationId); if (!l) return fail('not_found');
+    if (!canProfile(g, l)) return fail('forbidden');
+    profileOf(l).draft = null;
+    return ok();
+  };
+  api.markPreviewSeen = function (locationId) {
+    var g = guard(); if (g.error) return g.error;
+    var l = loc(locationId); if (!l) return fail('not_found');
+    if (!canProfile(g, l)) return fail('forbidden');
+    profileOf(l).preview_seen = true;
+    return ok();
+  };
+
+  /* Set-up checklist, worked out from real state so it can't drift. */
+  api.checklist = function (businessId) {
+    var g = guard(); if (g.error) return g.error;
+    var m = membership(g.user, businessId); if (!m || !can(m, 'profile')) return fail('forbidden');
+    var ls = scopeLocations(m);
+    var team = db.members.filter(function (x) { return x.business_id === businessId && x.role !== 'owner' && x.status !== 'revoked'; }).length;
+    return ok({ locations: ls.map(function (l) {
+      var p = profileOf(l), v = p.draft || p.published, pub = p.published;
+      var item = function (id, done, saved) { return { id: id, done: done, draft_only: !done && saved }; };
+      var hasHours = function (x) { return DAYS.some(function (k) { return x.hours[k].length; }) && !!x.hours_confirmed; };
+      return { id: l.id, name: l.name, items: [
+        item('story', !!(pub.story && pub.story.length >= 40), !!(v.story && v.story.length >= 40)),
+        item('cover', !!pub.cover || p.pending_photos.length > 0, !!v.cover),
+        item('menu', pub.menu.some(function (s) { return s.items.length; }), v.menu.some(function (s) { return s.items.length; })),
+        item('hours', hasHours(pub), hasHours(v)),
+        item('links', Object.keys(pub.links).length > 0, Object.keys(v.links).length > 0),
+        item('team', team > 0, false),
+        item('preview', !!p.preview_seen, false),
+      ] };
+    }) });
+  };
+
+  /* ==================================================================
+     CAFÉ INSIGHTS (free). Aggregates only; anything under 5 people is
+     shown as "fewer than 5" so no one can be picked out.
+     ================================================================== */
+  api.insights = function (locationId) {
+    var g = guard(); if (g.error) return g.error;
+    var l = loc(locationId); if (!l) return fail('not_found');
+    var m = membership(g.user, l.business_id);
+    if (!m || !can(m, 'insights') || !inScope(m, locationId)) return fail('forbidden');
+    return ok(copy(Seed.insights(l.id, now())));
+  };
+
+  /* ==================================================================
+     CLAIMS. Café search, sign-up and ownership claims.
+     ================================================================== */
+  api.searchCafes = function (q) {
+    q = String(q || '').trim().toLowerCase();
+    if (q.length < 2) return ok({ results: [] });
+    if (q.length > 60) return fail('invalid_search');
+    var me = currentUserId();
+    return ok({ results: db.directory.filter(function (c) { return (c.name + ' ' + c.address).toLowerCase().indexOf(q) !== -1; }).slice(0, 8).map(function (c) {
+      var mine = me && db.claims.filter(function (x) { return x.user_id === me && x.cafe_id === c.id && x.status !== 'rejected'; })[0];
+      return { id: c.id, name: c.name, address: c.address, claimed: c.claimed, my_claim: mine ? mine.status : null, cupds: c.cupds };
+    }) });
+  };
+  api.cafe = function (cafeId) {
+    var c = find(db.directory, cafeId); if (!c) return fail('not_found');
+    return ok({ cafe: copy(c) });
+  };
+  api.signUp = function (name, email, password) {
+    email = String(email || '').trim().toLowerCase();
+    name = String(name || '').trim();
+    if (name.length < 2) return fail('invalid_name');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fail('invalid_email');
+    if (String(password || '').length < 8) return fail('weak_password');
+    if (db.users.some(function (u) { return u.email === email; })) return fail('email_in_use');
+    var u = { id: uid('u'), email: email, name: name, username: null };
+    db.users.push(u); db.testAccounts.push(u.id);
+    db.passwords = db.passwords || {}; db.passwords[u.id] = password;
+    store.setItem(SESSION_KEY, JSON.stringify({ user_id: u.id, expires: now() + 12 * 3600000 }));
+    return ok({ user: { id: u.id, email: u.email, name: u.name } });
+  };
+  api.submitClaim = function (f) {
+    var g = guard(); if (g.error) return g.error;
+    f = f || {};
+    var c = find(db.directory, f.cafe_id); if (!c) return fail('not_found');
+    if (c.claimed) return fail('already_claimed');
+    if (db.claims.some(function (x) { return x.user_id === g.user && x.cafe_id === c.id && x.status !== 'rejected'; })) return fail('claim_exists');
+    var name = String(f.business_name || '').trim(), em = String(f.business_email || '').trim().toLowerCase();
+    if (name.length < 2 || name.length > 80) return fail('invalid_business_name');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) return fail('invalid_email');
+    if (['owner', 'manager', 'other'].indexOf(f.role) === -1) return fail('invalid_role');
+    if (!f.confirm) return fail('confirm_required');
+    if (rateHit('claim:' + g.user, 24 * 60 * MIN, 5)) return fail('rate_limited');
+    var claim = { id: uid('claim'), user_id: g.user, cafe_id: c.id, cafe_name: c.name, address: c.address, business_name: name, business_email: em,
+      role: f.role, phone: String(f.phone || '').slice(0, 20), evidence: String(f.evidence || '').slice(0, 200), note: String(f.note || '').slice(0, 500),
+      status: 'pending', submitted_at: now() };
+    db.claims.push(claim);
+    return ok({ claim: copy(claim) });
   };
 
   /* onboarding: my claims, progress, the steps the real system does for you */
   api.myClaims = function () {
     var g = guard(); if (g.error) return g.error;
-    return ok({ claims: db.claims.filter(function (c) { return c.user_id === g.user; }) });
+    return ok({ claims: db.claims.filter(function (c) { return c.user_id === g.user; }).map(function (c) {
+      var l = db.locations.filter(function (x) { return x.cafe_id === c.cafe_id; })[0];
+      var x = copy(c); x.submitted_at = iso(c.submitted_at); x.business_id = c.status === 'approved' && l ? l.business_id : null; x.location_id = c.status === 'approved' && l ? l.id : null; return x;
+    }) });
   };
   api.onboarding = function () {
     var g = guard(); if (g.error) return g.error;
@@ -801,23 +1059,6 @@
     var g = guard(); if (g.error) return g.error;
     db.onboarding[g.user] = JSON.parse(JSON.stringify(state));
     return ok();
-  };
-  /* Stands in for admin_create_business after Cupd. approves the claim. */
-  api.simulateApproval = function (claimId, businessName) {
-    var g = guard(); if (g.error) return g.error;
-    var c = find(db.claims, claimId);
-    if (!c || c.user_id !== g.user) return fail('not_found');
-    if (c.status !== 'approved') return fail('claim_not_approved');
-    var existing = db.members.filter(function (m) { return m.user_id === g.user && m.role === 'owner'; })[0];
-    if (existing) return ok({ business_id: existing.business_id });
-    var bid = 'b-' + c.cafe_id, lid = 'l-' + c.cafe_id;
-    db.businesses.push({ id: bid, name: String(businessName || c.cafe_name).trim(), status: 'active', is_test: true, created_at: now() });
-    db.locations.push({ id: lid, business_id: bid, name: c.cafe_name, address: c.address, join_code: 'NEW' + String(fnv(bid) % 100000).padStart(5, '0'), status: 'active' });
-    db.members.push({ id: uid('m'), business_id: bid, user_id: g.user, role: 'owner', location_id: null, status: 'active', created_at: now() });
-    db.subscriptions[bid] = null;
-    db.brand[bid] = { display_name: c.cafe_name, logo: null, bg: '#111111', fg: '#F5F1E8', label: '#A88A63' };
-    audit(bid, g.user, 'business.created', 'Business created from approved claim (simulated Cupd. approval).');
-    return ok({ business_id: bid });
   };
   api.joinCode = function (locationId) {
     var g = guard(); if (g.error) return g.error;
@@ -863,7 +1104,7 @@
 
   /* ------------------------------------------------- development only */
   api.dev = {
-    reset: function () { db = Seed.build(); localStorage.removeItem(SESSION_KEY); return push().then(function () { return ok(); }); },
+    reset: function () { db = Seed.build(); store.removeItem(SESSION_KEY); return push().then(function () { return ok(); }); },
     customers: function () { return ok({ customers: db.customers.slice(0, 4).map(function (c) { return { id: c.id, display_name: c.display_name, member_number: c.member_number }; }) }); },
     /* Stands in for the customer's loyalty_issue_customer_token(). Pushed so another device can scan it. */
     issueToken: function (customerId) { var t = issueToken(customerId); return push().then(function () { return { code: t.code, manual_code: t.manual.slice(0, 4) + ' ' + t.manual.slice(4), expires_at: t.expires_at }; }); },
@@ -898,15 +1139,48 @@
     flag: function () { return db.flag; },
     failNext: function (kind) { failNext = kind; },
     takeFail: function () { var f = failNext; failNext = null; return f; },
-    expireSubscription: function (businessId) { var s = db.subscriptions[businessId]; if (s) { s.status = 'canceled'; } return push(); },
-    restoreSubscription: function (businessId) { var s = db.subscriptions[businessId]; if (s) { s.status = s.plan_code === 'founding_partner' ? 'trialing' : 'active'; s.cancel_at_period_end = false; } return push(); },
-    setPastDue: function (businessId) { var s = db.subscriptions[businessId]; if (s) { s.status = 'past_due'; (db.invoices[businessId] = db.invoices[businessId] || []).unshift({ number: 'DEV-OPEN', date: new Date().toISOString(), quantity: s.quantity, amount: 1999 * s.quantity, status: 'open' }); } return push(); },
-    setFoundingUsed: function (n) { db.foundingPlacesUsed = n; return push(); },
+    expireSubscription: function (locationId) { var s = db.subs[locationId]; if (s) { s.status = 'canceled'; s.cancel_at_period_end = false; } return push(); },
+    restoreSubscription: function (locationId) { var s = db.subs[locationId]; if (s) { s.status = 'active'; s.cancel_at_period_end = false; } return push(); },
+    setPastDue: function (locationId) {
+      var s = db.subs[locationId], l = loc(locationId); if (!s) return push();
+      s.status = 'past_due';
+      (db.invoices[l.business_id] = db.invoices[l.business_id] || []).unshift({ number: 'TEST-OPEN', date: iso(now()), location: l.name, amount: treatsPrice(), status: 'open' });
+      return push();
+    },
+    approveClaim: function (claimId) {
+      var c = find(db.claims, claimId); if (!c) return Promise.resolve(fail('not_found'));
+      c.status = 'approved'; c.reviewed_at = now();
+      var d = find(db.directory, c.cafe_id); if (d) d.claimed = true;
+      if (!db.locations.some(function (x) { return x.cafe_id === c.cafe_id; })) {
+        var bid = 'b-' + c.cafe_id, lid = 'l-' + c.cafe_id;
+        db.businesses.push({ id: bid, name: c.business_name || c.cafe_name, status: 'active', is_test: true, created_at: now() });
+        db.locations.push({ id: lid, business_id: bid, cafe_id: c.cafe_id, name: c.cafe_name, address: c.address, join_code: 'NEW' + String(fnv(bid) % 100000).padStart(5, '0'), status: 'active' });
+        db.members.push({ id: uid('m'), business_id: bid, user_id: c.user_id, role: 'owner', location_id: null, status: 'active', created_at: now() });
+        db.brand[bid] = { display_name: c.cafe_name, logo: null, bg: '#111111', fg: '#F5F1E8', label: '#A88A63' };
+        db.profiles[lid] = Seed.blankProfile({ id: lid, name: c.cafe_name, address: c.address }, d);
+        audit(bid, null, 'business.created', 'Cupd. approved the claim for ' + c.cafe_name + '. Management access granted (simulated).');
+      }
+      return push().then(function () { return ok(); });
+    },
+    rejectClaim: function (claimId) { var c = find(db.claims, claimId); if (c) { c.status = 'rejected'; c.reviewed_at = now(); } return push(); },
+    approvePhotos: function (locationId) {
+      var p = db.profiles[locationId]; if (!p) return push();
+      p.pending_photos.forEach(function (u) { if (!p.published.cover) p.published.cover = u; else p.published.photos.push(u); });
+      p.pending_photos = [];
+      return push();
+    },
+    refund: function (locationId) {
+      var l = loc(locationId); if (!l) return push();
+      audit(l.business_id, null, 'billing.refund', 'Refund issued in Stripe for ' + l.name + '. Treats stays on until the subscription ends (simulated).');
+      return push();
+    },
+    isDemo: function () { return DEMO; },
     clearCooldowns: function () { db.ledger.forEach(function (e) { if (e.created_at > now() - 24 * 60 * MIN) e.created_at -= 24 * 60 * MIN; }); return push(); },
     syncing: function () { return !!sync.available; },
   };
 
   load();
+  window.CupdBizDemo = DEMO;
   window.CupdBizFixtures = {
     api: api,
     ready: function () { return pull(); },

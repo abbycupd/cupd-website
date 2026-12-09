@@ -28,8 +28,8 @@ const HTTP_PORT = +(process.env.PORT || 8770);
 const HTTPS_PORT = HTTP_PORT + 1;
 const HOME = join(homedir(), 'cupd-review', 'business');
 const CERT_DIR = join(HOME, 'dev-cert');
-const DATA_FILE = join(HOME, 'dev-data', 'fixture-db.json');
-const ALLOWED = [/^\/business\//, /^\/treats\//, /^\/config\//, /^\/images\//, /^\/styles\.css$/, /^\/index\.html$/, /^\/$/, /^\/favicon/, /^\/apple-touch-icon/];
+const DATA_FILE = join(HOME, 'dev-data', process.env.CUPD_DEV_DATA || 'fixture-db.json');
+const ALLOWED = [/^\/business\//, /^\/cafes\//, /^\/journal\//, /^\/objects\//, /^\/site\.js$/, /^\/[a-z0-9-]+\.html$/, /^\/treats\//, /^\/config\//, /^\/images\//, /^\/styles\.css$/, /^\/index\.html$/, /^\/$/, /^\/favicon/, /^\/apple-touch-icon/];
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -87,6 +87,12 @@ async function handle(req, res) {
     res.writeHead(405); return res.end();
   }
 
+  // Never let the local preview write to the live waiting list: serve a
+  // switched-off config, so waitlist.js uses its local mock instead.
+  if (p === '/treats/waitlist-config.js') {
+    res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-cache' });
+    return res.end('/* Local preview: live waiting list switched off. */\nwindow.CUPD_TREATS_WAITLIST = { enabled: false, noticeVersion: "2026-12-06" };\n');
+  }
   if (p.endsWith('/')) p += 'index.html';
   if (p.split('/').some((seg) => seg.startsWith('.')) || !ALLOWED.some((re) => re.test(p))) { res.writeHead(404); return res.end('not found'); }
   const file = normalize(join(ROOT, p));

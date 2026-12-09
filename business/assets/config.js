@@ -40,28 +40,21 @@ window.CUPD_BUSINESS = {
   },
 
   /* ------------------------------------------------------------------------
-     Prices (provisional). Mirrors the app's draft catalogue
-     (commercial_plans: free, founding_partner, standard_partner, partner_plus; amounts in
-     pence, GBP, per location, monthly) so the codes line up. Every price on
-     the business pages is filled from here ([data-price="standard_partner"]);
-     the HTML carries the same text as a fallback and tests check they agree.
-     When the catalogue is live and readable by anon, read it instead.
+     Prices. Two products only (decided 8 Dec 2026): the free café profile
+     and Cupd. Treats at £19.99 per café location per month. Proposed
+     catalogue codes 'free' and 'treats' (see docs/cafes/APP-INTEGRATION.md).
+     Pages fill prices from here ([data-price="treats"]); the HTML carries the
+     same text as a fallback and tests check they agree.
      ------------------------------------------------------------------------ */
   pricing: {
     currency: 'GBP',
     source: 'config', // later: 'catalogue' (commercial_plans via the anon key)
-    /* Field names mirror the app's commercial_plans columns (amount =
-       price_minor). Purchasable = status 'active' or 'invite_only';
-       'coming_soon' is shown but never purchasable. max_enrolled_locations
-       is programme-wide (first 20 locations across all businesses). */
     plans: {
       free: { amount: 0, status: 'active' },
-      founding_partner: { amount: 999, status: 'invite_only', trial_days: 30, setup_fee_minor: 0,
-        intro_paid_months: 12, renews_as_plan_code: 'standard_partner', max_enrolled_locations: 20 },
-      standard_partner: { amount: 1999, status: 'active' },
-      // Proposed: shown, never purchasable until its features exist. No page
-      // may link it to checkout or an application (a test checks this).
-      partner_plus: { amount: 3999, status: 'coming_soon' },
+      // Cupd. Treats: one subscription per café location. Purchases stay
+      // switched off on the live site until launch is approved
+      // (billing.checkoutEnabled below); the demo and local preview simulate them.
+      treats: { amount: 1999, status: 'active', interval: 'month', per_location: true },
     },
     /* Advertising packages: website content only. Kept separate from
        loyalty subscriptions; they'll get their own tables (pricing,
@@ -118,15 +111,14 @@ window.CUPD_BUSINESS = {
     supabase: { url: '', anonKey: '' },
   },
 
-  portal: {
-    /* /business/login/, /account/ and /billing/ are private prototypes on
-       mock data. Sign-in accepts anything and is never sent anywhere. */
-    mock: true,
-    /* Stand-in for commercial_plan_availability(code) in the mock: how many
-       locations are already enrolled, programme-wide. */
-    mockEnrolledLocations: { founding_partner: 6 },
-    /* Stripe stays in test mode until live payments are approved. The
-       prototype loads no Stripe code at all. */
+  /* Cupd. Treats checkout. With the real backend, the dashboard calls the
+     treats-checkout and treats-billing-portal Edge Functions, which hold the
+     Stripe keys. Nothing Stripe-related is ever in this file.
+     checkoutEnabled stays false until Treats launch is approved; the demo
+     and the local preview simulate checkout and never contact Stripe. */
+  billing: {
+    checkoutEnabled: false,
     stripeMode: 'test',
+    functionsUrl: '',   // https://<project-ref>.supabase.co/functions/v1
   },
 };

@@ -782,3 +782,6 @@ h2:not([class]) {
   .home-hero .hero-note { text-align: left; }
   .how-shot { max-width: min(100%, 365px); margin-inline: auto; }
 }
+
+/* Homepage: For cafés */
+.cafes-lede { max-width: 32em; margin: 24px 0 32px; font-size: clamp(16px, 1.45vw, 19px); line-height: 1.65; }

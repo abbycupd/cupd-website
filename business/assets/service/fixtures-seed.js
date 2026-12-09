@@ -10,9 +10,9 @@
    fictional customer (Jamie, member CP-DEMO-0001) who has an independent
    balance at each:
 
-     Halfway Coffee   2 locations   8 stamps → any drink     Founding Partner (trial)
-     Little Fern      1 location   10 stamps → free coffee    Standard Partner
-     North Pour       1 location    6 stamps → pastry         Standard Partner
+     Halfway Coffee   2 locations   8 stamps → any drink     Treats on Market Street only
+     Little Fern      1 location   10 stamps → free coffee    Treats
+     North Pour       1 location    6 stamps → pastry         free profile only
 
    Fixture QR codes use the CUPD:DEV: prefix, which the real backend
    rejects, so they can never be mistaken for real customer codes.
@@ -57,10 +57,10 @@
       { id: 'b-pour', name: 'North Pour', status: 'active', is_test: true, created_at: now - 90 * DAY },
     ];
     var locations = [
-      { id: 'l-halfway-market', business_id: 'b-halfway', name: 'Market Street', address: '14 Market Street, Exampletown', join_code: 'HFWY7K3P', status: 'active' },
-      { id: 'l-halfway-quay', business_id: 'b-halfway', name: 'Quay Road', address: '2 Quay Road, Exampletown', join_code: 'HFWY9QX2', status: 'active' },
-      { id: 'l-fern', business_id: 'b-fern', name: 'Mill Lane', address: '7 Mill Lane, Sampleford', join_code: 'FERN4MW8', status: 'active' },
-      { id: 'l-pour', business_id: 'b-pour', name: 'Harbour Row', address: '31 Harbour Row, Demoport', join_code: 'NRTH6TB1', status: 'active' },
+      { id: 'l-halfway-market', cafe_id: 'cafe-halfway-market', business_id: 'b-halfway', name: 'Market Street', address: '14 Market Street, Exampletown', join_code: 'HFWY7K3P', status: 'active' },
+      { id: 'l-halfway-quay', cafe_id: 'cafe-halfway-quay', business_id: 'b-halfway', name: 'Quay Road', address: '2 Quay Road, Exampletown', join_code: 'HFWY9QX2', status: 'active' },
+      { id: 'l-fern', cafe_id: 'cafe-fern', business_id: 'b-fern', name: 'Mill Lane', address: '7 Mill Lane, Sampleford', join_code: 'FERN4MW8', status: 'active' },
+      { id: 'l-pour', cafe_id: 'cafe-pour', business_id: 'b-pour', name: 'Harbour Row', address: '31 Harbour Row, Demoport', join_code: 'NRTH6TB1', status: 'active' },
     ];
     var members = [
       { id: 'm-1', business_id: 'b-halfway', user_id: 'u-owner', role: 'owner', location_id: null, status: 'active', created_at: now - 120 * DAY },
@@ -178,15 +178,23 @@
     ledger.sort(function (a, z) { return a.created_at - z.created_at; });
 
     var iso = function (days) { return new Date(now + days * DAY).toISOString(); };
-    var subscriptions = {
-      'b-halfway': { plan_code: 'founding_partner', status: 'trialing', quantity: 2, trial_end: iso(19), current_period_end: iso(19), offer_ends: iso(19 + 365), cancel_at_period_end: false, payment_method: 'Visa ending 4242 (test)', provider: 'stripe', mode: 'test' },
-      'b-fern': { plan_code: 'standard_partner', status: 'active', quantity: 1, current_period_end: iso(11), cancel_at_period_end: false, payment_method: 'Mastercard ending 4444 (test)', provider: 'stripe', mode: 'test' },
-      'b-pour': { plan_code: 'standard_partner', status: 'active', quantity: 1, current_period_end: iso(23), cancel_at_period_end: false, payment_method: 'Visa ending 4242 (test)', provider: 'stripe', mode: 'test' },
+    /* One Cupd. Treats subscription per location (£19.99 each). Quay Road
+       has no Treats, to show the upgrade; North Pour has none either. */
+    var subs = {
+      'l-halfway-market': { plan_code: 'treats', status: 'active', current_period_end: iso(19), cancel_at_period_end: false, provider: 'stripe', mode: 'test', subscription_ref: 'sub_test_halfway01', started_at: iso(-41) },
+      'l-pour': { plan_code: 'treats', status: 'canceled', current_period_end: iso(-12), cancel_at_period_end: false, provider: 'stripe', mode: 'test', subscription_ref: 'sub_test_pour01', started_at: iso(-72) },
+      'l-fern': { plan_code: 'treats', status: 'active', current_period_end: iso(11), cancel_at_period_end: false, provider: 'stripe', mode: 'test', subscription_ref: 'sub_test_fern01', started_at: iso(-109) },
     };
     var invoices = {
-      'b-halfway': [],
-      'b-fern': [1, 2, 3, 4].map(function (m) { return { number: 'DEV-FERN-' + String(5 - m).padStart(3, '0'), date: iso(11 - 30 * m), quantity: 1, amount: 1999, status: 'paid' }; }),
-      'b-pour': [1, 2].map(function (m) { return { number: 'DEV-POUR-' + String(3 - m).padStart(3, '0'), date: iso(23 - 30 * m), quantity: 1, amount: 1999, status: 'paid' }; }),
+      'b-halfway': [1, 2].map(function (m) { return { number: 'TEST-HALF-' + String(3 - m).padStart(3, '0'), date: iso(19 - 30 * m), location: 'Market Street', amount: 1999, status: 'paid' }; }),
+      'b-fern': [1, 2, 3, 4].map(function (m) { return { number: 'TEST-FERN-' + String(5 - m).padStart(3, '0'), date: iso(11 - 30 * m), location: 'Mill Lane', amount: 1999, status: 'paid' }; }),
+      'b-pour': [],
+    };
+    var profiles = {
+      'l-halfway-market': full('l-halfway-market', 'Halfway Coffee · Market Street'),
+      'l-halfway-quay': partial(),
+      'l-fern': full('l-fern', 'Little Fern'),
+      'l-pour': blankProfile({ id: 'l-pour', name: 'North Pour', address: '31 Harbour Row, Demoport' }),
     };
 
     var audit = [
@@ -200,7 +208,7 @@
     });
 
     return {
-      version: 3,
+      version: 4,
       seededAt: now,
       flag: 'allowlist',                      // cupd_feature_flags.business_loyalty
       approvalFlag: 'allowlist',              // cupd_feature_flags.wallet_approval (on for the fictional test accounts)
@@ -212,15 +220,92 @@
       programmes: programmes, rewards: rewards, brand: brand, cards: cards, ledger: ledger, nextEntry: nextEntry, nextCard: nextCard,
       sessions: [], tokens: [], idempotency: {}, rate: {},
       audit: audit, nextAudit: auditId,
-      subscriptions: subscriptions, invoices: invoices,
-      foundingPlacesUsed: 6,                  // programme-wide, from commercial_plan_places_used
+      subs: subs, invoices: invoices, checkouts: [], paymentMethods: { 'b-halfway': 'Visa ending 4242 (test)', 'b-fern': 'Mastercard ending 4444 (test)' },
+      profiles: profiles, directory: directory(),
       claims: [
-        { id: 'claim-1', user_id: 'u-new', cafe_id: 'cafe-corner', cafe_name: 'Corner Cup', address: '9 Bridge Street, Exampletown', status: 'approved', submitted_at: now - 12 * DAY },
-        { id: 'claim-2', user_id: 'u-new', cafe_id: 'cafe-corner-2', cafe_name: 'Corner Cup Kiosk', address: 'Station Concourse, Exampletown', status: 'pending', submitted_at: now - 2 * DAY },
+        { id: 'claim-1', user_id: 'u-new', cafe_id: 'cafe-corner', cafe_name: 'Corner Cup', address: '9 Bridge Street, Exampletown', business_name: 'Corner Cup Ltd', business_email: 'hello@cornercup.example', role: 'owner', status: 'pending', submitted_at: now - 1 * DAY },
+        { id: 'claim-0', user_id: 'u-owner', cafe_id: 'cafe-halfway-market', cafe_name: 'Halfway Coffee', address: '14 Market Street, Exampletown', business_name: 'Halfway Coffee', business_email: 'alex@halfway.example', role: 'owner', status: 'approved', submitted_at: now - 125 * DAY },
       ],
       onboarding: {},
     };
   }
 
-  window.CupdBizFixtureSeed = { build: seed, password: PASSWORD };
+
+  /* ---------------------------------------------------------------- café profiles */
+  var PH = '/cafes/assets/photos/';
+  var WEEK = function (open, close, sat, sun) {
+    return { mon: [[open, close]], tue: [[open, close]], wed: [[open, close]], thu: [[open, close]], fri: [[open, close]], sat: sat ? [sat] : [], sun: sun ? [sun] : [] };
+  };
+  function blankProfile(l, d) {
+    var empty = { tagline: '', story: '', cover: null, photos: [], menu: [], hours: { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] }, hours_note: '', links: {}, features: [] };
+    return { published: JSON.parse(JSON.stringify(empty)), draft: null, pending_photos: [], saved_at: null, published_at: null, preview_seen: false,
+      stats: { rating: d && d.rating || 4.3, cupds: d && d.cupds || 37, people: d && d.people || 29 } };
+  }
+  function menu() {
+    return [
+      { section: 'Coffee', items: [
+        { name: 'Espresso', price_minor: 260, note: 'Seasonal single origin', tags: [] },
+        { name: 'Flat white', price_minor: 360, note: '', tags: [] },
+        { name: 'Filter of the week', price_minor: 380, note: 'Ask what’s on', tags: [] },
+        { name: 'Iced latte', price_minor: 410, note: '', tags: [] } ] },
+      { section: 'Bakes', items: [
+        { name: 'Cardamom bun', price_minor: 340, note: 'Baked here every morning', tags: ['v'] },
+        { name: 'Orange and almond cake', price_minor: 380, note: '', tags: ['gf'] } ] },
+    ];
+  }
+  function full(id, name) {
+    var pub = {
+      tagline: 'Small-batch coffee and slow mornings by the market.',
+      story: 'We opened in 2019 with one grinder and a borrowed table. Our coffee is roasted 20 minutes away and changes with the seasons, and everything on the counter is baked in our own kitchen before 7am. Come for a quick espresso or stay for the afternoon. There’s always a seat by the window.',
+      cover: PH + 'counter.svg', photos: [PH + 'latte.svg', PH + 'pastry.svg', PH + 'window.svg'],
+      menu: menu(), hours: WEEK('07:30', '17:00', ['08:30', '17:00'], ['10:00', '15:00']), hours_note: 'Closed 25 and 26 December.', hours_confirmed: true,
+      links: { website: 'https://halfway.example', instagram: 'halfway.coffee' }, features: ['Oat milk at no extra cost', 'Dog friendly', 'Step-free access'],
+    };
+    var p = blankProfile({ id: id, name: name }, { rating: 4.6, cupds: 212, people: 148 });
+    p.published = pub; p.published_at = Date.now() - 9 * 86400000; p.preview_seen = true;
+    return p;
+  }
+  function partial() {
+    var p = blankProfile({ id: 'l-halfway-quay', name: 'Quay Road' }, { rating: 4.4, cupds: 63, people: 51 });
+    p.published.tagline = 'Takeaway coffee on the quay.';
+    p.draft = JSON.parse(JSON.stringify(p.published));
+    p.draft.story = 'Our second spot: a small hatch on Quay Road for coffee on the way to the ferry.';
+    p.saved_at = Date.now() - 2 * 3600000;
+    return p;
+  }
+  /* Fictional cafés in the Cupd. directory, for the claim journey. */
+  function directory() {
+    var c = function (id, name, address, claimed, cupds, rating) { return { id: id, name: name, address: address, claimed: claimed, cupds: cupds, rating: rating }; };
+    return [
+      c('cafe-halfway-market', 'Halfway Coffee', '14 Market Street, Exampletown', true, 212, 4.6),
+      c('cafe-halfway-quay', 'Halfway Coffee', '2 Quay Road, Exampletown', true, 63, 4.4),
+      c('cafe-fern', 'Little Fern', '7 Mill Lane, Sampleford', true, 140, 4.7),
+      c('cafe-pour', 'North Pour', '31 Harbour Row, Demoport', true, 37, 4.3),
+      c('cafe-corner', 'Corner Cup', '9 Bridge Street, Exampletown', false, 44, 4.2),
+      c('cafe-tidewater', 'Tidewater Coffee', '3 Strand Road, Demoport', false, 88, 4.5),
+      c('cafe-small-hours', 'The Small Hours', '21 Abbey Lane, Sampleford', false, 51, 4.4),
+      c('cafe-lantern', 'Lantern Lane Café', '5 Lantern Lane, Exampletown', false, 19, 4.1),
+      c('cafe-kiln', 'Kiln Coffee House', 'Unit 2, Old Pottery Yard, Sampleford', false, 72, 4.6),
+      c('cafe-bramble', 'Bramble & Bean', '40 Main Street, Demoport', false, 33, 4.3),
+      c('cafe-morning-field', 'Morning Field', '12 Green Road, Exampletown', false, 26, 4.0),
+    ];
+  }
+  /* Café insights: aggregate counts only, generated from the location id. */
+  function insights(id, now) {
+    var h = 0; for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+    var rnd = mulberry32(h);
+    var weeks = [];
+    for (var w = 11; w >= 0; w--) weeks.push({ week_start: new Date(now - (w * 7 + 6) * DAY).toISOString(), cupds: 6 + Math.floor(rnd() * 14) + (11 - w) });
+    var drinks = ['Flat white', 'Oat latte', 'Espresso', 'Cortado', 'Iced latte', 'Filter', 'Cappuccino'];
+    var top = drinks.map(function (d) { return { name: d, count: Math.floor(rnd() * 30) + 3 }; }).sort(function (a, b) { return b.count - a.count; }).slice(0, 5);
+    var last4 = weeks.slice(-4).reduce(function (a, x) { return a + x.cupds; }, 0), prev4 = weeks.slice(-8, -4).reduce(function (a, x) { return a + x.cupds; }, 0);
+    return {
+      range_days: 28, cupds: last4, cupds_previous: prev4, people: Math.round(last4 * .72), new_people: Math.round(last4 * .31),
+      rating: Math.round((4 + rnd() * .8) * 10) / 10, ratings: Math.round(last4 * .9), want_to_try: 8 + Math.floor(rnd() * 40),
+      rating_split: [1, 2, 3, 4, 5].map(function (r) { return { stars: r, count: r < 3 ? Math.floor(rnd() * 4) : Math.floor(rnd() * 20) + r * 3 }; }),
+      top_drinks: top, weeks: weeks, small_counts_hidden_below: 5,
+    };
+  }
+
+  window.CupdBizFixtureSeed = { build: seed, password: PASSWORD, blankProfile: blankProfile, insights: insights };
 })();
