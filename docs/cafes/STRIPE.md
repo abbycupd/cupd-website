@@ -15,6 +15,10 @@ Contract v2.2.0 §11 puts the Edge Functions in the **app repo**: `treats-checko
 - **The webhook is the only thing that turns Treats on.** The return page shows "Confirming your payment…" and polls. It never grants anything from the URL. Test-mode events never entitle real cafés, and live mode counts only once `billing_live` is on.
 - **Billing never touches ownership.** Cancelling, failed payments, refunds and disputes change Treats for that café only. The claim, profile, team and insights stay.
 
+## Refunds
+
+No automatic prorated refunds for voluntary cancellations, subject to legal requirements. Cancelling takes effect at the end of the paid period, and proration is off in the Customer Portal. Any refund is issued by hand from the Stripe Dashboard.
+
 ## Flow
 
 1. An Owner presses **Start Treats** → review dialog → `treats-checkout`:
@@ -63,7 +67,7 @@ Server-side only: Supabase Edge Function secrets, never in the repo or the brows
 | `STRIPE_SECRET_KEY` | `sk_test_…` now; `sk_live_…` only after your approval |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_…` from the webhook endpoint |
 | `STRIPE_PRICE_TREATS_GBP` | `price_…` for £19.99 per month |
-| `STRIPE_PRICE_TREATS_EUR` | only if a EUR price is approved |
+| `STRIPE_PRICE_TREATS_EUR` | provisional €24.99 price; set only when payments are approved |
 | `STRIPE_PORTAL_CONFIGURATION` | `bpc_…` (optional; otherwise the default) |
 | `SITE_URL` | `https://cupd.co.uk`, used to build the return URLs server-side |
 | `SUPABASE_SERVICE_ROLE_KEY` | already available to Edge Functions; used only server-side to write billing tables |
@@ -73,9 +77,9 @@ Public (safe in `business/assets/config.js`): `billing.stripeMode` (`test` or `l
 ## Steps only you can do (test mode first)
 
 1. In the Stripe Dashboard, switch to **Test mode**.
-2. Settings → Business: business name, support email and the statement descriptor (suggested `CUPD TREATS`).
+2. Settings → Business: business name, support email and the statement descriptor. Proposed `CUPD`, but Stripe needs 5 to 22 characters: use `CUPD TREATS` or `CUPD.CO.UK`.
 3. Product catalogue → **Add product**: "Cupd. Treats", description "Digital loyalty for one café". Price: £19.99, recurring monthly, no trial. Decide tax behaviour first (inclusive or exclusive); see decision 1 in README.md. Copy the `price_…` id.
-4. If the EUR price is approved, add a second price to the same product.
+4. Add the provisional EUR price (€24.99 a month, decided 9 Dec 2026, to confirm) to the same product. The server chooses the currency from the café's country (contract v2.3.0 §11.2).
 5. Settings → Billing → **Customer portal**:
    - allow updating the payment method and viewing invoices
    - allow cancelling, **at end of billing period** only

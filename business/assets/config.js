@@ -56,6 +56,13 @@ window.CUPD_BUSINESS = {
       // (billing.checkoutEnabled below); the demo and local preview simulate them.
       treats: { amount: 1999, status: 'active', interval: 'month', per_location: true },
     },
+    /* PROVISIONAL, not shown on any page and not for sale: euro pricing for
+       cafés in the Republic of Ireland (decided 9 Dec 2026, to confirm
+       before payments open). The server picks the currency from the café's
+       country (contract v2.3.0 §11.2). */
+    provisional: {
+      treats_eur: { currency: 'EUR', amount: 2499, interval: 'month', per_location: true },
+    },
     /* Advertising packages: website content only. Kept separate from
        loyalty subscriptions; they'll get their own tables (pricing,
        campaign dates, placements, reporting) when Advertising is built.

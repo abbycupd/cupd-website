@@ -64,14 +64,23 @@ Every private page currently allows `connect-src 'self'` only. There are no `*.s
 3. On the private pages, change `connect-src 'self'` to `connect-src 'self' https://<ref>.supabase.co`, and add `https://<ref>.supabase.co https://lh3.googleusercontent.com` to `img-src`. No `wss`. Stripe needs no entry (top-level navigation).
 4. Abby adds the two Auth redirect URLs (`/cafes/confirm/`, `/cafes/reset/`) on the preview branch first.
 
-## 5. Open questions for the app agent
+## 5. Answered in contract v2.3.0 (9 Dec 2026): adapter changes to make
 
-1. **Programme and join code reader.** v2 has no reader for the Treats programme (rules, rewards, wallet approval) or a location's join code. The adapter reads both from v1 `get_my_businesses` for now. Is that function staying, or will there be a v2 reader (for example `business_get_program(p_business_id)`)?
-2. **`cafe_profile_get` shape.** The adapter accepts the fields flat or under `fields`, and `content_status` either per field as `{content_status, reason}` or as a string with reasons alongside. Which is it?
-3. **`stats` on `cafe_profile_get` / `get_cafe_public_profile`.** The preview shows average rating, Cupds and people on the profile. The contract doesn't list a `stats` object. Is it returned, or should the page hide that row?
-4. **Sign-up metadata.** The website sends `display_name` in `user_metadata`. Does the app's profile trigger need a username at sign-up, or does it create one?
-5. **`business_treats_summary` dates and shape.** The adapter sends `YYYY-MM-DD` and expects the fixture shape (members_total, new_members, active_members, lapsed_members, rewards_ready, redemptions, stamps_issued, progress_bands). Please confirm.
-6. **Edge Function errors.** On refusal, do `treats-checkout` and `treats-portal` return `{ code }` in the body with a non-2xx status? The adapter reads `data.code` and otherwise shows a generic error.
+The app agent answered all six questions in v2.3.0. The adapter is still written against v2.2.0 and is switched off. Before connecting:
+
+1. **Programme and join code**: move off `get_my_businesses` (deprecated, removed in v3) to `business_get_treats_setup(p_business_id)` (owner only). It returns the programme and `locations[{location_id, cafe_id, cafe_name, join_code}]`.
+2. **`cafe_profile_get`**: the fields are under `fields` (null when empty). `content_status` lists only hidden items, as `{ "<field>" | "media:<id>": {status, reason} }`.
+3. **Stats**: from `get_cafe_public_profile.community = {cupds, people, average_rating, rating_count}`. Values 1 to 4 come back null, and `average_rating` is null below 5 ratings. `cafe_profile_get` has no stats.
+4. **Sign-up**: a username is optional (otherwise `user_xxxxxxxx`). If one is sent, it must match `^[a-z0-9._]{3,20}$`; check it first with `is_username_available`. Recommended, because teams see each other by username.
+5. **`business_treats_summary`**: confirmed. Dates are `YYYY-MM-DD`, Europe/London, inclusive. `progress_bands: [{band, cards}]`.
+6. **Edge Function errors**: a non-2xx status with `{ok:false, code}`. With supabase-js v2, read the code with `await error.context.json()`, not `data.code`.
+
+Also new in v2.3.0:
+
+- `editor_limit {limit:2}`: already in the fixtures and the messages.
+- Claim evidence: `claim_evidence_begin_upload` → private `claim-evidence` bucket → `claim_evidence_finish`. PDF, JPEG or PNG, up to 10 MB each and 5 files. No personal ID.
+- Claim emails: queued by a trigger into `email_outbox` and sent by the transactional-email function. Off until Abby approves.
+- Migration of approved claims: `admin_backfill_claim_owners` (dry run first).
 
 ## 6. What the website will do once connected
 

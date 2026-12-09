@@ -98,16 +98,28 @@ There are no testimonials, logos, customer counts or invented statistics. The sa
 
 What these tests do not prove: backend security (RLS, webhook signature checks, server-side price lookup, rate limits). Those belong to the app repo and need their own tests against the real backend.
 
-## Outstanding decisions (yours)
+## Decisions
 
-Decided on 9 December and now reflected in the copy: no trial; one subscription per café; 30 days to redeem after Treats ends; balances kept 24 months; existing Cupd accounts only; manual claim approval; saved changes publish immediately.
+Decided on 9 December and reflected in the copy: no trial; one subscription per café; 30 days to redeem after Treats ends; balances kept 24 months; existing Cupd accounts only; manual claim approval; saved changes publish immediately.
 
-1. **VAT**: is £19.99 inclusive or exclusive, and will Stripe Tax be used? The contract shows no VAT wording while `vat_inclusive` is null. The pricing and FAQ pages currently say "how VAT applies will be confirmed before Treats opens". Keep that line, or remove it until VAT is decided?
-2. **Republic of Ireland pricing**: a EUR price, or GBP only?
-3. **Refunds**: anything beyond "cancel any time, effective at period end"?
-4. **Verification evidence**: what counts (business email domain, a call to the listed number, a social account message, a document), and should the site promise a turnaround? It currently promises none.
-5. **Apple Wallet**: the Treats pages say "In development · not available yet". Keep, or remove until it ships?
-6. **Public demo**: ship `/cafes/demo/` with the fixtures (about 60 KB of fictional data), or keep it preview-only?
-7. **Business terms**: a short "Terms for cafés" page is needed before taking payment (subscription, cancellation, acceptable use, photo rights).
-8. **Statement descriptor**: suggested `CUPD TREATS` (22 characters maximum).
-9. **Connecting**: the project ref and anon key, and the two Supabase Auth redirect URLs (`/cafes/confirm/`, `/cafes/reset/`), are shared and changed only with your approval, preview branch first. See INTEGRATION.md.
+Decided on 9 December (second round):
+
+- **VAT**: the temporary VAT wording is removed. VAT treatment is confirmed before payments are enabled.
+- **GBP**: £19.99 per café per month, no trial.
+- **EUR**: €24.99 per café per month, provisional. In `config.js` under `pricing.provisional`, shown on no page, not for sale.
+- **Refunds**: no automatic prorated refunds for voluntary cancellations, subject to legal requirements. On the pricing page and FAQ with "This doesn't affect your legal rights".
+- **Claims**: approved by hand, using evidence of ownership or authorisation. The FAQ lists examples and asks people not to send personal ID (contract v2.3.0 §6).
+- **Apple Wallet**: removed from every public page, including the demo, until it's built and tested.
+- **Public demo**: kept, labelled as a demo, isolated from production data (fixtures in the tab, `connect-src 'self'`). Its checkout asks for no card details.
+- **Terms for cafés**: draft for review in [CAFE-TERMS-DRAFT.md](CAFE-TERMS-DRAFT.md). Not published.
+- **Statement descriptor**: proposed `CUPD`. Stripe needs 5 to 22 characters, so `CUPD` will be refused. Choose `CUPD TREATS` or `CUPD.CO.UK`.
+- **Editors**: two per café, free, counting open invitations. Enforced in the fixtures as `editor_limit` (contract v2.3.0).
+
+## Outstanding (yours)
+
+1. **Statement descriptor**: `CUPD TREATS` or `CUPD.CO.UK` (see above).
+2. **EUR**: confirm €24.99 before payments open.
+3. **VAT**: inclusive or exclusive, and whether to use Stripe Tax.
+4. **Terms for cafés**: review the draft. It needs a legal review before it's published or linked from checkout.
+5. **Connecting**: the project ref and anon key, and the two Supabase Auth redirect URLs (`/cafes/confirm/`, `/cafes/reset/`), are shared and changed only with your approval, preview branch first. See INTEGRATION.md.
+6. **Launching online management**: the website shows "opening soon" and sends claims to the app. Turning on the web claim, sign-in and dashboard is a separate approval.

@@ -759,12 +759,21 @@
     if (db.members.some(function (x) { return x.business_id === businessId && x.status === 'active' && user(x.user_id).email === email; })) return fail('already_member');
     if (db.invitations.some(function (i) { return i.business_id === businessId && i.email === email && i.status === 'open' && i.expires_at > now(); })) return fail('already_invited');
     if (openInvitesFor(email).length >= 3) return fail('rate_limited');
+    if (role === 'editor' && editorSeats(businessId) >= EDITOR_LIMIT) return fail('editor_limit', { limit: EDITOR_LIMIT });
     if (rateHit('invite:' + businessId, 24 * 60 * MIN, 20)) return fail('rate_limited');
     var i = { id: uid('inv'), business_id: businessId, email: email, role: role, invited_by: g.user, token: newToken(), status: 'open', created_at: now(), expires_at: now() + 7 * 24 * 60 * MIN };
     db.invitations.push(i);
     audit(businessId, g.user, 'team.invited', 'Invited ' + maskEmail(email) + ' as ' + role + '.');
     return ok({ invitation_id: i.id });
   };
+  /* Contract v2.3.0: up to 2 Editors per café, free. Counts active
+     editors plus open editor invitations; owners and Treats staff aren't
+     counted. Refused with editor_limit {limit:2}. */
+  var EDITOR_LIMIT = 2;
+  function editorSeats(businessId, exceptInviteId) {
+    return db.members.filter(function (x) { return x.business_id === businessId && x.status === 'active' && x.role === 'editor'; }).length +
+      db.invitations.filter(function (i) { return i.business_id === businessId && i.role === 'editor' && i.status === 'open' && i.expires_at > now() && i.id !== exceptInviteId; }).length;
+  }
   function ownInvite(g, invitationId) {
     var i = find(db.invitations, invitationId); if (!i) return { error: fail('not_found') };
     if (!can(membership(g.user, i.business_id), 'team.manage')) return { error: fail('forbidden') };
@@ -793,6 +802,7 @@
     if (ROLES.indexOf(role) === -1) return fail('invalid_role');
     if (t.id === m.id) return fail('cannot_change_self');
     if (t.role === 'owner' && role !== 'owner' && activeOwners(t.business_id).length < 2) return fail('last_owner');
+    if (role === 'editor' && t.role !== 'editor' && editorSeats(t.business_id) >= EDITOR_LIMIT) return fail('editor_limit', { limit: EDITOR_LIMIT });
     t.role = role;
     audit(t.business_id, g.user, 'team.role_changed', user(t.user_id).name + ' is now ' + role + '.');
     return ok();
@@ -822,6 +832,7 @@
   }
   function join(g, i) {
     var existing = membership(g.user, i.business_id);
+    if (!existing && i.role === 'editor' && editorSeats(i.business_id, i.id) >= EDITOR_LIMIT) return fail('editor_limit', { limit: EDITOR_LIMIT });
     if (!existing) db.members.push({ id: uid('m'), business_id: i.business_id, user_id: g.user, role: i.role, status: 'active', created_at: now() });
     i.status = 'accepted'; i.token = null;
     audit(i.business_id, g.user, 'team.joined', user(g.user).name + ' accepted the invitation as ' + i.role + '.');

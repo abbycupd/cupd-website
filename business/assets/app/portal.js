@@ -20,7 +20,7 @@
       var price = new Intl.NumberFormat('en-GB', { style: 'currency', currency: plan.currency }).format(plan.price_minor / 100);
       var on = st.state === 'active' || st.state === 'past_due';
       main.innerHTML =
-        '<p class="co-sim">Simulated Stripe Customer Portal · test mode</p>' +
+        '<p class="co-sim">' + (S.demo ? 'Demo · fictional café · no payment is taken' : 'Simulated Stripe Customer Portal · test mode') + '</p>' +
         '<div class="co-grid"><section class="co-sum"><a class="co-back" href="' + esc(back) + '">← Return to Cupd.</a>' +
           '<p class="co-k">' + esc(cafe.name) + '</p><p class="co-small">Manage your Cupd. Treats subscription.</p></section>' +
         '<section class="co-pay portal">' +

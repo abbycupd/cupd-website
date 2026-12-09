@@ -235,6 +235,7 @@
   /* wallet pass */
   function drawPass() {
     var el = $('[data-pass]'), sw = SWATCHES[T.colours];
+    if (!el) return;
     el.innerHTML = P.pass({ cafe: 'Cupd Café', stamps: T.stamps, required: T.required, reward: T.reward, bg: sw.bg, fg: sw.fg, member: 'Jamie R.' });
     P.paint(el);
   }

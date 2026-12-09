@@ -150,7 +150,16 @@ test('public café pages: free profile and £19.99 Treats agree with config; ret
     const t = await page.locator('body').textContent();
     assert.ok(t.includes(price), r + ' shows ' + price);
     assert.doesNotMatch(t, /Founding Partner|Partner Plus|\d+[- ]day (free )?trial/i, r + ' mentions a retired tier or an unapproved trial');
-    assert.ok(await page.locator('a[href^="/cafes/claim/"]').count() > 0, r + ' links to the claim journey');
+    // Until online management opens, public pages point at the in-app claim
+    // (live today) and never at the web claim, invite or sign-in pages.
+    assert.ok(await page.locator('a[href="/cafes/#claim"]').count() > 0, r + ' links to how to claim');
+    assert.equal(await page.locator('a[href^="/cafes/claim"], a[href^="/cafes/invite"], a[href^="/business/login"]').count(), 0, r + ' links to a page that isn’t open');
+    assert.doesNotMatch(t, /\bVAT\b|Apple Wallet/, r + ' mentions VAT or Apple Wallet');
+  }
+  for (const r of ['/', '/cafes/demo/', '/support.html', '/journal/']) {
+    await page.goto(LOCAL + r);
+    assert.equal(await page.locator('a[href^="/cafes/claim"], a[href^="/business/login"]').count(), 0, r + ' links to a page that isn’t open');
+    assert.doesNotMatch(await page.locator('body').textContent(), /Apple Wallet/, r + ' mentions Apple Wallet');
   }
   await page.goto(LOCAL + '/cafes/');
   assert.match(await page.locator('h1').innerText(), /Your café\.\s*Your story\./);
@@ -566,6 +575,13 @@ test('team: owners invite by email with a role; the token never reaches the caf�
   const inv = team.invitations.find((i) => i.role === 'editor');
   assert.ok(inv && !JSON.stringify(team).includes('devtok-'), 'invitation listed without its token');
   assert.equal((await S(page, 'inviteByEmail', 'b-cupd', 'new.editor@example.com', 'editor')).code, 'already_invited');
+  // two Editors per café, free, counting open invitations (contract v2.3.0)
+  const before = team.members.filter((m) => m.role === 'editor').length + team.invitations.filter((i) => i.role === 'editor').length;
+  for (let n = before; n < 2; n++) assert.equal((await S(page, 'inviteByEmail', 'b-cupd', `editor${n}@example.com`, 'editor')).ok, true);
+  const over = await S(page, 'inviteByEmail', 'b-cupd', 'third.editor@example.com', 'editor');
+  assert.equal(over.code, 'editor_limit');
+  assert.equal(over.limit, 2);
+  assert.equal((await S(page, 'inviteByEmail', 'b-cupd', 'barista2@example.com', 'barista')).ok, true, 'Treats Staff are not counted');
   // several owners: one can step down while another remains, but never the last
   const chris = team.members.find((m) => m.username === 'chris.demo');
   assert.equal((await S(page, 'setMemberRole', team.me, 'editor')).code, 'cannot_change_self');

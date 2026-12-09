@@ -48,6 +48,7 @@
     email_not_confirmed: 'Confirm your email first. We sent a link when you signed up.',
     feature_unavailable: 'Café management isn’t switched on for this account yet.',
     not_configured: 'Café management isn’t open yet.',
+    editor_limit: 'A café can have two Editors, counting open invitations. Remove an Editor or cancel an invitation first.',
     network: 'You’re offline or the connection dropped. Nothing was saved. Try again.',
     server_error: 'Something went wrong on our side. Nothing was saved. Try again.',
     forbidden: 'Your role doesn’t include this. An owner of the café can help.',

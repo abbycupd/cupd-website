@@ -550,7 +550,7 @@
   function signOut() {
     stopCamera();
     localStorage.removeItem(LOC_KEY);
-    S.signOut().then(function () { location.replace('/business/login/?signed-out=1'); });
+    S.signOut().then(function () { location.replace(S.demo ? '/cafes/demo/' : '/business/login/?signed-out=1'); });
   }
 
   if (S.mode === 'fixtures') document.documentElement.classList.add('is-dev');

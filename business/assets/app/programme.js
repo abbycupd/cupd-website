@@ -37,15 +37,15 @@
                 '<div class="fld"><span class="lbl" id="pg-cd-l">minutes between visits</span>' + stepper('pg-cd', p.cooldown_minutes, 0, 240, 'pg-cd-l', 5) + '</div>' +
                 '<div class="fld"><span class="lbl" id="pg-dc-l">most stamps per day</span>' + stepper('pg-dc', p.daily_cap, 1, 50, 'pg-dc-l') + '</div>' +
               '</div>') +
-            sec('redeeming from the Treats Card', 'A Treats Card in Wallet can always collect stamps. Rewards need proof that the customer is really there.',
+            (S.demo ? '' : sec('redeeming from the Treats Card', 'A Treats Card in Wallet can always collect stamps. Rewards need proof that the customer is really there.',
               (typeof p.wallet_approval === 'boolean'
                 ? '<div class="fld"><label class="check"><input type="checkbox" id="pg-wa"' + (p.wallet_approval ? ' checked' : '') + '> <span>let customers redeem from their Treats Card by approving on their phone</span></label>' +
                   '<span class="hint">When it’s off, customers redeem by showing their code in Cupd. Saved straight away. In development: not advertised to customers yet.</span><span class="hint" id="pg-wa-msg" role="status"></span></div>'
-                : '<p class="muted">Customers redeem by showing their code in Cupd. Phone approval isn’t available for this account yet.</p>')) +
+                : '<p class="muted">Customers redeem by showing their code in Cupd. Phone approval isn’t available for this account yet.</p>'))) +
             sec('what counts', 'Plain words your team and customers can follow.',
               fld('pg-elig', 'eligible purchases', '<textarea id="pg-elig" maxlength="300">' + U.esc(p.eligible_purchases) + '</textarea>', 'For example: any hot or iced drink.') +
               fld('pg-terms', 'terms', '<textarea id="pg-terms" maxlength="2000">' + U.esc(p.terms) + '</textarea>', 'Shown under the card in the Cupd. app.')) +
-            sec('look', 'How your card appears in the Cupd. app. The Cupd. Treats Card in Apple Wallet stays one universal Cupd. design.',
+            sec('look', 'How your card appears in the Cupd. app.' + (S.demo ? '' : ' The Cupd. Treats Card in Apple Wallet stays one universal Cupd. design.'),
               fld('pg-dn', 'name on the card', '<input type="text" id="pg-dn" maxlength="40" value="' + U.esc(brand.display_name) + '">') +
               '<div class="fld"><span class="lbl">logo</span><div class="logo-up"><div class="logo-box" id="pg-logo-box">' + (brand.logo ? '<img alt="" src="' + U.esc(brand.logo) + '">' : 'none') + '</div>' +
                 (edit ? '<label class="btn btn-ghost btn-small" for="pg-logo">upload</label><input type="file" id="pg-logo" class="sr" accept="image/png,image/jpeg,image/webp"><button type="button" class="link-btn" id="pg-logo-x"' + (brand.logo ? '' : ' hidden') + '>remove</button>' : '') +
