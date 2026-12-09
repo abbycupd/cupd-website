@@ -17,6 +17,7 @@
     id: 'cafes', title: 'My cafés', perm: null,
     render: function (ctx, el) {
       var S = ctx.S, me = ctx.me;
+      var CLAIM = S.demo ? '/cafes/#claim' : '/cafes/claim/';   // the demo never opens the real claim page
       return S.myClaims().then(function (c) {
         var claims = c.ok ? c.claims : [], cafes = me.businesses, invites = me.invitations || [];
         var h = '';
@@ -32,7 +33,7 @@
           h += '<section class="blk welcome"><h2>Welcome, ' + U.esc((me.user.name || '').split(' ')[0] || 'there') + '.</h2>' +
             (pending ? '<p>Your claim is with us. A person at Cupd. checks every claim, and we’ll email ' + U.esc(me.user.email) + ' when it’s been reviewed. Then you can start on your café profile here.</p>'
               : '<p>You’re not on a café team yet. Claim your café, it’s free, or ask the owner to invite ' + U.esc(me.user.email) + '.</p>') +
-            '<p><a class="btn" href="/cafes/claim/">Claim a café</a> <a class="btn btn-ghost" href="/cafes/demo/">Try the demo</a></p></section>';
+            '<p><a class="btn" href="' + CLAIM + '">Claim a café</a> <a class="btn btn-ghost" href="/cafes/demo/">Try the demo</a></p></section>';
         } else {
           h += '<section class="blk"><div class="blk-head"><h2>Your cafés</h2><p>' + U.plural(cafes.length, 'café') + '</p></div><ul class="my-cafes">' + cafes.map(function (b) {
             var t = TREATS[b.treats.state] || TREATS.none, dash = b.permissions.indexOf('profile.edit') !== -1;
@@ -48,11 +49,11 @@
             return '<li><div><b>' + U.esc(x.cafe_name) + '</b><span class="muted">' + U.esc(x.cafe_address || '') + ' · sent ' + U.esc(U.date(x.created_at)) + '</span>' +
               (x.review_message ? '<p class="claim-msg"><b>From Cupd.:</b> ' + U.esc(x.review_message) + '</p>' : '') + '</div>' +
               '<span class="status ' + st[1] + '">' + st[0] + '</span>' +
-              (again ? '<a class="btn btn-sm" href="/cafes/claim/?cafe=' + encodeURIComponent(x.cafe_id) + '">' + (x.review_state === 'needs_info' ? 'Add information' : 'Send again') + '</a>' : '') +
+              (again ? '<a class="btn btn-sm" href="' + (S.demo ? CLAIM : '/cafes/claim/?cafe=' + encodeURIComponent(x.cafe_id)) + '">' + (x.review_state === 'needs_info' ? 'Add information' : 'Send again') + '</a>' : '') +
               (x.status === 'approved' && x.business_id ? '<button type="button" class="btn btn-ghost btn-sm" data-open="' + U.esc(x.business_id) + '" data-to="/business/app/onboarding/">Set up</button>' : '') +
               (x.status === 'pending' && S.dev ? '<span class="dev-row">Preview, as Cupd.: <button type="button" class="link-btn dev-only" data-dev="approveClaim" data-id="' + U.esc(x.claim_id) + '">approve</button> · <button type="button" class="link-btn dev-only" data-dev="requestInfo" data-id="' + U.esc(x.claim_id) + '">ask for more</button> · <button type="button" class="link-btn dev-only" data-dev="rejectClaim" data-id="' + U.esc(x.claim_id) + '">turn down</button></span>' : '') + '</li>';
           }).join('') + '</ul>' : '') +
-          '<p><a class="link-btn" href="/cafes/claim/">Claim a café →</a></p></section>';
+          '<p><a class="link-btn" href="' + CLAIM + '">Claim a café →</a></p></section>';
         el.innerHTML = h;
 
         U.$$('[data-open]', el).forEach(function (bt) { bt.addEventListener('click', function () { localStorage.setItem('cupd-biz-business', bt.getAttribute('data-open')); location.href = bt.getAttribute('data-to'); }); });
