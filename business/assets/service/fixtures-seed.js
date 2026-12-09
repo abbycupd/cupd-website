@@ -182,7 +182,7 @@
        has no Treats, to show the upgrade; North Pour has none either. */
     var subs = {
       'l-halfway-market': { plan_code: 'treats', status: 'active', current_period_end: iso(19), cancel_at_period_end: false, provider: 'stripe', mode: 'test', subscription_ref: 'sub_test_halfway01', started_at: iso(-41) },
-      'l-pour': { plan_code: 'treats', status: 'canceled', current_period_end: iso(-12), cancel_at_period_end: false, provider: 'stripe', mode: 'test', subscription_ref: 'sub_test_pour01', started_at: iso(-72) },
+      'l-pour': { plan_code: 'treats', status: 'active', current_period_end: iso(19), cancel_at_period_end: false, provider: 'stripe', mode: 'test', subscription_ref: 'sub_test_pour01', started_at: iso(-72) },
       'l-fern': { plan_code: 'treats', status: 'active', current_period_end: iso(11), cancel_at_period_end: false, provider: 'stripe', mode: 'test', subscription_ref: 'sub_test_fern01', started_at: iso(-109) },
     };
     var invoices = {
@@ -220,7 +220,7 @@
       programmes: programmes, rewards: rewards, brand: brand, cards: cards, ledger: ledger, nextEntry: nextEntry, nextCard: nextCard,
       sessions: [], tokens: [], idempotency: {}, rate: {},
       audit: audit, nextAudit: auditId,
-      subs: subs, invoices: invoices, checkouts: [], paymentMethods: { 'b-halfway': 'Visa ending 4242 (test)', 'b-fern': 'Mastercard ending 4444 (test)' },
+      subs: subs, invoices: invoices, checkouts: [], paymentMethods: { 'b-halfway': 'Visa ending 4242 (test)', 'b-fern': 'Mastercard ending 4444 (test)', 'b-pour': 'Visa ending 4242 (test)' },
       profiles: profiles, directory: directory(),
       claims: [
         { id: 'claim-1', user_id: 'u-new', cafe_id: 'cafe-corner', cafe_name: 'Corner Cup', address: '9 Bridge Street, Exampletown', business_name: 'Corner Cup Ltd', business_email: 'hello@cornercup.example', role: 'owner', status: 'pending', submitted_at: now - 1 * DAY },

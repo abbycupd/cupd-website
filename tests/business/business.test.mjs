@@ -1,5 +1,6 @@
-// Browser tests for the /business/ prototype: the public site, the staff
-// scanner, the owner dashboard and the development service layer.
+// Browser tests for Cupd. for cafés: the public café pages, the claim
+// journey, the demo, the dashboard, billing, the staff scanner and the
+// development service layer.
 // Run from tests/business: npm install && npm test
 //
 // Pages are served from the repo through Playwright request interception,
@@ -26,12 +27,10 @@ const LOCAL = 'http://localhost';
 const LIVE = 'http://cupd.test';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpeg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
 
-const MARKETING = ['/business/', '/business/loyalty/', '/business/how-it-works/', '/business/wallet/', '/business/insights/', '/business/pricing/',
-  '/business/founding-partners/', '/business/faq/', '/business/register-interest/', '/business/advertise/', '/business/offers/', '/business/partners/', '/business/apply/'];
+const PUBLIC = ['/', '/cafes/', '/cafes/pricing/', '/cafes/faq/', '/cafes/claim/', '/cafes/demo/', '/treats/'];
 const APP = ['/business/app/', '/business/app/programme/', '/business/app/customers/', '/business/app/analytics/', '/business/app/transactions/',
-  '/business/app/staff/', '/business/app/subscription/', '/business/app/onboarding/'];
+  '/business/app/staff/', '/business/app/onboarding/', '/business/app/profile/', '/business/app/insights/', '/business/app/billing/', '/business/app/cafes/'];
 const PRIVATE = ['/business/login/', ...APP, '/business/scan/', '/business/scan/dev-codes/'];
-const NAV = ['/business/loyalty/', '/business/how-it-works/', '/business/wallet/', '/business/insights/', '/business/pricing/', '/business/faq/', '/business/login/', '/business/founding-partners/'];
 
 let browser;
 before(async () => { browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {}); });
@@ -94,22 +93,21 @@ const money = (p) => (p === 0 ? 'free' : '£' + (p % 100 === 0 ? String(p / 100)
 
 /* --------------------------------------------------------- every route */
 
-test('every route loads without errors, is noindex, has one h1 and fits the screen', async () => {
+test('every route loads without errors, has one h1 and fits the screen; private pages are noindex with a strict CSP', async () => {
   for (const width of [390, 1440]) {
     const { ctx, page, errors } = await open({ width });
     await signIn(page);
-    for (const r of [...MARKETING, ...PRIVATE]) {
+    for (const r of [...PUBLIC, ...PRIVATE]) {
       await page.goto(LOCAL + r);
       await page.waitForLoadState('load');
       if (APP.includes(r)) await loaded(page);
-      const csp = await page.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content');
-      if (MARKETING.includes(r)) assert.match(csp, /connect-src 'none'/, r + ' CSP blocks network');
-      else assert.match(csp, /connect-src 'self'(;|$)/, r + ' CSP allows only this site');
-      assert.match(csp, /form-action 'none'/, r + ' CSP blocks form posts');
-      assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/, r + ' no inline scripts or styles');
-      const robots = await page.getAttribute('meta[name="robots"]', 'content');
-      assert.match(robots, /noindex/, r + ' is noindex');
-      if (PRIVATE.includes(r)) assert.match(robots, /noarchive/, r + ' private pages are never archived');
+      if (PRIVATE.includes(r)) {
+        const csp = await page.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content');
+        assert.match(csp, /connect-src 'self'(;|$)/, r + ' CSP allows only this site');
+        assert.match(csp, /form-action 'none'/, r + ' CSP blocks form posts');
+        assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/, r + ' no inline scripts or styles');
+        assert.match(await page.getAttribute('meta[name="robots"]', 'content'), /noindex[\s\S]*noarchive/, r + ' private pages are never indexed or archived');
+      }
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.ok(overflow <= 0, `${r} at ${width}px overflows by ${overflow}px`);
       if (r === '/business/scan/') await page.waitForFunction(() => document.getElementById('sc').getAttribute('data-state') !== 'boot');
@@ -120,12 +118,16 @@ test('every route loads without errors, is noindex, has one h1 and fits the scre
   }
 });
 
-test('old account and billing pages redirect to the dashboard', async () => {
-  for (const [from, to] of [['account', '/business/app/'], ['billing', '/business/app/subscription/']]) {
+test('retired /business/ pages redirect to their /cafes/ or dashboard equivalents', async () => {
+  const map = { account: '/business/app/', billing: '/business/app/billing/', '': '/cafes/', 'how-it-works': '/cafes/', insights: '/cafes/', partners: '/cafes/', advertise: '/cafes/', offers: '/cafes/',
+    pricing: '/cafes/pricing/', 'founding-partners': '/cafes/pricing/', faq: '/cafes/faq/', apply: '/cafes/claim/', 'register-interest': '/cafes/claim/', loyalty: '/treats/', wallet: '/treats/' };
+  for (const [from, to] of Object.entries(map)) {
     const html = await readFile(join(ROOT, 'business', from, 'index.html'), 'utf8');
-    assert.match(html, new RegExp(`http-equiv="refresh" content="0; url=${to.replace(/\//g, '\\/')}"`), from);
+    assert.match(html, new RegExp(`http-equiv="refresh" content="0; url=${to.replace(/\//g, '\\/')}"`), from || 'business home');
     assert.match(html, /noindex/);
   }
+  const sub = await readFile(join(ROOT, 'business/app/subscription/index.html'), 'utf8');
+  assert.match(sub, /url=\/business\/app\/billing\//, 'old subscription page points at billing');
 });
 
 test('no secrets anywhere under /business/ or /config/, and backend names live only in the adapter', async () => {
@@ -136,438 +138,58 @@ test('no secrets anywhere under /business/ or /config/, and backend names live o
   assert.deepEqual(fns.filter((f) => !/supabase-adapter\.js$|fixtures(-seed)?\.js$|service\.js$/.test(f)), [], 'backend function names outside the service layer');
 });
 
-/* ----------------------------------------------------------- public site */
+/* ------------------------------------------------- public café pages */
 
-test('navigation is identical on every public page; advertising, offers and partners are in the footer', async () => {
-  const { ctx, page } = await open();
-  let reference = null, footRef = null;
-  for (const r of MARKETING) {
-    await page.goto(LOCAL + r);
-    const nav = await page.locator('body > .wrap > nav').evaluate((n) => n.outerHTML.replace(/ aria-current="page"/g, ''));
-    if (reference === null) reference = nav; else assert.equal(nav, reference, r + ' nav differs from /business/');
-    const foot = await page.locator('footer').evaluate((n) => n.outerHTML);
-    if (footRef === null) footRef = foot; else assert.equal(foot, footRef, r + ' footer differs');
-    assert.deepEqual(await page.locator('.navlinks a').evaluateAll((as) => as.map((a) => a.getAttribute('href'))), NAV);
-    for (const h of ['/business/advertise/', '/business/offers/', '/business/partners/']) {
-      assert.equal(await page.locator(`.navlinks a[href="${h}"]`).count(), 0, r + ' ' + h + ' not in the nav');
-      assert.equal(await page.locator(`footer a[href="${h}"]`).count(), 1, r + ' ' + h + ' in the footer');
-    }
-  }
-  await ctx.close();
-});
-
-test('stage badges and prices come from config, and the static HTML agrees with it', async () => {
+test('public café pages: free profile and £19.99 Treats agree with config; retired tiers appear nowhere', async () => {
   const cfg = await loadConfig();
-  const all = { ...cfg.pricing.plans, ...cfg.pricing.adPackages };
-  for (const r of MARKETING) {
-    const html = await readFile(join(ROOT, r.replace(/^\//, ''), 'index.html'), 'utf8');
-    for (const [, key, text] of html.matchAll(/data-price="([a-z_]+)"[^>]*>([^<]*)</g)) {
-      assert.ok(all[key], `${r}: unknown price key ${key}`);
-      assert.equal(text, money(all[key].amount), `${r}: fallback for ${key}`);
-    }
-    for (const [, key, stage, text] of html.matchAll(/data-product-stage="([a-z]+)" data-stage="([a-z]+)">([^<]*)</g)) {
-      assert.equal(stage, cfg.products[key].stage, `${r}: stage for ${key}`);
-      assert.equal(text, cfg.stages[stage], `${r}: label for ${key}`);
-    }
+  const price = '£' + (cfg.pricing.plans.treats.amount / 100).toFixed(2);
+  const { ctx, page, errors } = await open({ width: 1440 });
+  for (const r of ['/cafes/', '/cafes/pricing/', '/cafes/faq/', '/treats/']) {
+    await page.goto(LOCAL + r);
+    await page.waitForLoadState('load');
+    const t = await page.locator('body').textContent();
+    assert.ok(t.includes(price), r + ' shows ' + price);
+    assert.doesNotMatch(t, /Founding Partner|Partner Plus|\d+[- ]day (free )?trial/i, r + ' mentions a retired tier or an unapproved trial');
+    assert.ok(await page.locator('a[href^="/cafes/claim/"]').count() > 0, r + ' links to the claim journey');
   }
-  const { ctx, page } = await open({
-    overrides: { '/business/assets/config.js': (s) => s.replace("standard_partner: { amount: 1999, status: 'active' }", "standard_partner: { amount: 2499, status: 'active' }") },
-  });
-  await page.goto(LOCAL + '/business/');
-  assert.match(await page.locator('.rate').filter({ has: page.locator('.rate-name', { hasText: /^Standard Partner/ }) }).innerText(), /£24\.99/);
-  await ctx.close();
-});
-
-test('home: the loyalty proposition, honest about what is live, with the pass demo', async () => {
-  const { ctx, page, errors } = await open();
-  await page.goto(LOCAL + '/business/');
-  assert.match(await page.locator('h1').innerText(), /your loyalty scheme\.\s*our coffee community\./i);
-  assert.match(await page.locator('.biz-hero .dev-note').innerText(), /In development/);
-  assert.match(await page.locator('.pass-demo figcaption').innerText(), /Concept design, not live/);
-  const text = await page.locator('main').innerText();
-  const claims = text.replace('Is the Cupd. Treats Card in Apple Wallet available now?', '');
-  assert.doesNotMatch(claims, /available now|now available|now live|has launched|(is|are) live(?! yet)/i);
-  assert.doesNotMatch(text, /business mode/i, 'staff scan with the website, not an app mode');
-  assert.ok((await page.locator('main a[href="/business/founding-partners/"]').count()) >= 1);
-  assert.equal(await page.locator('[data-registered-users]').isHidden(), true, 'no user figure without config');
+  await page.goto(LOCAL + '/cafes/');
+  assert.match(await page.locator('h1').innerText(), /Your café\.\s*Your story\./);
+  assert.match(await page.locator('body').innerText(), /free/i);
+  await page.goto(LOCAL + '/');
+  assert.ok(await page.locator('nav a[href="/cafes/"]').count() > 0, 'the main site links to For cafés');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
-test('home: registered users shown only from site config, worded as registered', async () => {
-  const { ctx, page } = await open({
-    overrides: { '/config/site.js': (s) => s.replace('count: null', 'count: 1234').replace('asOf: null', "asOf: '2026-11-30'") },
-  });
-  await page.goto(LOCAL + '/business/');
-  assert.equal(await page.locator('[data-registered-users]').innerText(), '1,234 registered Cupd. users as of November 2026.');
-  await ctx.close();
-});
-
-test('mobile menu reaches every loyalty page, sign in and register interest', async () => {
-  const { ctx, page } = await open({ width: 390 });
-  await page.goto(LOCAL + '/business/');
-  await page.click('.mobile-nav summary');
-  for (const href of [...NAV, '/business/register-interest/']) assert.equal(await page.isVisible(`.mobile-menu a[href="${href}"]`), true, href);
-  await ctx.close();
-});
-
-test('loyalty: pricing wording, features, how-it-works tabs, register link; scanning is on the web', async () => {
-  for (const width of [390, 1280]) {
-    const { ctx, page } = await open({ width });
-    await page.goto(LOCAL + '/business/loyalty/');
-    const t = await page.locator('#pricing').innerText();
-    for (const s of ['£19.99', '£9.99', '£39.99', 'first 12 paid months', '30-day free trial', 'first 20 participating café locations', 'No setup fee', 'Everything in Standard Partner', 'provisional']) assert.ok(t.includes(s), 'missing ' + s);
-    for (const f of ['one pass. every participating coffee shop.', 'no paper loyalty cards.', 'Apple Wallet and Google Wallet.', 'scan with your existing phone or tablet.', 'no specialist hardware.', 'custom loyalty rewards.', 'café-branded passes, powered by Cupd.']) {
-      assert.equal(await page.locator('.pass-features h3', { hasText: f }).count(), 1, f);
-    }
-    await page.click('#tab-4');
-    assert.equal(await page.isVisible('#screen-4'), true);
-    await page.focus('#tab-4');
-    await page.keyboard.press('ArrowDown');
-    assert.equal(await page.getAttribute('#tab-5', 'aria-selected'), 'true');
-    assert.ok((await page.locator('a[href="/business/register-interest/"]').count()) >= 2);
-    const main = await page.locator('main').innerText();
-    assert.doesNotMatch(main, /business mode|everything\s+happens in the Cupd\. app/i);
-    assert.match(main, /Cupd\. Business scanner/);
-    await ctx.close();
-  }
-});
-
-test('Partner Plus is shown as proposed and cannot be bought or applied for anywhere', async () => {
-  const cfg = await loadConfig();
-  assert.equal(cfg.pricing.plans.partner_plus.status, 'coming_soon', 'shown but not purchasable, as in commercial_plans');
-  const { ctx, page } = await open();
-  for (const [r, sel] of [['/business/', '.rate-proposed'], ['/business/loyalty/', '.plan-proposed'], ['/business/pricing/', '.plan-proposed']]) {
-    await page.goto(LOCAL + r);
-    const block = page.locator(sel);
-    assert.match(await block.innerText(), /not yet available/, r);
-    assert.equal(await block.locator('a, button, form').count(), 0, r + ': no purchase or application control on Partner Plus');
-  }
-  for (const r of MARKETING) {
-    const html = await readFile(join(ROOT, r.replace(/^\//, ''), 'index.html'), 'utf8');
-    assert.doesNotMatch(html, /href="[^"]*(plus|partner_plus)[^"]*"/i, r + ' links to Partner Plus');
-  }
-  await signIn(page);
-  await page.goto(LOCAL + '/business/app/subscription/');
-  await loaded(page);
-  await page.evaluate(() => window.CupdBizService.dev.expireSubscription('b-halfway'));
-  await page.reload(); await loaded(page);
-  assert.equal(await page.locator('[data-buy="partner_plus"]').count(), 0, 'no way to start Partner Plus');
-  assert.match(await page.locator('.plan-opt.soon').innerText(), /Not available to buy/);
-  await ctx.close();
-});
-
-test('loyalty: the Cupd. Treats Card is the lead story, and nothing implies it is live', async () => {
+test('claim page: an outreach link preselects the café; the page has a strict CSP and is noindex', async () => {
   const { ctx, page, errors } = await open({ width: 390 });
-  await page.goto(LOCAL + '/business/loyalty/');
-  assert.match(await page.locator('h1').innerText(), /one pass\.\s*every participating coffee shop\./i);
-  assert.match(await page.locator('.biz-hero .dev-note').innerText(), /Not live yet/);
-  const cap = await page.locator('.pass-demo figcaption').innerText();
-  assert.match(cap, /Concept design, not live/);
-  assert.match(cap, /café-branded pass behind it \(planned\)/);
-  assert.equal(await page.getAttribute('.scanner', 'aria-hidden'), 'true');
-  assert.equal(await page.locator('.pass-demo .qr svg').count(), 2, 'pass and viewfinder show the same drawn code');
-  assert.equal(await page.locator('.stamps-ink i.on').count(), 8, 'balance after the scan');
-  const tags = await page.locator('.pass-features .tag').allInnerTexts();
-  assert.equal(tags.length, 8);
-  assert.ok(tags.every((t) => /in development|planned/.test(t)), tags.join(', '));
-  assert.match(tags[7], /planned · Partner Plus/);
-  const text = await page.locator('main').innerText();
-  const claims = text.replace('Is the Cupd. Treats Card in Apple Wallet available now?', '');
-  assert.doesNotMatch(claims, /available now|now available|now live|has launched|(is|are) live(?! yet)/i, 'no claim that Wallet or Loyalty is live');
+  await page.goto(LOCAL + '/cafes/claim/?cafe=cafe-corner');
+  await page.waitForLoadState('load');
+  const csp = await page.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content');
+  assert.match(csp, /form-action 'none'/); assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
+  assert.match(await page.getAttribute('meta[name="robots"]', 'content'), /noindex/);
+  await page.waitForSelector('.cl-chosen');
+  assert.match(await page.locator('.cl-chosen').first().innerText(), /Corner Cup/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
-test('wallet page: one pass, redemption needs the live app code, branded passes planned', async () => {
-  const { ctx, page, errors } = await open();
-  await page.goto(LOCAL + '/business/wallet/');
-  const t = await page.locator('main').innerText();
-  assert.match(t, /rewards need the live code/i);
-  assert.match(t, /A Wallet pass can collect stamps, and the customer opens the app to redeem/);
-  assert.match(t, /Scanning on its own never adds a stamp/);
-  assert.match(await page.locator('#branded').innerText(), /planned · Partner Plus/i);
-  assert.match(await page.locator('.biz-hero .dev-note').innerText(), /Not live yet/);
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
-test('pricing and founding partners: catalogue terms, places cover every location, no purchase on the site', async () => {
-  const { ctx, page } = await open();
-  await page.goto(LOCAL + '/business/founding-partners/');
-  const f = await page.locator('main').innerText();
-  for (const s of ['30-day free trial', 'first 12 paid months', 'No setup fee', 'first 20 participating café locations', 'Every location you enrol uses a place', 'doesn’t reserve a place']) assert.ok(f.includes(s), 'founding: ' + s);
-  await page.goto(LOCAL + '/business/pricing/');
-  const p = await page.locator('main').innerText();
-  assert.match(p, /Nothing can be bought on this site yet/);
-  assert.equal(await page.locator('main [data-buy], main form').count(), 0);
-  await ctx.close();
-});
-
-test('faq: privacy between cafés and what owners see are stated plainly', async () => {
-  const { ctx, page } = await open();
-  await page.goto(LOCAL + '/business/faq/');
-  const t = await page.locator('main').evaluate((m) => m.textContent);
-  assert.match(t, /they see your card only, never what the customer has collected anywhere else/);
-  assert.match(t, /No emails or phone numbers/);
-  assert.match(t, /no staff app to install/i);
-  await ctx.close();
-});
-
-test('register interest: loyalty only, saved locally in development', async () => {
-  const { ctx, page, errors } = await open();
-  await page.goto(LOCAL + '/business/register-interest/');
-  const types = await page.locator('input[name="type"]').evaluateAll((is) => is.map((i) => i.value));
-  assert.deepEqual(types, ['loyalty']);
-  assert.match(await page.locator('#mode-notice').innerText(), /saved in this browser only/i);
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
-test('advertise: packages, honest wording, five labelled formats', async () => {
-  const { ctx, page } = await open();
-  await page.goto(LOCAL + '/business/advertise/');
-  for (const [name, price] of [['Featured café', '£25'], ['Promoted Explore placement', '£49'], ['Sponsored feed campaign', '£75'], ['Coffee brand campaign', '£199'], ['Bespoke partnerships', 'enquire']]) {
-    assert.ok((await page.locator('.rate', { hasText: name }).innerText()).includes(price), name);
-  }
-  const pk = await page.locator('#packages').innerText();
-  assert.match(pk, /don’t guarantee impressions, clicks, visits or sales/);
-  assert.match(pk, /registering interest isn’t a\s+booking/);
-  assert.equal(await page.locator('.fmt').count(), 5);
-  const t = await page.locator('main').innerText();
-  assert.match(t, /expressions of interest/);
-  assert.match(t, /No café required/);
-  assert.match(t, /Separate from Loyalty/);
-  await ctx.close();
-});
-
-test('offers: in development, no prices, no checkout', async () => {
-  const { ctx, page } = await open();
-  await page.goto(LOCAL + '/business/offers/');
-  const t = await page.locator('main').innerText();
-  assert.match(t, /in development/);
-  // The concept phone shows example offers a café might run ("£1 off"); everything else must be price-free.
-  const outsideDemo = await page.locator('main').evaluate((m) => { const c = m.cloneNode(true); c.querySelector('.offers-demo .phone')?.remove(); return c.textContent; });
-  assert.doesNotMatch(outsideDemo, /£\d/, 'no prices for Offers itself');
-  assert.match(await page.locator('.offers-demo').innerText(), /illustrative only/);
-  assert.equal(await page.locator('main form, main [data-act=checkout]').count(), 0);
-  for (const f of ['quiet-hour promotions.', 'limited-time offers.', 'customer rewards.', 'seasonal campaigns.', 'café-specific promotions.']) {
-    assert.equal(await page.locator('h3', { hasText: f }).count(), 1, f);
-  }
-  await ctx.close();
-});
-
-test('insights: fictional data labelled, charts match their tables, privacy stated accurately', async () => {
-  const { ctx, page, errors } = await open();
-  await page.goto(LOCAL + '/business/insights/');
-  assert.match(await page.locator('.dashboard').innerText(), /fictional data/i);
-  for (const name of ['stamps', 'hours']) {
-    const rows = await page.locator(`table[data-chart-source="${name}"] tbody tr`).count();
-    assert.equal(await page.locator(`[data-chart="${name}"] .bar`).count(), rows, name + ' bars = rows');
-  }
-  assert.equal(await page.locator('[data-chart="drinks"] .hbar').count(), 5);
-  assert.equal(await page.getAttribute('[data-chart="stamps"]', 'aria-hidden'), 'true', 'bars duplicate the table for screen readers');
-  const t = await page.locator('main').innerText();
-  assert.match(t, /No email addresses, phone numbers or other contact details/);
-  assert.match(t, /Nothing about what a customer does at other cafés/);
-  assert.doesNotMatch(t, /never personal|No names, profiles/i, 'the customers page shows names, so the site must not promise otherwise');
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
-test('partners: audiences, no licensing prices, form offers only partnership and licensing', async () => {
-  const { ctx, page } = await open();
-  await page.goto(LOCAL + '/business/partners/');
-  const t = await page.locator('main').innerText();
-  for (const s of ['coffee roasters.', 'equipment brands.', 'hospitality groups.', 'multi-location chains.', 'loyalty platforms.', 'technology partners.', 'licensing and white-label.']) assert.ok(t.includes(s), s);
-  assert.doesNotMatch(t, /£\d/, 'no prices on partners');
-  assert.match(t, /can’t commit to specific\s+integrations/);
-  const types = await page.locator('input[name="type"]').evaluateAll((is) => is.map((i) => i.value));
-  assert.deepEqual(types, ['partnership', 'licensing']);
-  assert.equal(await page.isChecked('input[name="type"][value="partnership"]'), true);
-  await ctx.close();
-});
-
-/* ------------------------------------------------------------- enquiries */
-
-async function fillCommon(page, extra = {}) {
-  const v = { contactName: 'Alex Example', email: 'alex@example.com', organisation: 'Example Coffee Co.', ...extra };
-  for (const [k, val] of Object.entries(v)) await page.fill('#' + k, val);
-  await page.check('#consent');
-}
-const visibleFields = (page) => page.locator('[data-field]:not([hidden])').evaluateAll((ws) => ws.map((w) => w.getAttribute('data-field')));
-const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('cupd-business-dev-enquiries') || '[]'));
-
-test('enquiry: questions wait for a type; each type shows only its questions', async () => {
-  const { ctx, page, errors } = await open();
-  await page.goto(LOCAL + '/business/apply/');
-  assert.match(await page.locator('#mode-notice').innerText(), /saved in this browser only/i);
-  assert.equal(await page.isHidden('[data-section="you"]'), true, 'questions wait for a type');
-  assert.equal(await page.isHidden('#submit'), true);
-  await page.check('input[name=type][value=loyalty]');
-  const loyalty = await visibleFields(page);
-  for (const f of ['cafeLocation', 'locationCount', 'currentLoyalty', 'dailyCustomers']) assert.ok(loyalty.includes(f), 'loyalty shows ' + f);
-
-  await page.check('input[name=type][value=advertising]');
-  let ad = await visibleFields(page);
-  assert.ok(!ad.includes('cafeLocation') && !ad.includes('adCafeLocation'), 'advertisers are not asked for a café location');
-  assert.ok(ad.includes('advertiserType') && ad.includes('adFormats') && ad.includes('budget'));
-  await page.check('input[name=advertiserType][value=cafe]');
-  ad = await visibleFields(page);
-  assert.ok(ad.includes('adCafeLocation'), 'café advertisers get an optional location');
-  assert.equal(await page.isVisible('[data-field="adCafeLocation"] [data-opt]'), true, 'and it is optional');
-
-  await page.check('input[name=type][value=partnership]');
-  assert.ok(!(await visibleFields(page)).includes('groupSize'));
-  await page.check('input[name=partnerType][value=chain]');
-  assert.ok((await visibleFields(page)).includes('groupSize'), 'chains are asked how many locations');
-
-  await page.check('input[name=type][value=licensing]');
-  const lic = await visibleFields(page);
-  assert.ok(lic.includes('techType') && lic.includes('techInterests') && !lic.includes('cafeLocation'));
-  assert.match(await page.locator('#type-live').innerText(), /Technology and licensing/);
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
-test('enquiry: required fields per type, with a focused error summary', async () => {
-  const { ctx, page } = await open();
-  const expect = {
-    loyalty: ['Enter your name.', 'Enter a business email address.', 'Enter your café’s name.', 'Enter your café’s location.', 'Choose how many locations you have.', 'Choose your current loyalty system.', 'Choose roughly how many customers you have a day.', 'Tick the box so we can reply to you.'],
-    advertising: ['Enter your name.', 'Enter a business email address.', 'Enter your business name.', 'Choose what kind of business you are.', 'Tick the box so we can reply to you.'],
-    partnership: ['Enter your name.', 'Enter a business email address.', 'Enter your business name.', 'Choose what kind of organisation you are.', 'Tell us a little about your enquiry.', 'Tick the box so we can reply to you.'],
-    licensing: ['Enter your name.', 'Enter a business email address.', 'Enter your business name.', 'Choose what kind of organisation you are.', 'Choose at least one thing you’d like to explore.', 'Tell us a little about your enquiry.', 'Tick the box so we can reply to you.'],
-    general: ['Enter your name.', 'Enter a business email address.', 'Enter your business name.', 'Tell us a little about your enquiry.', 'Tick the box so we can reply to you.'],
-  };
-  for (const [type, msgs] of Object.entries(expect)) {
-    await page.goto(LOCAL + '/business/apply/?type=' + type);
-    await page.click('#submit');
-    assert.deepEqual(await page.locator('#error-list li').allInnerTexts(), msgs, type);
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'error-summary');
-  }
-  await page.goto(LOCAL + '/business/apply/?type=general');
-  await page.click('#submit');
-  await page.click('#error-list a >> text=business email');
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'email');
-  assert.equal(await page.getAttribute('#email', 'aria-invalid'), 'true');
-  await page.fill('#email', 'alex@example.com');
-  assert.equal(await page.getAttribute('#email', 'aria-invalid'), null);
-  await page.fill('#phone', 'call me');
-  await page.locator('#phone').blur();
-  assert.match(await page.locator('#phone-err').innerText(), /phone number/);
-  await ctx.close();
-});
-
-test('enquiry: an advertiser without a café can submit; hidden answers are not stored', async () => {
-  const { ctx, page, errors } = await open();
-  await page.goto(LOCAL + '/business/apply/?type=loyalty');
-  await page.fill('#cafeLocation', 'should not be stored');
-  await page.check('input[name=type][value=advertising]');
-  await fillCommon(page, { organisation: 'Example Roasters' });
-  await page.check('input[name=type][value=general]');
-  await page.check('input[name=type][value=advertising]');
-  assert.equal(await page.inputValue('#organisation'), 'Example Roasters', 'shared answers survive switching type');
-  await page.check('input[name=advertiserType][value=roaster]');
-  await page.check('input[name=adFormats][value=feed]');
-  await page.check('input[name=adFormats][value=brand-campaign]');
-  await page.click('#submit');
-  assert.equal(await page.getAttribute('#submit', 'aria-busy'), 'true');
-  await page.waitForSelector('#confirm:not([hidden])');
-  const c = await page.locator('#confirm').innerText();
-  assert.match(c, /has not been sent to Cupd/);
-  assert.doesNotMatch(c, /thank you|received/i);
-  const [row] = await saved(page);
-  assert.equal(row.enquiry_type, 'advertising');
-  assert.equal(row.organisation_name, 'Example Roasters');
-  assert.deepEqual(row.details, { advertiserType: 'roaster', adFormats: ['feed', 'brand-campaign'] });
-  assert.match(row.consent_text, /advertising on Cupd\./);
-  assert.equal(row.source, 'website:/business/apply/');
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
-test('enquiry: partnership from the partners page, and ?interest= preselects a product', async () => {
-  const { ctx, page } = await open();
-  await page.goto(LOCAL + '/business/partners/');
-  await fillCommon(page);
-  await page.check('input[name=partnerType][value=hospitality]');
-  await page.check('input[name=groupSize][value="6-20"]');
-  await page.fill('#message', 'A loyalty rollout across our cafés.');
-  await page.click('#submit');
-  await page.waitForSelector('#confirm:not([hidden])');
-  const [row] = await saved(page);
-  assert.equal(row.enquiry_type, 'partnership');
-  assert.deepEqual(row.details, { partnerType: 'hospitality', groupSize: '6-20' });
-  assert.equal(row.source, 'website:/business/partners/');
-
-  await page.goto(LOCAL + '/business/apply/?type=general&interest=offers');
-  assert.equal(await page.isChecked('input[name=products][value=offers]'), true);
-  await ctx.close();
-});
-
-test('enquiry: a failed submission keeps answers, and the retry does not duplicate', async () => {
-  const { ctx, page } = await open();
-  await page.goto(LOCAL + '/business/apply/?type=general&simulate=error');
-  await fillCommon(page, { message: 'Hello.' });
-  await page.click('#submit');
-  await page.waitForSelector('#submit-error:not([hidden])');
-  assert.match(await page.locator('#submit-error').innerText(), /couldn’t send/);
-  assert.equal(await page.inputValue('#organisation'), 'Example Coffee Co.');
-  await page.evaluate(() => { history.replaceState(null, '', '/business/apply/?type=general'); sessionStorage.removeItem('cupd-business-dev-simulate'); });
-  await page.click('#submit');
-  await page.waitForSelector('#confirm:not([hidden])');
-  assert.equal((await saved(page)).length, 1);
-  await ctx.close();
-});
-
-test('enquiry: on the live site, mock mode refuses instead of pretending', async () => {
-  for (const r of ['/business/apply/', '/business/partners/']) {
-    const { ctx, page, errors } = await open();
-    await page.goto(LIVE + r);
-    assert.equal(await page.isHidden('#enquiry-form'), true, r);
-    assert.match(await page.locator('#mode-notice').innerText(), /aren’t open yet/, r);
-    assert.deepEqual(errors, []);
-    await ctx.close();
-  }
-});
-
-test('enquiry: the prepared Supabase backend sends one well-formed business_enquiries insert', async () => {
-  const SUPA = 'https://example-dev-project.supabase.co';
-  const calls = [];
-  const { ctx, page, errors } = await open({
-    overrides: {
-      '/business/assets/config.js': (s) => s.replace("backend: 'mock'", "backend: 'supabase'")
-        .replace("url: '', //", `url: '${SUPA}', //`).replace("anonKey: '', //", "anonKey: 'public-anon-key', //"),
-      '/business/apply/': (s) => s.replace("connect-src 'none'", `connect-src ${SUPA}`),
-    },
-    onRequest: async (route, url) => {
-      if (url.origin !== SUPA) return false;
-      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey, authorization, content-type, prefer', 'access-control-allow-methods': 'POST' };
-      if (route.request().method() === 'OPTIONS') { await route.fulfill({ status: 204, body: '', headers: cors }); return true; }
-      calls.push({ url: url.href, headers: route.request().headers(), body: route.request().postDataJSON() });
-      await route.fulfill({ status: 201, body: '', headers: cors });
-      return true;
-    },
-  });
-  await page.goto(LIVE + '/business/apply/?type=licensing');
-  assert.equal(await page.isHidden('#mode-notice'), true);
-  await fillCommon(page, { message: 'Stamps from our till.' });
-  await page.check('input[name=techType][value=pos]');
-  await page.check('input[name=techInterests][value=integration]');
-  await page.click('#submit');
-  await page.waitForSelector('#confirm:not([hidden]), #submit-error:not([hidden])', { timeout: 8000 });
-  assert.equal(await page.isVisible('#confirm'), true, 'confirmation shown; errors: ' + JSON.stringify(errors));
-  assert.equal(calls.length, 1);
-  const c = calls[0];
-  assert.equal(c.url, SUPA + '/rest/v1/business_enquiries');
-  assert.equal(c.headers.apikey, 'public-anon-key');
-  assert.equal(c.headers.prefer, 'return=minimal');
-  assert.deepEqual(Object.keys(c.body).sort(), ['consent_text', 'contact_consent', 'contact_name', 'contact_role', 'details', 'email', 'enquiry_type',
-    'id', 'message', 'organisation_name', 'phone', 'source', 'website'].sort());
-  assert.equal(c.body.enquiry_type, 'licensing');
-  assert.deepEqual(c.body.details, { techType: 'pos', techInterests: ['integration'] });
-  assert.match(c.body.id, /^[0-9a-f-]{36}$/);
-  assert.match(await page.locator('#confirm').innerText(), /thank you/);
+test('demo: needs no sign-in, never touches the network or the development data, and can be left', async () => {
+  const external = [];
+  const { ctx, page, errors } = await open({ width: 1440, onRequest: async (route, url) => { if (!['localhost', 'cupd.test'].includes(url.hostname)) external.push(url.href); return false; } });
+  await page.goto(LOCAL + '/cafes/demo/');
+  assert.match(await page.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content'), /connect-src 'none'/);
+  await page.goto(LOCAL + '/business/app/?demo=1&as=owner');
+  await loaded(page);
+  assert.match(await page.locator('.ap-demo').innerText(), /fictional café/);
+  await page.goto(LOCAL + '/business/app/?demo=1&as=editor');
+  await loaded(page);
+  assert.match(await page.locator('.ap-rail-foot').innerText(), /Editor/);
+  assert.equal(await page.evaluate(() => localStorage.getItem('cupd-biz-dev-db-v4')), null, 'demo keeps its data in this tab only');
+  assert.ok(await page.evaluate(() => sessionStorage.getItem('cupd-demo-db-v4')), 'demo data lives in sessionStorage');
+  await Promise.all([page.waitForURL('**/cafes/demo/'), page.click('[data-exit-demo]')]);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('cupd-demo')), null);
+  assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -622,7 +244,7 @@ test('service: codes are single use and expire; typed codes match the QR; Wallet
   assert.equal((await S(page, 'scan', 'CUPD:L1:' + 'a'.repeat(64), loc)).code, 'invalid_code', 'real production codes are refused by fixtures');
   // an expired token
   const t3 = await page.evaluate(() => window.CupdBizService.dev.issueToken('c-0004'));
-  await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('cupd-biz-dev-db-v1')); d.tokens.forEach((t) => { t.expires_at -= 120000; }); localStorage.setItem('cupd-biz-dev-db-v1', JSON.stringify(d)); window.CupdBizFixtures.reloadLocal && window.CupdBizFixtures.reloadLocal(); });
+  await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('cupd-biz-dev-db-v4')); d.tokens.forEach((t) => { t.expires_at -= 120000; }); localStorage.setItem('cupd-biz-dev-db-v4', JSON.stringify(d)); window.CupdBizFixtures.reloadLocal && window.CupdBizFixtures.reloadLocal(); });
   assert.equal((await S(page, 'scan', t3.code, loc)).code, 'code_expired');
   // Wallet pass: Jamie has a reward ready at Halfway, but the pass can't redeem it
   const w = await S(page, 'scan', 'CUPD:DEV:P1:c-jamie', loc);
@@ -655,7 +277,7 @@ test('service: the feature flag and plan entitlement are checked on every call',
   await page.evaluate(() => window.CupdBizService.dev.setFlag('off'));
   assert.equal((await S(page, 'me')).code, 'feature_unavailable');
   await page.evaluate(() => window.CupdBizService.dev.setFlag('allowlist'));
-  await page.evaluate(() => window.CupdBizService.dev.expireSubscription('b-pour'));
+  await page.evaluate(() => window.CupdBizService.dev.expireSubscription('l-pour'));
   const tok = await page.evaluate(() => window.CupdBizService.dev.issueToken('c-jamie'));
   assert.equal((await S(page, 'scan', tok.code, 'l-pour')).code, 'not_entitled', 'claiming a café is not a plan');
   await ctx.close();
@@ -772,40 +394,49 @@ test('scanner: a failed stamp can be retried with the same key and is counted on
 
 /* -------------------------------------------------------------- dashboard */
 
-test('dashboard: roles see the right things', async () => {
+test('dashboard: Owner, Editor and Treats Staff see the right things', async () => {
   const { ctx, page, errors } = await open();
-  // barista: no dashboard, straight to the scanner; transactions shows only their own shift
+  // Treats Staff: no dashboard, straight to the scanner; stamps shows only their own shift
   await signIn(page, 'jo@example.com');
   await page.goto(LOCAL + '/business/app/');
   await page.waitForURL('**/business/scan/**');
   await page.goto(LOCAL + '/business/app/transactions/');
   await loaded(page);
   assert.match(await page.locator('#ap-content').innerText(), /last 12 hours/);
-  assert.equal(await page.locator('.ap-rail nav a').count(), 1);
+  assert.deepEqual(await page.locator('.ap-rail nav a').allInnerTexts(), ['Stamps & rewards', 'My cafés']);
   assert.equal((await S(page, 'customers', 'b-halfway', {})).code, 'forbidden');
-  // scoped manager: no subscription, no audit, programme read-only, one location
+  assert.equal((await S(page, 'profile', 'l-halfway-market')).code, 'forbidden', 'Treats Staff can’t edit the café page');
+  // Editor (scoped to one location): profile and insights, no team and no billing
   await page.evaluate(() => window.CupdBizService.signOut());
   await signIn(page, 'manager@example.com');
+  await loaded(page);
   const links = await page.locator('.ap-rail nav a').allInnerTexts();
-  assert.ok(!links.includes('subscription'));
+  assert.ok(links.includes('Café profile') && links.includes('Insights'));
+  assert.ok(!links.includes('Billing') && !links.includes('Team'), 'Editors don’t manage billing or the team');
+  assert.match(await page.locator('.ap-rail-foot').innerText(), /Editor/);
+  assert.equal((await S(page, 'billing', 'b-halfway')).code, 'forbidden');
+  assert.equal((await S(page, 'createCheckout', 'l-halfway-quay')).code, 'forbidden');
+  assert.equal((await S(page, 'staff', 'b-halfway')).code, 'forbidden');
+  assert.equal((await S(page, 'profile', 'l-halfway-market')).code, 'forbidden', 'scoped Editors only edit their own location');
+  assert.equal((await S(page, 'profile', 'l-halfway-quay')).ok, true);
+  // Quay Road has no Treats yet, so its Editor sees the free café tools and a note to ask the Owner
   await page.goto(LOCAL + '/business/app/programme/');
-  await loaded(page);
-  assert.equal(await page.isDisabled('#pg-name'), true, 'location managers can’t edit the business-wide programme');
-  await page.goto(LOCAL + '/business/app/transactions/');
-  await loaded(page);
-  assert.equal(await page.locator('[data-tab="audit"]').count(), 0, 'audit log is for owners');
+  await page.waitForSelector('.lock');
+  assert.match(await page.locator('.lock').innerText(), /Ask the Owner/);
+  assert.equal(await page.locator('.lock a[href="/business/app/billing/"]').count(), 0, 'Editors can’t start Treats');
   assert.match(await page.locator('.ap-pickers').innerText(), /Quay Road only/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
-test('dashboard: overview, customers and analytics show this café’s numbers only, labelled as development data', async () => {
+test('dashboard: overview, customers and analytics show this café’s numbers only, labelled as fictional', async () => {
   const { ctx, page, errors } = await open({ width: 1440 });
   await signIn(page);
   await loaded(page);
-  assert.equal(await page.locator('.ap-dev').textContent(), 'development data');
-  assert.equal(await page.locator('.kpi').count(), 6);
-  assert.match(await page.locator('main').innerText(), /not total footfall/);
+  assert.equal(await page.locator('.ap-dev').textContent(), 'private preview · fictional data');
+  assert.equal(await page.locator('.kpi').count(), 3);
+  assert.match(await page.locator('main').innerText(), /Cupds logged[\s\S]*Next steps/);
+  assert.equal(await page.locator('.ov-phone .cp-phone').count(), 1, 'shows the published page');
   await page.goto(LOCAL + '/business/app/customers/');
   await loaded(page);
   await page.fill('#cu-q', 'jamie');
@@ -819,10 +450,12 @@ test('dashboard: overview, customers and analytics show this café’s numbers o
   await loaded(page);
   await page.click('[data-r="90"]');
   await page.waitForFunction(() => document.querySelectorAll('.chart').length >= 4);
-  // every chart has a table behind it with the same number of rows as bars
   for (const fig of await page.locator('figure.chart:has(.bars)').all()) {
     assert.equal(await fig.locator('.bar').count(), await fig.locator('tbody tr').count());
   }
+  await page.goto(LOCAL + '/business/app/insights/');
+  await loaded(page);
+  assert.match(await page.locator('main').innerText(), /Sample figures for a fictional café[\s\S]*Counts under 5 are hidden/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -890,45 +523,128 @@ test('dashboard: staff invites check email and roles; owners can add managers', 
   await ctx.close();
 });
 
-test('subscription: Founding Partner availability covers every location; checkout is simulated test mode', async () => {
+test('billing: one Treats subscription per location; Treats turns on only after the (simulated) webhook', async () => {
   const { ctx, page, errors } = await open({ width: 1440 });
   await signIn(page);
-  await page.goto(LOCAL + '/business/app/subscription/');
+  await page.goto(LOCAL + '/business/app/billing/');
   await loaded(page);
-  assert.match(await page.locator('.dev-note').innerText(), /Test mode[\s\S]*No real payments/);
-  assert.match(await page.locator('.plan-card').innerText(), /£19\.98[\s\S]*£9\.99 × 2/);
-  await page.evaluate(() => window.CupdBizService.dev.expireSubscription('b-halfway'));
-  await page.evaluate(() => window.CupdBizService.dev.setFoundingUsed(19));
-  await page.reload(); await loaded(page);
-  // Halfway has two locations; one place left is not enough
-  assert.equal(await page.locator('[data-buy="founding_partner"]').count(), 0);
-  assert.match(await page.locator('.plans-cmp').innerText(), /Every location needs its own place/);
-  await page.click('[data-buy="standard_partner"]');
-  assert.match(await page.locator('dialog').innerText(), /Stripe Checkout in test mode/);
+  assert.match(await page.locator('.ap-test').textContent(), /Test mode · no real payments/);
+  assert.match(await page.locator('#ap-content').innerText(), /£19\.99 per location per month/);
+  assert.equal((await S(page, 'createCheckout', 'l-halfway-market')).code, 'already_subscribed', 'no duplicate for a live location');
+  // start Treats at Quay Road
+  await page.click('[data-start="l-halfway-quay"]');
+  assert.match(await page.locator('dialog').innerText(), /Quay Road[\s\S]*£19\.99 a month/);
   await page.click('dialog button[value="go"]');
-  await page.waitForURL('**/subscription/');
+  await page.waitForURL('**/billing/checkout/?session=cs_test_*');
+  await page.waitForSelector('#co-card');
+  const again = await S(page, 'createCheckout', 'l-halfway-quay');
+  assert.equal(again.ok, true); assert.match(again.url, new RegExp(new URL(page.url()).searchParams.get('session')), 'an open checkout is reused, not duplicated');
+  await page.fill('#co-card', '4000 0000 0000 0002');
+  await page.click('.co-btn');
+  await page.waitForFunction(() => document.getElementById('co-err').textContent.length > 0);
+  assert.match(await page.locator('#co-err').innerText(), /declined/);
+  await page.fill('#co-card', '1234 5678 9012 3456');
+  await page.click('.co-btn');
+  await page.waitForFunction(() => /test card/i.test(document.getElementById('co-err').textContent));
+  await page.fill('#co-card', '4242 4242 4242 4242');
+  await page.click('.co-btn');
+  await page.waitForURL('**/billing/?checkout=success*');
   await loaded(page);
-  assert.match(await page.locator('.plan-card').innerText(), /Standard Partner/);
+  // the return page never turns Treats on by itself
+  const me1 = await S(page, 'me');
+  assert.equal(me1.businesses[0].locations.find((l) => l.id === 'l-halfway-quay').entitled, false, 'not entitled until the webhook');
+  assert.match(await page.locator('#ap-content').innerText(), /Confirming/);
+  await page.waitForFunction(() => /Treats on/.test(((document.querySelector('.bl-locs') || {}).textContent || '').split('Quay Road').slice(1).join('')), null, { timeout: 15000 });
+  const me2 = await S(page, 'me');
+  assert.equal(me2.businesses[0].locations.find((l) => l.id === 'l-halfway-quay').entitled, true);
+  // cancel at period end: Treats stays on until then, and the profile is untouched
+  assert.equal((await S(page, 'setCancel', 'l-halfway-quay', true)).ok, true);
+  const b = await S(page, 'billing', 'b-halfway');
+  const q = b.locations.find((l) => l.id === 'l-halfway-quay');
+  assert.equal(q.subscription.cancel_at_period_end, true); assert.equal(q.status, 'active');
+  await page.evaluate(() => window.CupdBizService.dev.expireSubscription('l-halfway-quay'));
+  const me3 = await S(page, 'me');
+  assert.equal(me3.businesses[0].locations.find((l) => l.id === 'l-halfway-quay').entitled, false);
+  assert.equal(me3.businesses[0].role, 'owner', 'ending Treats never removes ownership');
+  assert.equal((await S(page, 'profile', 'l-halfway-quay')).ok, true, 'the free profile still works');
+  // a cancelled checkout charges nothing and says so
+  await page.goto(LOCAL + '/business/app/billing/?checkout=cancelled');
+  await loaded(page);
+  assert.match(await page.locator('#ap-content').innerText(), /Checkout cancelled\. Nothing was charged/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
-test('onboarding: a new owner goes from approved claim to business, practice code and poster', async () => {
+test('billing: a failed payment flags the location but keeps the profile; checkout is refused on the live site', async () => {
+  const { ctx, page, errors } = await open({ width: 1440 });
+  await signIn(page);
+  await page.evaluate(() => window.CupdBizService.dev.setPastDue('l-halfway-market'));
+  await page.goto(LOCAL + '/business/app/');
+  await loaded(page);
+  assert.match(await page.locator('.banner-bad').innerText(), /payment failed[\s\S]*café profile is not affected/i);
+  await page.goto(LOCAL + '/business/app/billing/');
+  await loaded(page);
+  assert.match(await page.locator('.bl-locs').innerText(), /couldn’t take the last payment/);
+  await page.evaluate(() => window.CupdBizService.dev.restoreSubscription('l-halfway-market'));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+  const cfg = await loadConfig();
+  assert.equal(cfg.billing.checkoutEnabled, false, 'real checkout stays off until approved');
+  assert.equal(cfg.billing.stripeMode, 'test');
+  assert.deepEqual(Object.keys(cfg.pricing.plans).sort(), ['free', 'treats']);
+  assert.equal(cfg.pricing.plans.treats.amount, 1999);
+});
+
+test('claim: a new owner finds their café, waits for review, and gets a free profile and checklist once approved', async () => {
   const { ctx, page, errors } = await open({ width: 1440 });
   await signIn(page, 'new@example.com');
-  await page.waitForURL('**/business/app/onboarding/');
+  await page.waitForURL('**/business/app/cafes/');
   await loaded(page);
-  assert.match(await page.locator('#step-claim').textContent(), /Corner Cup/);
-  if ((await page.getAttribute('#step-approve .step-head', 'aria-expanded')) !== 'true') await page.click('#step-approve .step-head');
-  await Promise.all([page.waitForEvent('load'), page.click('#ob-approve')]);   // the page reloads with the new business
+  assert.match(await page.locator('.welcome').innerText(), /Your claim is with us/);
+  assert.match(await page.locator('.claims').innerText(), /Corner Cup[\s\S]*/);
+  // already-claimed and duplicate claims are refused
+  const found = await S(page, 'searchCafes', 'halfway');
+  const taken = found.results.find((c) => c.claimed);
+  assert.ok(taken, 'a claimed café is in the results');
+  assert.equal((await S(page, 'submitClaim', { cafe_id: taken.id, business_name: 'X', business_email: 'x@example.com', role: 'owner', confirm: true })).code, 'already_claimed');
+  assert.equal((await S(page, 'submitClaim', { cafe_id: 'cafe-corner', business_name: 'X', business_email: 'x@example.com', role: 'owner', confirm: true })).code, 'claim_exists');
+  await Promise.all([page.waitForURL('**/business/app/onboarding/'), page.click('[data-approve]')]);
   await loaded(page);
-  assert.match(await page.locator('#step-approve').textContent(), /Corner Cup is set up/);
-  assert.equal((await S(page, 'me')).businesses[0].subscription_status, 'none', 'an approved claim is not a paid plan');
-  await page.click('#step-poster .step-head');
-  await page.waitForSelector('#ob-p .poster svg');
-  const poster = await page.locator('#ob-p .poster').innerText();
-  assert.match(poster, /cupd\.co\.uk\/j\/[0-9A-HJKMNP-TV-Z]{8}/);
-  assert.match(poster, /or just show your Cupd\. code at the counter/);
+  assert.match(await page.locator('#ap-content').innerText(), /0 of \d done/);
+  const me = await S(page, 'me');
+  assert.equal(me.businesses[0].role, 'owner');
+  assert.equal(me.businesses[0].treats_locations, 0, 'an approved claim is a free profile, not a paid plan');
+  await page.goto(LOCAL + '/business/app/programme/');
+  await loaded(page);
+  assert.match(await page.locator('.lock').innerText(), /Treats isn’t on/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('profile: drafts save privately, publish goes live, new photos wait for review, bad input is refused', async () => {
+  const { ctx, page, errors } = await open({ width: 1440 });
+  await signIn(page);
+  await page.goto(LOCAL + '/business/app/profile/');
+  await loaded(page);
+  await page.fill('#pf-tag', 'A test tagline for the preview.');
+  await page.waitForFunction(() => /Draft saved/.test(document.getElementById('pf-state').textContent));
+  let pr = await S(page, 'profile', 'l-halfway-market');
+  assert.equal(pr.draft.tagline, 'A test tagline for the preview.');
+  assert.notEqual(pr.published.tagline, pr.draft.tagline, 'customers still see the published version');
+  assert.match(await page.locator('#pf-phone').innerText(), /A test tagline/);
+  const draft = pr.draft;
+  draft.cover = 'data:image/jpeg;base64,' + 'A'.repeat(40);
+  assert.equal((await S(page, 'saveProfile', 'l-halfway-market', { ...draft, hours: { ...draft.hours, mon: [['18:00', '09:00']] } })).code, 'invalid_hours');
+  assert.equal((await S(page, 'saveProfile', 'l-halfway-market', { ...draft, links: { website: 'http://insecure.example' } })).code, 'invalid_website');
+  assert.equal((await S(page, 'saveProfile', 'l-halfway-market', { ...draft, story: 'x'.repeat(1501) })).code, 'story_too_long');
+  assert.equal((await S(page, 'saveProfile', 'l-halfway-market', draft)).ok, true);
+  const pub = await S(page, 'publishProfile', 'l-halfway-market');
+  assert.equal(pub.ok, true); assert.equal(pub.pending_photos, 1);
+  pr = await S(page, 'profile', 'l-halfway-market');
+  assert.equal(pr.published.tagline, 'A test tagline for the preview.');
+  assert.notEqual(pr.published.cover, draft.cover, 'a new photo is not public until reviewed');
+  assert.equal(pr.pending_photos.length, 1);
+  assert.equal((await S(page, 'publishProfile', 'l-halfway-market')).code, 'nothing_to_publish');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -980,25 +696,6 @@ test('PWA: manifest starts at the scanner inside /business/; the service worker 
   assert.match(sw, /__dev/);
   assert.match(sw, /origin/, 'other origins (the backend) pass straight through');
   assert.doesNotMatch(sw, /cache\.put\([^)]*(__dev|rpc)/);
-});
-
-/* ------------------------------------------------------------ main site */
-
-test('home: "for businesses" links stay hidden unless switched on', async () => {
-  const { ctx, page } = await open();
-  await page.goto(LIVE + '/');
-  assert.equal(await page.locator('[data-business-link]').count(), 3);
-  for (const a of await page.locator('[data-business-link]').all()) assert.equal(await a.isHidden(), true);
-  await page.goto(LIVE + '/?preview-business-links');
-  assert.equal(await page.locator('.navlinks [data-business-link]').isHidden(), true, 'review parameter only works locally');
-  await page.goto(LOCAL + '/?preview-business-links');
-  assert.equal(await page.locator('.navlinks [data-business-link]').isVisible(), true);
-  await ctx.close();
-
-  const on = await open({ overrides: { '/config/site.js': (s) => s.replace('businessLinks: false', 'businessLinks: true') } });
-  await on.page.goto(LIVE + '/');
-  assert.equal(await on.page.locator('footer [data-business-link]').isVisible(), true);
-  await on.ctx.close();
 });
 
 /* ------------------------------------- Treats Card redemption with phone approval (contract §3a) */

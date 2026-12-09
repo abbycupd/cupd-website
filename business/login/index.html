@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#F5F1E8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cupd. Business">
-<title>sign in · Cupd. Business</title>
+<title>Sign in · Cupd. for cafés</title>
 <link rel="manifest" href="/business/manifest.webmanifest">
 <link rel="icon" href="/business/assets/icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="/business/assets/icons/apple-touch-icon.png">
@@ -26,18 +26,20 @@
 <body class="lg-body">
 <main class="lg" id="main">
   <div>
-    <a class="lg-brand" href="/business/">Cupd.<span class="muted"> business</span></a>
-    <h1>sign in.</h1>
-    <p class="lg-lead">Use your Cupd. account: the same email and password as the Cupd. app. Owners, managers and baristas all sign in here.</p>
+    <a class="lg-brand" href="/cafes/">Cupd.<span class="muted"> for cafés</span></a>
+    <h1>Manage your café.</h1>
+    <p class="lg-lead">Sign in with your Cupd. account, the same one you use in the Cupd. app. Owners, Editors and Treats Staff all sign in here. There’s no separate business account.</p>
+    <p class="lg-lead">Not managing a café on Cupd. yet? <a href="/cafes/claim/">Claim yours</a>: it’s free. Or <a href="/cafes/demo/">try the demo</a> first, no sign-in needed.</p>
   </div>
   <form class="lg-form" id="lg-form" novalidate>
-    <h2>your Cupd. account</h2>
+    <h2>Your Cupd. account</h2>
     <p class="lg-ok" id="lg-out" role="status" hidden>You’ve signed out.</p>
     <p class="lg-err" id="lg-err" role="alert" hidden></p>
-    <div class="fld"><label for="lg-email">email</label><input type="email" id="lg-email" autocomplete="username" inputmode="email" required></div>
-    <div class="fld"><label for="lg-pw">password</label><input type="password" id="lg-pw" autocomplete="current-password" required></div>
-    <button class="btn" type="submit" id="lg-go">sign in</button>
-    <p class="note">No Cupd. account? <a href="https://apps.apple.com/gb/app/cupd/id6807595424">Get the app</a> first, then <a href="/business/register-interest/">register your interest</a>.</p>
+    <div class="fld"><label for="lg-email">Email</label><input type="email" id="lg-email" autocomplete="username" inputmode="email" required></div>
+    <div class="fld"><label for="lg-pw">Password</label><input type="password" id="lg-pw" autocomplete="current-password" required></div>
+    <button class="btn" type="submit" id="lg-go">Sign in</button>
+    <p class="note">Signed up with Apple or Google in the app? Sign in with Apple and Google isn’t available on the web yet. <a href="/support.html">Contact us</a> and we’ll help you get in.</p>
+    <p class="note">No Cupd. account? <a href="/cafes/claim/">Create one while you claim your café</a>.</p>
     <div class="lg-demo" id="lg-demo" hidden></div>
   </form>
 </main>

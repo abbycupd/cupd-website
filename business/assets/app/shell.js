@@ -11,16 +11,23 @@
 
   var S = window.CupdBizService;
   var BIZ_KEY = 'cupd-biz-business';
+  /* Café management is free; the Treats group needs a Treats subscription
+     for at least one location; Account is owner-only billing plus your cafés. */
   var NAV = [
-    { id: 'overview', label: 'overview', href: '/business/app/', perm: 'dashboard', glyph: '○' },
-    { id: 'programme', label: 'programme', href: '/business/app/programme/', perm: 'programme', glyph: '◎' },
-    { id: 'customers', label: 'customers', href: '/business/app/customers/', perm: 'customers', glyph: '☺' },
-    { id: 'analytics', label: 'analytics', href: '/business/app/analytics/', perm: 'analytics', glyph: '▥' },
-    { id: 'transactions', label: 'transactions', href: '/business/app/transactions/', perm: 'scan', glyph: '≡' },
-    { id: 'staff', label: 'staff', href: '/business/app/staff/', perm: 'staff', glyph: '⚇' },
-    { id: 'subscription', label: 'subscription', href: '/business/app/subscription/', perm: 'subscription', glyph: '£' },
-    { id: 'onboarding', label: 'set-up checklist', href: '/business/app/onboarding/', perm: 'subscription', glyph: '✓' },
+    { id: 'overview', label: 'Overview', href: '/business/app/', perm: 'dashboard', group: 'Café' },
+    { id: 'profile', label: 'Café profile', href: '/business/app/profile/', perm: 'profile', group: 'Café' },
+    { id: 'insights', label: 'Insights', href: '/business/app/insights/', perm: 'insights', group: 'Café' },
+    { id: 'staff', label: 'Team', href: '/business/app/staff/', perm: 'staff', group: 'Café' },
+    { id: 'onboarding', label: 'Set-up checklist', href: '/business/app/onboarding/', perm: 'profile', group: 'Café' },
+    { id: 'programme', label: 'Rewards', href: '/business/app/programme/', perm: 'programme', group: 'Treats', treats: true },
+    { id: 'customers', label: 'Members', href: '/business/app/customers/', perm: 'customers', group: 'Treats', treats: true },
+    { id: 'transactions', label: 'Stamps & rewards', href: '/business/app/transactions/', perm: 'scan', group: 'Treats', treats: true },
+    { id: 'analytics', label: 'Loyalty analytics', href: '/business/app/analytics/', perm: 'analytics', group: 'Treats', treats: true },
+    { id: 'billing', label: 'Billing', href: '/business/app/billing/', perm: 'subscription', group: 'Account' },
+    { id: 'cafes', label: 'My cafés', href: '/business/app/cafes/', perm: null, group: 'Account' },
   ];
+  var ROLE = { owner: 'Owner', manager: 'Editor', barista: 'Treats Staff' };
+
 
   /* ------------------------------------------------------------- helpers */
   var U = {};
@@ -48,9 +55,11 @@
     return 'reversed #' + e.reverses_entry_id;
   };
 
-  U.planName = function (c) { return { free: 'Café profile (free)', founding_partner: 'Founding Partner', standard_partner: 'Standard Partner', partner_plus: 'Partner Plus' }[c] || c; };
+  U.planName = function (c) { return { free: 'Café profile (free)', treats: 'Cupd. Treats' }[c] || c; };
+  U.role = function (r) { return ROLE[r] || r; };
+  U.money2 = function (p) { return '£' + (p / 100).toFixed(2); };
   U.statusPill = function (s) {
-    var m = { trialing: ['free trial', ''], active: ['active', ''], past_due: ['payment failed', ' status-bad'], canceled: ['cancelled', ' status-off'], none: ['no plan', ' status-off'] }[s] || [s, ''];
+    var m = { trialing: ['trial', ''], active: ['active', ''], past_due: ['payment failed', ' status-bad'], canceled: ['ended', ' status-off'], none: ['off', ' status-off'] }[s] || [s, ''];
     return '<span class="status' + m[1] + '">' + U.esc(m[0]) + '</span>';
   };
 
@@ -140,16 +149,16 @@
         if (!me.ok) { chrome(null); var c = U.$('#ap-content'); U.error(c, me); return; }
         ctx.me = me;
         var withDash = me.businesses.filter(function (b) { return b.permissions.indexOf('dashboard') !== -1; });
-        if (!me.businesses.length) {
-          if (def.id !== 'onboarding') { location.replace('/business/app/onboarding/'); return; }
-          ctx.business = null; chrome(null); return render();
+        if (!me.businesses.length || def.id === 'cafes') {
+          if (!me.businesses.length && def.id !== 'cafes') { location.replace('/business/app/cafes/'); return; }
+          ctx.business = me.businesses[0] || null; chrome(ctx.business); return render();
         }
         // baristas: the scanner and their own recent stamps only
         if (!withDash.length && def.perm !== 'scan') { location.replace('/business/scan/'); return; }
         var pool = def.perm === 'scan' ? me.businesses : withDash;
         var saved = localStorage.getItem(BIZ_KEY);
         ctx.business = pool.filter(function (b) { return b.id === saved; })[0] || pool[0];
-        if (ctx.business.permissions.indexOf(def.perm) === -1) {
+        if (def.perm && ctx.business.permissions.indexOf(def.perm) === -1) {
           var alt = pool.filter(function (b) { return b.permissions.indexOf(def.perm) !== -1; })[0];
           if (!alt) { chrome(ctx.business); U.$('#ap-content').innerHTML = '<div class="empty">Your role doesn’t include ' + U.esc(def.title) + '. Ask the owner if you need it.</div>'; return; }
           ctx.business = alt;
@@ -158,16 +167,29 @@
         if (ctx.locationId && !ctx.business.locations.some(function (l) { return l.id === ctx.locationId; })) ctx.locationId = null;
         if (ctx.business.location_scope) ctx.locationId = ctx.business.location_scope;
         chrome(ctx.business);
+        if (def.treats && !ctx.business.locations.some(function (l) { return l.entitled; }) && !hasTreatsHistory()) return treatsLocked();
         render();
       });
     });
+  }
+
+  /* Treats pages stay readable after Treats ends (history is kept), but a
+     café that has never had Treats sees what it is instead. */
+  function hasTreatsHistory() { return ctx.business.locations.some(function (l) { return l.treats_status && l.treats_status !== 'none'; }); }
+  function treatsLocked() {
+    var owner = can('subscription');
+    U.$('#ap-content').innerHTML = '<section class="lock"><p class="lock-k">Cupd. Treats · optional</p><h2>Treats isn’t on for ' + U.esc(ctx.business.name) + ' yet.</h2>' +
+      '<p>Treats is a digital stamp card for your regulars, in the Cupd. app. Your staff scan customers’ codes from any phone or tablet. It costs £19.99 per location a month, and your café page stays free either way.</p>' +
+      '<p class="lock-actions">' + (owner ? '<a class="btn" href="/business/app/billing/">Start Treats</a>' : '<span class="muted">Ask the Owner if you’d like to use Treats.</span>') +
+      '<a class="btn btn-ghost" href="/cafes/demo/#treats">See how it works</a></p></section>';
   }
 
   function can(perm) { return !!ctx.business && ctx.business.permissions.indexOf(perm) !== -1; }
   ctx.can = can;
 
   function chrome(b) {
-    var navItems = NAV.filter(function (n) { return b ? b.permissions.indexOf(n.perm) !== -1 : n.id === 'onboarding'; });
+    var navItems = NAV.filter(function (n) { return n.perm === null || (b && b.permissions.indexOf(n.perm) !== -1); });
+    var anyTreats = b && b.locations.some(function (l) { return l.entitled; });
     var dash = b && b.permissions.indexOf('dashboard') !== -1;
     var multi = ctx.me ? ctx.me.businesses.filter(function (x) { return x.permissions.indexOf('dashboard') !== -1; }) : [];
     var bizPick = multi.length > 1 ? '<label class="sr" for="ap-biz">business</label><select class="ap-pick" id="ap-biz">' + multi.map(function (x) { return '<option value="' + U.esc(x.id) + '"' + (x.id === b.id ? ' selected' : '') + '>' + U.esc(x.name) + '</option>'; }).join('') + '</select>' : (b ? '<span class="ap-bizname">' + U.esc(b.name) + '</span>' : '');
@@ -178,34 +200,44 @@
       locPick = '<span class="muted">' + U.esc((b.locations[0] || {}).name || '') + ' only</span>';
     }
     var tabs = [
-      { id: 'overview', label: 'overview', href: '/business/app/', show: dash },
-      { id: 'customers', label: 'customers', href: '/business/app/customers/', show: can('customers') },
-      { id: 'scan', label: 'scan', href: '/business/scan/', show: true, scan: true },
-      { id: 'transactions', label: 'stamps', href: '/business/app/transactions/', show: true },
-      { id: 'more', label: 'more', show: true, more: true },
+      { id: 'overview', label: 'Overview', href: '/business/app/', show: dash },
+      { id: 'profile', label: 'Profile', href: '/business/app/profile/', show: can('profile') },
+      { id: 'scan', label: 'Scan', href: '/business/scan/', show: !!anyTreats && can('scan'), scan: true },
+      { id: 'insights', label: 'Insights', href: '/business/app/insights/', show: can('insights') && !anyTreats },
+      { id: 'transactions', label: 'Stamps', href: '/business/app/transactions/', show: !!anyTreats && !can('profile') },
+      { id: 'more', label: 'More', show: true, more: true },
     ].filter(function (t) { return t.show; });
     var html =
       '<div class="ap">' +
       '<aside class="ap-rail" aria-label="Cupd. Business">' +
-        '<a class="ap-brand" href="/business/app/">Cupd.<span>business</span></a>' +
-        '<a class="ap-rail-scan" href="/business/scan/">open scanner <span aria-hidden="true">→</span></a>' +
-        '<nav aria-label="dashboard">' + navItems.map(function (n) { return '<a href="' + n.href + '"' + (n.id === def.id ? ' aria-current="page"' : '') + '>' + U.esc(n.label) + '</a>'; }).join('') + '</nav>' +
-        '<div class="ap-rail-foot"><span>' + U.esc(ctx.me ? ctx.me.user.name : '') + '</span><span class="muted">' + U.esc(b ? b.role : '') + '</span><a href="/business/">Cupd. Business site</a><button type="button" data-signout>sign out</button></div>' +
+        '<a class="ap-brand" href="/business/app/">Cupd.<span>Business</span></a>' +
+        (anyTreats && b.permissions.indexOf('scan') !== -1 ? '<a class="ap-rail-scan" href="/business/scan/">Open the Treats scanner <span aria-hidden="true">→</span></a>' : '') +
+        '<nav aria-label="Dashboard">' + ['Café', 'Treats', 'Account'].map(function (g) {
+          var items = navItems.filter(function (n) { return n.group === g; });
+          if (!items.length) return '';
+          return '<p class="ap-group">' + g + (g === 'Treats' && !anyTreats ? ' <span class="ap-off">off</span>' : '') + '</p>' +
+            items.map(function (n) { return '<a href="' + n.href + '"' + (n.id === def.id ? ' aria-current="page"' : '') + '>' + U.esc(n.label) + '</a>'; }).join('');
+        }).join('') + '</nav>' +
+        '<div class="ap-rail-foot"><span>' + U.esc(ctx.me ? ctx.me.user.name : '') + '</span><span class="muted">' + U.esc(b ? U.role(b.role) : '') + '</span><a href="/cafes/">Cupd. for cafés</a><button type="button" data-signout>Sign out</button></div>' +
       '</aside>' +
       '<div class="ap-main">' +
-        '<header class="ap-top"><div><div class="ap-top-row"><a class="ap-brand" href="/business/app/">Cupd.<span>business</span></a>' + (S.mode === 'fixtures' ? '<span class="ap-dev" title="Fictional development data. Nothing here is real.">development data</span>' : '') + '</div>' +
+        (S.demo ? '<div class="ap-demo" role="note"><span><b>Demo</b> · fictional café and sample data · nothing leaves this tab</span><span class="ap-demo-r">View as ' +
+          [['owner', 'Owner'], ['editor', 'Editor'], ['staff', 'Treats Staff']].map(function (r) { var cur = b && U.role(b.role) === r[1]; return '<a href="' + (r[0] === 'staff' ? '/business/scan/' : '/business/app/') + '?demo=1&amp;as=' + r[0] + '"' + (cur ? ' aria-current="true"' : '') + '>' + r[1] + '</a>'; }).join(' · ') +
+          ' <button type="button" data-exit-demo>Exit demo</button></span></div>' : '') +
+        '<header class="ap-top"><div><div class="ap-top-row"><a class="ap-brand" href="/business/app/">Cupd.<span>Business</span></a>' + (S.mode === 'fixtures' ? '<span class="ap-dev" title="Fictional data in this browser. Nothing here is real.">private preview · fictional data</span>' : '') + '</div>' +
         '<h1 class="ap-title" id="ap-h1">' + U.esc(def.title) + '</h1></div>' +
         '<div class="ap-pickers">' + bizPick + locPick + '</div></header>' +
         '<main class="ap-content" id="ap-content" tabindex="-1"><p class="loading">loading…</p></main>' +
       '</div>' +
       '<nav class="ap-tabs" aria-label="dashboard sections">' + tabs.map(function (t) {
-        if (t.more) return '<button type="button" class="ap-tab" data-more aria-haspopup="dialog"><b aria-hidden="true">⋯</b>more</button>';
+        if (t.more) return '<button type="button" class="ap-tab" data-more aria-haspopup="dialog"><b aria-hidden="true">⋯</b>More</button>';
         return '<a class="ap-tab' + (t.scan ? ' ap-tab-scan' : '') + '" href="' + t.href + '"' + (t.id === def.id ? ' aria-current="page"' : '') + '><b aria-hidden="true">' + (t.scan ? '⌖' : '•') + '</b>' + t.label + '</a>';
       }).join('') + '</nav>' +
       '</div>';
     document.body.innerHTML = html;
     document.title = def.title + ' · Cupd. Business';
     U.$$('[data-signout]').forEach(function (x) { x.addEventListener('click', signOut); });
+    U.$$('[data-exit-demo]').forEach(function (x) { x.addEventListener('click', function () { S.exitDemo(); }); });
     var bp = U.$('#ap-biz'); if (bp) bp.addEventListener('change', function () { localStorage.setItem(BIZ_KEY, bp.value); location.reload(); });
     var lp = U.$('#ap-loc'); if (lp) lp.addEventListener('change', function () {
       ctx.locationId = lp.value || null;
@@ -219,14 +251,14 @@
     var wrap = document.createElement('div');
     wrap.className = 'ap-more'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', 'more');
     wrap.innerHTML = '<div class="ap-more-panel">' + items.map(function (n) { return '<a href="' + n.href + '">' + U.esc(n.label) + '</a>'; }).join('') +
-      '<a href="/business/">Cupd. Business site</a><button type="button" data-signout>sign out</button><button type="button" data-close>close</button></div>';
+      '<a href="/cafes/">Cupd. for cafés</a><button type="button" data-signout>Sign out</button><button type="button" data-close>Close</button></div>';
     document.body.appendChild(wrap);
     wrap.addEventListener('click', function (e) { if (e.target === wrap || e.target.hasAttribute('data-close')) wrap.remove(); });
     U.$('[data-signout]', wrap).addEventListener('click', signOut);
     U.$('a', wrap).focus();
   }
 
-  function signOut() { S.signOut().then(function () { location.replace('/business/login/?signed-out=1'); }); }
+  function signOut() { S.signOut().then(function () { location.replace(S.demo ? '/cafes/demo/' : '/business/login/?signed-out=1'); }); }
 
   function render() {
     ctx.polls.forEach(clearInterval); ctx.polls = [];

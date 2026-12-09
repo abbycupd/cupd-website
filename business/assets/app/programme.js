@@ -8,7 +8,7 @@
   var BRAND_DEFAULT = { display_name: '', logo: null, bg: '#111111', fg: '#F5F1E8', label: '#A88A63' };
 
   App.page({
-    id: 'programme', title: 'programme', perm: 'programme', locationPicker: false,
+    id: 'programme', title: 'Treats rewards', perm: 'programme', treats: true, locationPicker: false,
     render: function (ctx, el) {
       var S = ctx.S, b = ctx.business;
       return S.programme(b.id).then(function (r) {

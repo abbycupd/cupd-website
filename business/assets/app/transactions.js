@@ -9,7 +9,7 @@
   var PERIODS = [['1', 'today'], ['7', '7 days'], ['30', '30 days']];
 
   App.page({
-    id: 'transactions', title: 'transactions', perm: 'scan',
+    id: 'transactions', title: 'Stamps & rewards', perm: 'scan', treats: true,
     render: function (ctx, el) {
       var S = ctx.S, b = ctx.business, me = ctx.me.user.id;
       var full = ctx.can('ledger'), auditOk = ctx.can('audit');

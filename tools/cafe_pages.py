@@ -12,7 +12,8 @@ PAGES = {
               ogt='Questions from café owners, answered.', js=[]),
   'claim': dict(title='Claim your café | Cupd.', desc='Find your café on Cupd., sign in and send your claim. We check every claim by hand. Free.',
                 ogt='Claim your café on Cupd. It’s free.', js=['/business/assets/config.js', '/business/assets/service/fixtures-seed.js', '/business/assets/service/fixtures.js',
-                     '/business/assets/service/supabase-adapter.js', '/business/assets/service/service.js', '/cafes/assets/claim.js'], noindex=True),
+                     '/business/assets/service/supabase-adapter.js', '/business/assets/service/service.js', '/cafes/assets/claim.js'], noindex=True,
+                csp="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"),
 }
 
 NAV = [('/#how', 'The app'), ('/#map', 'Coffee map'), ('/treats/', 'Treats'), ('/cafes/', 'For cafés'), ('/journal/', 'Journal')]
@@ -20,6 +21,7 @@ NAV = [('/#how', 'The app'), ('/#map', 'Coffee map'), ('/treats/', 'Treats'), ('
 def head(name, p):
     js = ''.join(f'\n  <script src="{s}" defer></script>' for s in ['/site.js', '/cafes/assets/preview.js', '/cafes/assets/sample.js', '/cafes/assets/cafes.js'] + p['js'])
     robots = '\n  <meta name="robots" content="noindex">' if p.get('noindex') else ''
+    if p.get('csp'): robots += f'\n  <meta http-equiv="Content-Security-Policy" content="{p["csp"]}">\n  <meta name="referrer" content="no-referrer">'
     url = f'https://cupd.co.uk/cafes/{name}/'
     return f'''<!doctype html>
 <html lang="en-GB">

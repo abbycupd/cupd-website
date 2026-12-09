@@ -7,7 +7,7 @@
   var RANGES = [[7, '7 days'], [28, '28 days'], [90, '90 days']];
 
   App.page({
-    id: 'analytics', title: 'analytics', perm: 'analytics',
+    id: 'analytics', title: 'Loyalty analytics', perm: 'analytics', treats: true,
     render: function (ctx, el) {
       var S = ctx.S, b = ctx.business;
       var days = +(sessionStorage.getItem('cupd-biz-range') || 28);

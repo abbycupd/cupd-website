@@ -6,7 +6,7 @@
   var FILTERS = [['', 'everyone'], ['reward_ready', 'reward ready'], ['new', 'joined in 30 days'], ['lapsed', 'not seen in 30 days']];
 
   App.page({
-    id: 'customers', title: 'customers', perm: 'customers',
+    id: 'customers', title: 'Treats members', perm: 'customers', treats: true,
     render: function (ctx, el) {
       var S = ctx.S, b = ctx.business;
       var state = { search: '', filter: '', cursor: null, back: [] };   // cursors are opaque; a stack gives 'previous'

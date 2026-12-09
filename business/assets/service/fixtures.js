@@ -52,7 +52,11 @@
   function load() {
     try { db = JSON.parse(store.getItem(KEY) || 'null'); } catch (e) { db = null; }
     if (!db || db.version !== 4) { db = Seed.build(); save(); }
-    if (DEMO && !store.getItem(SESSION_KEY)) store.setItem(SESSION_KEY, JSON.stringify({ user_id: 'u-owner', expires: now() + 12 * 3600000 }));
+    if (DEMO) {
+      var as = (/[?&]as=(owner|editor|staff)(&|$)/.exec(location.search) || [])[1];
+      var who = { owner: 'u-owner', editor: 'u-manager', staff: 'u-barista' }[as];
+      if (who || !store.getItem(SESSION_KEY)) store.setItem(SESSION_KEY, JSON.stringify({ user_id: who || 'u-owner', expires: now() + 12 * 3600000 }));
+    }
   }
   function save() {
     try { store.setItem(KEY, JSON.stringify(db)); } catch (e) { /* storage full: keep in memory */ }
