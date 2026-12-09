@@ -38,6 +38,12 @@
   /* ------------------------------------------------------------- start up */
   function boot() {
     if (S.mode === 'unavailable') return panel('not open yet.', 'Cupd. Business isn’t open yet. This scanner works only for invited cafés.', []);
+    if (S.demo) {
+      var bar = document.createElement('div');
+      bar.className = 'sc-demo'; bar.setAttribute('role', 'note');
+      bar.innerHTML = '<span><b>Demo</b> · fictional café · nothing leaves this tab</span> <a href="/cafes/demo/">Exit demo</a>';
+      document.body.insertBefore(bar, document.body.firstChild);
+    }
     S.ready().then(function () { return S.session(); }).then(function (r) {
       if (!r.ok || !r.user) { location.replace('/business/login/'); return; }
       return S.me().then(function (me) {

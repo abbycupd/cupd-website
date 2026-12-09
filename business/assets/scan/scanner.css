@@ -222,3 +222,7 @@ a { color: inherit; }
 .sc-wait-time { font-size: 40px !important; font-weight: 700; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
 .sc-wait-net { min-height: 1.5em; color: var(--muted); font-size: 13px !important; }
 @media (prefers-reduced-motion: reduce) { .sc-spin-lg { animation-duration: 2.4s; } }
+
+/* Public demo label */
+.sc-demo { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; align-items: center; padding: 8px 16px; background: #F5F1E8; color: #1C1712; font-size: 13px; line-height: 1.4; }
+.sc-demo a { color: inherit; font-weight: 600; }
