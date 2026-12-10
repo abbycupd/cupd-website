@@ -93,7 +93,7 @@
       function row(e) {
         var what = e.type === 'reversal' ? 'reversed #' + e.reverses_entry_id + (e.reason ? ' · “' + e.reason + '”' : '') : U.entryText(e);
         return '<tr class="' + (e.reversed ? 'is-reversed' : '') + '"><td data-l="#" class="muted">' + e.id + '</td><td data-l="">' + U.esc(U.when(e.created_at)) + '</td>' +
-          '<td class="pri wide"><span class="ref">' + U.esc(e.card_ref) + '</span></td>' +
+          '<td class="pri wide"><span class="ref">' + U.esc(U.ref(e.card_ref)) + '</span></td>' +
           '<td class="wide"><span class="type type-' + e.type + '">' + U.esc(e.type === 'redeem' ? 'reward' : e.type) + '</span> ' + U.esc(what) + (e.source === 'wallet_pass' ? ' <span class="muted">· Treats Card' + (e.via === 'approval' ? ', approved on phone' : '') + '</span>' : '') + (e.reversed ? ' <span class="muted">(reversed)</span>' : '') + '</td>' +
           '<td class="num" data-l="balance">' + (e.balance_after == null ? '—' : e.balance_after) + '</td>' +
           '<td data-l="by">' + (e.staff ? '@' + U.esc(e.staff.username) : '—') + '</td><td data-l="at">' + U.esc(e.location.name) + '</td>' +
@@ -104,7 +104,7 @@
         var key = S.newKey();
         U.dialog({
           title: 'reverse entry #' + id,
-          html: '<p>Card ' + U.esc(e.card_ref) + ': ' + U.esc(U.entryText(e)) + ', ' + U.esc(U.when(e.created_at)) + '.</p>' +
+          html: '<p>Card ' + U.esc(U.ref(e.card_ref)) + ': ' + U.esc(U.entryText(e)) + ', ' + U.esc(U.when(e.created_at)) + '.</p>' +
             '<p class="muted">' + (e.type === 'stamp' ? 'This takes ' + U.plural(e.stamp_delta, 'stamp') + ' back off their card.' : e.stamp_delta == null ? 'This puts the stamps back on their card.' : 'This puts ' + U.plural(-e.stamp_delta, 'stamp') + ' back on their card.') + ' The original entry stays in the ledger, marked reversed.</p>' +
             '<div class="fld"><label for="rv-why">reason</label><input type="text" id="rv-why" maxlength="200" placeholder="e.g. stamped twice by mistake" autocomplete="off"><span class="err" id="rv-err" role="alert"></span></div>',
           buttons: [{ label: 'cancel', value: '', ghost: true }, { label: 'reverse entry', value: 'go', danger: true, validate: true }],
@@ -138,7 +138,7 @@
           box.innerHTML = '<div class="blk-head"><h2>customer reports</h2><p>When a customer taps “not me?” on a reward redeemed from their Treats Card. Customers can’t reverse anything themselves: check it, and reverse the redemption here if it was a mistake.</p></div>' +
             '<div class="tbl-wrap"><table class="tbl tbl-stack"><thead><tr><th>reported</th><th>card</th><th>reward</th><th>redeemed</th><th>their note</th><th><span class="sr">actions</span></th></tr></thead><tbody>' +
             (r.reports.length ? r.reports.map(function (x) {
-              return '<tr><td data-l="">' + U.esc(U.when(x.reported_at)) + '</td><td class="pri"><span class="ref">' + U.esc(x.card_ref) + '</span></td><td data-l="reward">' + U.esc(x.reward_name) + ' <span class="muted">#' + x.entry_id + '</span></td>' +
+              return '<tr><td data-l="">' + U.esc(U.when(x.reported_at)) + '</td><td class="pri"><span class="ref">' + U.esc(U.ref(x.card_ref)) + '</span></td><td data-l="reward">' + U.esc(x.reward_name) + ' <span class="muted">#' + x.entry_id + '</span></td>' +
                 '<td data-l="redeemed">' + U.esc(U.when(x.redeemed_at)) + (x.location_name ? ' · ' + U.esc(x.location_name) : '') + (x.staff_username ? ' · ' + U.esc(x.staff_username) : '') + '</td>' +
                 '<td class="wide">' + (x.note ? '“' + U.esc(x.note) + '”' : '<span class="muted">no note</span>') + '</td>' +
                 '<td>' + (x.reversed ? '<span class="muted">reversed</span>' : '<button type="button" class="link-btn" data-rrev="' + x.entry_id + '" data-name="' + U.esc(x.card_ref) + '" data-reward="' + U.esc(x.reward_name) + '" data-at="' + U.esc(x.redeemed_at) + '">reverse redemption</button>') + '</td></tr>';

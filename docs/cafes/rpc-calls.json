@@ -1,5 +1,5 @@
 {
-  "contract": "2.5.0",
+  "contract": "2.5.1",
   "generated_by": "tests/business/adapter-contract.test.mjs",
   "calls": [
     {

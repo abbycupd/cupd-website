@@ -122,7 +122,7 @@
       extra = '<p>You’re signed in as <strong>' + esc(user.email) + '</strong>.' + (relay ? ' That’s a private address from Sign in with Apple (Hide My Email).' : '') + '</p>' +
         '<p>There are two ways to fix this:</p><ol class="ac-fix">' +
         '<li><strong>Ask the café to invite the address above.</strong> You’ll find it in the Cupd. app under Settings. The owner can cancel this invitation and send a new one.</li>' +
-        '<li><strong>Change your Cupd. account email</strong> to the address this invitation was sent to. We’ll email that address a link; once you’ve opened it, come back to this invitation and accept it.' +
+        '<li><strong>Change your Cupd. account email</strong> to the address this invitation was sent to. We’ll email a link to that address and another to the address you use now' + (relay ? ' (it reaches your Apple ID email through Apple’s relay)' : '') + '. Open both, then come back to this invitation and accept it.' +
           '<form class="ac-fix-form" data-ce novalidate><label for="ce-em">new email address</label><input type="email" id="ce-em" autocomplete="email" maxlength="254" required>' +
           '<button type="submit" class="btn btn-small">Send the link</button><div data-ce-msg role="status"></div></form></li></ol>' +
         '<p><button type="button" class="btn btn-small btn-ghost" data-out>Sign out and use another account</button></p>';
@@ -142,8 +142,9 @@
       S.changeEmail(em).then(function (r) {
         busy(btn, false);
         if (!r.ok) { msg.innerHTML = alert('<p>' + esc(S.message(r.code)) + '</p>', 'error'); return; }
-        msg.innerHTML = alert('<p><strong>Check your email.</strong> We’ve sent a link to <strong>' + esc(r.email) + '</strong>. Your account email changes when you open it; then accept the invitation.</p>' +
-          (S.dev ? '<p><a class="btn btn-small" href="' + esc(S.dev.emailChangeLink(user.id)) + '">Open the verification email (preview)</a></p>' : ''), 'ok');
+        msg.innerHTML = alert('<p><strong>Check both inboxes.</strong> We’ve sent one link to <strong>' + esc(r.email) + '</strong> and one to <strong>' + esc(user.email) + '</strong>. Your account email changes once you’ve opened both; then accept the invitation.</p>' +
+          (S.dev ? '<p><a class="btn btn-small" data-dev-cur href="' + esc(S.dev.emailChangeLink(user.id, 'current')) + '">Open the email to your current address (preview)</a> ' +
+            '<a class="btn btn-small" data-dev-new href="' + esc(S.dev.emailChangeLink(user.id, 'new')) + '">Open the email to the new address (preview)</a></p>' : ''), 'ok');
       });
     });
     if (code === 'email_unverified') N.remember('/cafes/invite/');
@@ -151,17 +152,34 @@
 
   /* -------------------------------------------------------------- confirm */
   function confirm() {
-    var m = /dev_confirm=([A-Za-z0-9_-]+)/.exec(location.hash), mc = /dev_email_change=([A-Za-z0-9_-]+)/.exec(location.hash);
-    if (location.hash) history.replaceState(null, '', location.pathname);
-    // With Supabase, supabase-js reads the confirmation from the link and starts the session itself.
-    var step = m && S.dev ? S.dev.confirmEmail(decodeURIComponent(m[1])) : mc && S.dev ? S.dev.confirmEmailChange(decodeURIComponent(mc[1])) : S.session().then(function (s) { return s.ok && s.user ? { ok: true, email: s.user.email } : { ok: false, code: 'invalid_or_expired' }; });
+    /* Handles signup and email_change confirmations (contract v2.5.1).
+       With Supabase "Secure email change", the first of the two links
+       comes back with only a message ("…confirm link sent to the other
+       email"); the second brings type=email_change and the session. */
+    var hash = location.hash, q = new URLSearchParams((hash.charAt(0) === '#' ? hash.slice(1) : hash) + '&' + location.search.slice(1));
+    var m = /dev_confirm=([A-Za-z0-9_-]+)/.exec(hash), mc = /dev_email_change=([A-Za-z0-9_-]+)\.(current|new)/.exec(hash);
+    var strip = function () { if (location.hash || location.search) history.replaceState(null, '', location.pathname); };
+    var step;
+    if (m && S.dev) { strip(); step = S.dev.confirmEmail(decodeURIComponent(m[1])); }
+    else if (mc && S.dev) { strip(); step = S.dev.confirmEmailChange(decodeURIComponent(mc[1]), mc[2]); }
+    else if (q.get('error') || q.get('error_code')) { strip(); step = Promise.resolve({ ok: false, code: 'invalid_or_expired' }); }
+    else if (q.get('message') && !q.get('access_token') && !q.get('code')) { strip(); step = Promise.resolve({ ok: true, partial: true }); }
+    else {
+      // supabase-js reads the link and starts the session itself: only tidy the address bar once it has.
+      var type = q.get('type');
+      step = Promise.resolve(S.session()).then(function (s) { strip(); return s.ok && s.user ? { ok: true, email: s.user.email, type: type } : { ok: false, code: 'invalid_or_expired' }; });
+    }
     step.then(function (r) {
+      if (r.ok && r.partial) {
+        box.innerHTML = alert('<p><strong>One more step.</strong> That link worked. We’ve also emailed a link to your other address; open it to finish changing your email.</p>', 'ok');
+        return;
+      }
       if (!r.ok) {
         box.innerHTML = alert('<p><strong>This link has expired or has already been used.</strong></p><p>Try <a href="/business/login/">signing in</a>. If your email still isn’t confirmed, we’ll offer to send a new link.</p>', 'error');
         return;
       }
       var next = N.take();
-      box.innerHTML = alert('<p><strong>Your email is confirmed.</strong> Thanks' + (r.email ? ', ' + esc(r.email) : '') + '.</p><p><a class="btn btn-small" href="' + esc(next) + '" data-next>Continue <span class="arrow" aria-hidden="true">→</span></a></p>', 'ok');
+      box.innerHTML = alert('<p><strong>' + (r.type === 'email_change' ? 'Your email address is changed.' : 'Your email is confirmed.') + '</strong> Thanks' + (r.email ? ', ' + esc(r.email) : '') + '.</p><p><a class="btn btn-small" href="' + esc(next) + '" data-next>Continue <span class="arrow" aria-hidden="true">→</span></a></p>', 'ok');
       setTimeout(function () { location.replace(next); }, 1800);
     });
   }

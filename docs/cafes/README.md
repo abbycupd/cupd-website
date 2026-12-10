@@ -4,7 +4,7 @@ Status on 10 December 2026: branch `feature/cafe-management` (worktree `~/cupd-c
 
 Companion documents:
 
-- [INTEGRATION.md](INTEGRATION.md): how the website maps onto contract v2.5.0, what is simulated, open questions for the app agent, and the steps to connect
+- [INTEGRATION.md](INTEGRATION.md): how the website maps onto contract v2.5.1, what is simulated, open questions for the app agent, and the steps to connect
 - [STRIPE.md](STRIPE.md): Stripe set-up for Treats, and the steps only you can do
 - [LAUNCH-PLAN.md](LAUNCH-PLAN.md): the joint integration and deployment plan, with rollback
 - [CAFE-TERMS-DRAFT.md](CAFE-TERMS-DRAFT.md): terms for cafés, draft for legal review
@@ -88,7 +88,7 @@ There are no testimonials, logos, customer counts or invented statistics. The sa
 - **Browser suite** (`tests/business`): 34 of 34 pass. It covers:
   - every route at 390 and 1440 px; private pages noindex with a strict CSP and no wildcard sources
   - retired-page redirects and a secrets scan
-  - the Supabase adapter: contract 2.5.0, a mapping for every operation, no keys, no v1-only names
+  - the Supabase adapter: contract 2.5.1, a mapping for every operation, no keys, no v1-only names
   - the return-path allowlist (`next.js`), including `//evil.com`, `/\evil.com`, `javascript:`, `%2F%2F`, `@`, `..` and absolute URLs
   - Owner, Editor and Treats Staff permissions, per café
   - customer data minimisation: no names outside a live scan, card references only, staff by username, insights counts 1–4 hidden

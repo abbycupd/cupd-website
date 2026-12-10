@@ -490,7 +490,7 @@ test('dashboard: overview, Treats members and analytics show this café’s numb
   await page.click('#cu-form button[type="submit"]');
   await page.waitForSelector('dialog.drawer');
   const d = await page.locator('dialog.drawer').innerText();
-  assert.match(d, new RegExp('Card ' + ledger.entries[0].card_ref));
+  assert.match(d, new RegExp('Card #' + ledger.entries[0].card_ref), 'refs are shown with # (v2.5.1)');
   assert.doesNotMatch(d, /Jamie|Little Fern|North Pour/, 'history never shows names or other cafés');
   assert.equal((await S(page, 'customerHistory', 'b-cupd', 'ZZZZZZ')).code, 'not_found');
   await page.click('dialog.drawer button[value=""]');
@@ -753,9 +753,17 @@ test('invite email_mismatch (Hide My Email): both fixes are offered; changing th
   // the second fix: change the email, open the verification link, accept
   await page.fill('#ce-em', 'alex.real@example.com');
   await page.click('[data-ce] button[type="submit"]');
-  await page.waitForSelector('[data-ce-msg] a.btn');
-  assert.equal((await S(page, 'me')).user.email, before.email, 'still unchanged until the link is opened');
-  await page.click('[data-ce-msg] a.btn');
+  await page.waitForSelector('[data-ce-msg] [data-dev-new]');
+  assert.match(await page.locator('[data-ce-msg]').innerText(), /Check both inboxes/);
+  const curLink = await page.getAttribute('[data-dev-cur]', 'href'), newLink = await page.getAttribute('[data-dev-new]', 'href');
+  assert.equal((await S(page, 'me')).user.email, before.email, 'still unchanged until the links are opened');
+  // Secure email change: the new address alone is not enough
+  await page.goto(LOCAL + newLink);
+  await page.waitForSelector('main .cf-alert:has-text("One more step")');
+  assert.equal(new URL(page.url()).hash, '', 'the link is tidied from the address bar');
+  assert.equal((await S(page, 'me')).user.email, before.email, 'one of two confirmations changes nothing');
+  await page.goto(LOCAL + curLink);
+  await page.waitForSelector('main .cf-alert:has-text("Your email address is changed")');
   await page.waitForURL(/\/cafes\/invite\//, { timeout: 8000 });
   await page.waitForSelector('[data-yes]');
   await page.click('[data-yes]');
@@ -766,6 +774,29 @@ test('invite email_mismatch (Hide My Email): both fixes are offered; changing th
   await page.evaluate(() => window.CupdBizService.signOut());
   assert.equal((await S(page, 'changeEmail', 'x@example.com')).code, 'not_signed_in', 'signed-out callers are refused');
   assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('confirm page: Supabase email_change halfway message and expired links (v2.5.1)', async () => {
+  const { ctx, page, errors } = await open({ width: 390 });
+  await page.goto(LOCAL + '/cafes/confirm/#message=Confirmation+link+accepted.+Please+proceed+to+confirm+link+sent+to+the+other+email');
+  await page.waitForSelector('main .cf-alert:has-text("One more step")');
+  assert.equal(new URL(page.url()).hash, '');
+  await page.goto(LOCAL + '/cafes/confirm/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired');
+  await page.waitForSelector('main .cf-alert:has-text("expired")');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('media: removing an already-removed item is fine (v2.5.1); someone else\'s is still refused', async () => {
+  const { ctx, page } = await open({ width: 1440 });
+  await signIn(page);
+  const p = await S(page, 'profileGet', 'cafe-cupd');
+  const m = p.media[0];
+  assert.ok(m, 'seed has media');
+  assert.equal((await S(page, 'mediaRemove', m.media_id)).ok, true);
+  assert.equal((await S(page, 'mediaRemove', m.media_id)).ok, true, 'idempotent');
+  assert.equal((await S(page, 'mediaRemove', 'no-such-media')).code, 'not_found');
   await ctx.close();
 });
 
@@ -888,12 +919,12 @@ test('login: wrong password is refused; the return path is an allowlist kept in 
   await ctx.close();
 });
 
-test('adapter: contract v2.5.0, covers every operation the pages use, holds no keys; CSP never uses a wildcard', async () => {
+test('adapter: contract v2.5.1, covers every operation the pages use, holds no keys; CSP never uses a wildcard', async () => {
   const src = await readFile(join(ROOT, 'business/assets/service/supabase-adapter.js'), 'utf8');
   const ctx = { location: { origin: LOCAL }, localStorage: { getItem: () => null, setItem() {} }, console };
   ctx.window = ctx; vm.runInNewContext(src, ctx);
   const A = ctx.CupdBizSupabaseAdapter;
-  assert.equal(A.contract, '2.5.0');
+  assert.equal(A.contract, '2.5.1');
   const api = A.create({});
   const fx = [...(await readFile(join(ROOT, 'business/assets/service/fixtures.js'), 'utf8')).matchAll(/^  api\.([A-Za-z0-9]+) = function/gm)].map((m) => m[1]);
   assert.deepEqual(fx.filter((k) => !(k in api)), [], 'every fixture operation has a real mapping');

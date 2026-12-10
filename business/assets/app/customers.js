@@ -38,7 +38,7 @@
           S.customerHistory(b.id, ref).then(function (h) {
             if (!h.ok) { err.textContent = h.code === 'not_found' ? 'No card with that reference here.' : S.message(h.code); return; }
             U.dialog({
-              title: 'Card ' + h.card_ref, drawer: true,
+              title: 'Card ' + U.ref(h.card_ref), drawer: true,
               html: '<dl class="facts"><dt>Stamps now</dt><dd>' + U.num(h.card.balance) + '</dd><dt>All-time stamps</dt><dd>' + U.num(h.card.lifetime_stamps) + '</dd><dt>Rewards redeemed</dt><dd>' + U.num(h.card.lifetime_redemptions) + '</dd><dt>Joined</dt><dd>' + U.esc(U.date(h.card.joined)) + '</dd></dl>' +
                 '<h3 class="h3">Recent activity</h3><ul class="feed">' + h.entries.slice(0, 20).map(function (x) {
                   return '<li><span>' + U.esc(U.entryText(x)) + (x.reversed ? ' <span class="muted">(reversed)</span>' : '') + '</span><span class="muted">' + U.esc(U.when(x.created_at)) + ' · @' + U.esc(x.staff_username || 'cupd') + '</span></li>';

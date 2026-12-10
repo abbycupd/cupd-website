@@ -1155,8 +1155,9 @@
   };
   api.mediaRemove = function (mediaId) {
     var g = guardCm(); if (g.error) return g.error;
-    var x = find(db.media, mediaId); if (!x || x.status !== 'ready') return fail('not_found');
+    var x = find(db.media, mediaId); if (!x || (x.status !== 'ready' && x.status !== 'removed')) return fail('not_found');
     var a = cafeAccess(g, x.cafe_id, 'media.manage'); if (a.error) return a.error;
+    if (x.status === 'removed') return ok();                       // v2.5.1: already removed (e.g. a replaced cover) is fine
     x.status = 'removed'; x.url = x.sample ? x.url : null;          // the server deletes the stored file
     audit(a.l.business_id, g.user, 'media.removed', 'Removed a ' + x.kind.replace('_', ' ') + '.');
     return ok();
@@ -1255,8 +1256,8 @@
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) return fail('invalid_email');
     if (rateHit('email-change:' + u, 60 * MIN, 5)) return fail('rate_limited');
     if (db.users.some(function (x) { return x.email === email && x.id !== u; })) return fail('email_in_use');
-    user(u).pending_email = email;
-    return ok({ email: email });
+    var me = user(u); me.pending_email = email; me.pending_confirms = { current: false, new: false };   // Supabase "Secure email change"
+    return ok({ email: email, both: true });
   };
   api.submitClaim = function (cafeId, businessName, businessEmail, note) {
     var g = guardCm(); if (g.error) return g.error;
@@ -1562,15 +1563,20 @@
       u.email_confirmed = true; store.setItem(SESSION_KEY, JSON.stringify({ user_id: u.id, expires: now() + 12 * 3600000 }));
       return push().then(function () { return ok({ email: u.email }); });
     },
-    emailChangeLink: function (userId) {
-      var u = user(userId); return u && u.pending_email ? '/cafes/confirm/#dev_email_change=' + encodeURIComponent(u.id) : null;
+    /* Secure email change: one link to the current address, one to the new
+       one. The email changes only once both have been opened. */
+    emailChangeLink: function (userId, which) {
+      var u = user(userId); which = which === 'current' ? 'current' : 'new';
+      return u && u.pending_email ? '/cafes/confirm/#dev_email_change=' + encodeURIComponent(u.id) + '.' + which : null;
     },
-    confirmEmailChange: function (userId) {
+    confirmEmailChange: function (userId, which) {
       var u = user(userId); if (!u || !u.pending_email) return Promise.resolve(fail('invalid_or_expired'));
       if (db.users.some(function (x) { return x.email === u.pending_email && x.id !== u.id; })) return Promise.resolve(fail('email_in_use'));
-      u.email = u.pending_email; delete u.pending_email; u.email_confirmed = true;
+      u.pending_confirms[which === 'current' ? 'current' : 'new'] = true;
+      if (!(u.pending_confirms.current && u.pending_confirms.new)) return push().then(function () { return ok({ partial: true }); });
+      u.email = u.pending_email; delete u.pending_email; delete u.pending_confirms; u.email_confirmed = true;
       store.setItem(SESSION_KEY, JSON.stringify({ user_id: u.id, expires: now() + 12 * 3600000 }));
-      return push().then(function () { return ok({ email: u.email }); });
+      return push().then(function () { return ok({ email: u.email, type: 'email_change' }); });
     },
     recoveryLink: function (email) {
       var u = db.users.filter(function (x) { return x.email === String(email).toLowerCase(); })[0];

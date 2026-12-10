@@ -58,6 +58,8 @@
     return U.short(iso) + ' ' + U.time(iso);
   };
   U.plural = function (n, one, many) { return U.num(n) + ' ' + (n === 1 ? one : (many || one + 's')); };
+  /* a card reference as people see it: #K7M2Q9 (contract v2.5.1 §11.5) */
+  U.ref = function (r) { return r ? '#' + String(r).replace(/^#/, '') : ''; };
   U.entryText = function (e) {
     if (e.type === 'stamp') return '+' + e.stamp_delta + (e.stamp_delta === 1 ? ' stamp' : ' stamps');
     if (e.type === 'redeem') return 'redeemed ' + (e.reward_name || 'reward').toLowerCase();

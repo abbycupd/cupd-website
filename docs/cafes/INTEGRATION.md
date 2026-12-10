@@ -1,4 +1,4 @@
-# Café management: website integration with contract v2.5.0
+# Café management: website integration with contract v2.5.1
 
 For: the app agent (contract owner) and whoever connects the website.
 Contract: `/Users/abby/cupd/docs/business-loyalty/api-contract-v2.md`, v2.5.0.
@@ -66,7 +66,7 @@ Every private page currently allows `connect-src 'self'` only. There are no `*.s
 
 ## 5. Contract v2.3.0 to v2.5.0: done in the adapter (10 Dec 2026)
 
-All six answers from the app session are implemented in `supabase-adapter.js` (`CONTRACT = '2.5.0'`) and covered by `tests/business/adapter-contract.test.mjs`, which uses a fake supabase-js client.
+All six answers from the app session are implemented in `supabase-adapter.js` (`CONTRACT = '2.5.1'`) and covered by `tests/business/adapter-contract.test.mjs`, which uses a fake supabase-js client.
 
 | # | Change | How |
 |---|---|---|
@@ -92,6 +92,12 @@ v2.5.0:
 | `business_get_brand` / `business_save_brand` removed (D8) | card branding is gone from the Programme page, the fixtures and the service. The card preview shows the café name and the visible logo from `cafe_profile_get` media. |
 | `business_ledger` takes `p_card_ref`, not `p_search` | upper case, leading `#` stripped, sent only if it is six letters or digits, else null. The search box takes a card reference only and says so. |
 | `email_mismatch` (Hide My Email) | the invite page explains both fixes: ask the owner to invite the address in Cupd. settings, or change the account email (`auth.updateUser({ email }, { emailRedirectTo: /cafes/confirm/ })`), open Supabase's verification email, then accept. Nothing changes before verification. |
+
+v2.5.1:
+
+- Card references are six Crockford base32 characters and are shown with `#` (`#K7M2Q9`) on the ledger, reports and card history. The search check `/^[A-Z0-9]{6}$/` is a superset, and unknown references just return no rows.
+- `cafe_media_finish` for a cover or logo retires the previous one on the server, and `cafe_media_remove` on an already-removed id returns `{ok:true}`. The fixtures behave the same way.
+- Secure email change: Supabase asks both the current and the new address to confirm. `/cafes/confirm/` handles both links: the first comes back with Supabase's "…confirm link sent to the other email" message and shows "One more step"; the second brings `type=email_change` and the session. Expired links (`error_code`) show the expired message. The address bar is tidied only after supabase-js has read the link. For Hide My Email accounts the current-address email needs P3b.
 
 `docs/cafes/rpc-calls.json` lists every call and parameter for the app session to diff against the SQL.
 
