@@ -172,7 +172,7 @@ test('public café pages: free profile and £19.99 Treats agree with config; ret
 
 test('claim page: an outreach link preselects the café after sign-in; the page has a strict CSP and is noindex', async () => {
   const { ctx, page, errors } = await open({ width: 390 });
-  await page.goto(LOCAL + '/cafes/claim/?cafe=cafe-tidewater');
+  await page.goto(LOCAL + '/cafes/claim/?cafe=cafe-lantern');
   await page.waitForLoadState('load');
   const csp = await page.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content');
   assert.match(csp, /form-action 'none'/); assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|\*/);
@@ -182,7 +182,7 @@ test('claim page: an outreach link preselects the café after sign-in; the page 
   await page.fill('#si-email', 'manager@example.com');
   await page.fill('#si-pw', 'cupd-demo');
   await page.click('[data-signin] button[type="submit"]');
-  await page.waitForSelector('.cl-chosen:visible b:has-text("Tidewater Coffee")');
+  await page.waitForSelector('.cl-chosen:visible b:has-text("Lantern Lane Café")');
   assert.equal(await page.inputValue('#c-email'), 'manager@example.com', 'the business email starts as the account email');
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -199,8 +199,8 @@ test('demo: needs no sign-in, never touches the network or the development data,
   await page.goto(LOCAL + '/business/app/?demo=1&as=editor');
   await loaded(page);
   assert.match(await page.locator('.ap-rail-foot').innerText(), /Editor/);
-  assert.equal(await page.evaluate(() => localStorage.getItem('cupd-biz-dev-db-v5')), null, 'demo keeps its data in this tab only');
-  assert.ok(await page.evaluate(() => sessionStorage.getItem('cupd-demo-db-v5')), 'demo data lives in sessionStorage');
+  assert.equal(await page.evaluate(() => localStorage.getItem('cupd-biz-dev-db-v6')), null, 'demo keeps its data in this tab only');
+  assert.ok(await page.evaluate(() => sessionStorage.getItem('cupd-demo-db-v6')), 'demo data lives in sessionStorage');
   await Promise.all([page.waitForURL('**/cafes/demo/'), page.click('[data-exit-demo]')]);
   assert.equal(await page.evaluate(() => sessionStorage.getItem('cupd-demo')), null);
   assert.deepEqual(external, []);
@@ -757,7 +757,7 @@ test('profile: save and publish goes live at once with a version check; bad inpu
   assert.equal(pr.version, v0 + 1);
   assert.equal(pr.fields.description, 'Small-batch coffee and good bakes on Market Street.');
   const pub = await S(page, 'cafePublicProfile', 'cafe-cupd');
-  assert.equal(pub.owner.description, pr.fields.description, 'no draft: what was saved is what app users see');
+  assert.equal(pub.fields.description, pr.fields.description, 'no draft: what was saved is what app users see');
   const hist = await S(page, 'profileHistory', 'cafe-cupd');
   assert.deepEqual(hist.revisions[0].changed_fields, ['description']); assert.equal(hist.revisions[0].actor_username, 'alex.demo');
   // someone else saved in between
@@ -825,12 +825,12 @@ test('login: wrong password is refused; the return path is an allowlist kept in 
   await ctx.close();
 });
 
-test('adapter: contract v2.2.0, covers every operation the pages use, holds no keys; CSP never uses a wildcard', async () => {
+test('adapter: contract v2.3.0, covers every operation the pages use, holds no keys; CSP never uses a wildcard', async () => {
   const src = await readFile(join(ROOT, 'business/assets/service/supabase-adapter.js'), 'utf8');
   const ctx = { location: { origin: LOCAL }, localStorage: { getItem: () => null, setItem() {} }, console };
   ctx.window = ctx; vm.runInNewContext(src, ctx);
   const A = ctx.CupdBizSupabaseAdapter;
-  assert.equal(A.contract, '2.2.0');
+  assert.equal(A.contract, '2.3.0');
   const api = A.create({});
   const fx = [...(await readFile(join(ROOT, 'business/assets/service/fixtures.js'), 'utf8')).matchAll(/^  api\.([A-Za-z0-9]+) = function/gm)].map((m) => m[1]);
   assert.deepEqual(fx.filter((k) => !(k in api)), [], 'every fixture operation has a real mapping');
@@ -1008,5 +1008,291 @@ test('approval: a customer’s “not me?” report reaches owners, who can reve
   const led = await S(page, 'ledger', 'b-cupd', { limit: 1 });
   assert.equal(led.entries[0].type, 'reversal'); assert.equal(led.entries[0].reverses_entry_id, done.entry_id);
   assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+/* ======================================================================
+   Free café management (contract v2.3.0 / v2.4.0): permissions,
+   limits, migration, evidence, sign-up and the public-data guarantee.
+   Every refusal is tested, not only the happy paths.
+   ====================================================================== */
+const refused = (r, codes = ['forbidden', 'not_found']) => r.ok === false && codes.includes(r.code);
+async function as(page, email) {
+  await page.evaluate(() => window.CupdBizService.signOut());
+  await signIn(page, email);
+}
+const dev = (page, fn, ...args) => page.evaluate(([f, a]) => window.CupdBizService.dev[f](...a), [fn, args]);
+
+test('permissions: owner, editor, Treats staff, outsider and signed-out, on every free-management operation', async () => {
+  const { ctx, page, errors } = await open();
+  // Signed out: nothing but the public sign-in pages works
+  await page.goto(LOCAL + '/cafes/claim/');
+  await page.waitForFunction(() => window.CupdBizService);
+  for (const [fn, args] of [['me', []], ['profileGet', ['cafe-cupd']], ['profileSave', ['cafe-cupd', { story: 'x' }, 1]], ['teamList', ['b-cupd']], ['inviteByEmail', ['b-cupd', 'x@example.com', 'editor']],
+    ['cafeSearch', ['cupd']], ['submitClaim', ['cafe-corner', 'Biz', 'a@b.co', '']], ['myClaims', []], ['claimEvidenceList', ['claim-1']], ['cafePublicProfile', ['cafe-cupd']], ['mediaBegin', ['cafe-cupd', 'gallery', 'image/jpeg', 10]]]) {
+    const r = await S(page, fn, ...args);
+    assert.equal(r.ok, false, 'signed out: ' + fn);
+    assert.match(r.code, /not_signed_in|not_authenticated/, 'signed out: ' + fn);
+  }
+
+  // Editor at Cupd Café Quay (manager@): profile yes; team, Treats and billing no
+  await signIn(page, 'manager@example.com');
+  let v = (await S(page, 'profileGet', 'cafe-cupd-quay')).version;
+  assert.equal((await S(page, 'profileSave', 'cafe-cupd-quay', { dietary_options: ['oat_milk', 'decaf'], amenities: ['wifi', 'dog_friendly'] }, v)).ok, true, 'editor edits the profile');
+  assert.equal((await S(page, 'mediaBegin', 'cafe-cupd-quay', 'menu_pdf', 'application/pdf', 2000)).ok, true, 'editor uploads a menu');
+  assert.equal((await S(page, 'cafeInsights', 'cafe-cupd-quay')).ok, true, 'editor sees insights');
+  assert.equal((await S(page, 'profileHistory', 'cafe-cupd-quay')).ok, true, 'editor sees history');
+  for (const [fn, args] of [['inviteByEmail', ['b-quay', 'x@example.com', 'editor']], ['teamList', ['b-quay']], ['treatsCheckout', ['b-quay']], ['treatsPortal', ['b-quay']],
+    ['treatsSummary', ['b-quay']], ['programme', ['b-quay']], ['saveBrand', ['b-quay', { display_name: 'x', bg: '#000000', fg: '#ffffff', label: '#888888' }]], ['auditEntries', ['b-quay']]]) {
+    assert.ok(refused(await S(page, fn, ...args)), 'editor refused: ' + fn);
+  }
+  assert.equal((await S(page, 'treatsStatus', 'b-quay')).current_period_end ?? null, null, 'editors get the Treats state only');
+  // …and nothing at a café they aren't on
+  assert.ok(refused(await S(page, 'profileGet', 'cafe-cupd')), 'editor of one café cannot read another');
+  assert.ok(refused(await S(page, 'profileSave', 'cafe-cupd', { story: 'x' }, 1)), 'editor of one café cannot edit another');
+
+  // Treats staff (barista@): the counter only
+  await as(page, 'barista@example.com');
+  for (const [fn, args] of [['profileGet', ['cafe-cupd']], ['profileSave', ['cafe-cupd', { story: 'x' }, 1]], ['mediaBegin', ['cafe-cupd', 'gallery', 'image/jpeg', 10]], ['cafeInsights', ['cafe-cupd']],
+    ['inviteByEmail', ['b-cupd', 'x@example.com', 'barista']], ['teamList', ['b-cupd']], ['treatsCheckout', ['b-cupd']], ['profileHistory', ['cafe-cupd']]]) {
+    assert.ok(refused(await S(page, fn, ...args)), 'Treats staff refused: ' + fn);
+  }
+
+  // Outsider (owner of Little Fern) at Cupd Café: nothing, and other people's claims look like no claim
+  await as(page, 'fern@example.com');
+  for (const [fn, args] of [['profileGet', ['cafe-cupd']], ['teamList', ['b-cupd']], ['inviteByEmail', ['b-cupd', 'x@example.com', 'owner']], ['setMemberRole', ['m-3', 'owner']],
+    ['removeMember', ['m-1']], ['treatsStatus', ['b-cupd']], ['claimEvidenceList', ['claim-1']], ['claimEvidenceBegin', ['claim-1', 'application/pdf', 10, 'x.pdf']], ['resendInvitation', ['inv-1']], ['revokeInvitation', ['inv-1']]]) {
+    assert.ok(refused(await S(page, fn, ...args)), 'outsider refused: ' + fn);
+  }
+  // Owner: everything, and the last owner can't leave
+  assert.equal((await S(page, 'removeMember', 'm-5')).code, 'last_owner', 'the only owner of Little Fern cannot remove themselves');
+  assert.equal((await S(page, 'setMemberRole', 'm-5', 'editor')).code, 'cannot_change_self');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('team limits: 3 Owners and 2 Editors per café, counting open invitations; expired and revoked ones free the seat', async () => {
+  const { ctx, page, errors } = await open();
+  await signIn(page);   // Alex: owner of Cupd Café (2 owners) and Cupd Café Quay (1 owner, 1 editor)
+  // Owners at Cupd Café: 2 active → one more invitation fits, the next doesn't
+  assert.equal((await S(page, 'inviteByEmail', 'b-cupd', 'third.owner@example.com', 'owner')).ok, true);
+  const o = await S(page, 'inviteByEmail', 'b-cupd', 'fourth.owner@example.com', 'owner');
+  assert.equal(o.code, 'owner_limit'); assert.equal(o.limit, 3);
+  assert.equal((await S(page, 'setMemberRole', 'm-3', 'owner')).code, 'owner_limit', 'promoting counts too');
+  // Revoking frees the seat
+  let team = await S(page, 'teamList', 'b-cupd');
+  const inv = team.invitations.find((i) => i.role === 'owner');
+  assert.equal((await S(page, 'revokeInvitation', inv.invitation_id)).ok, true);
+  assert.equal((await S(page, 'setMemberRole', 'm-3', 'owner')).ok, true, 'after revoking, a promotion fits');
+  assert.equal((await S(page, 'inviteByEmail', 'b-cupd', 'fourth.owner@example.com', 'owner')).code, 'owner_limit', 'now three active owners');
+  // Editors at Cupd Café Quay: Priya (1 active) + one invitation = 2
+  assert.equal((await S(page, 'inviteByEmail', 'b-quay', 'ed2@example.com', 'editor')).ok, true);
+  assert.equal((await S(page, 'inviteByEmail', 'b-quay', 'ed3@example.com', 'editor')).code, 'editor_limit');
+  // An expired invitation no longer counts
+  team = await S(page, 'teamList', 'b-quay');
+  await dev(page, 'expireInvitation', team.invitations.find((i) => i.role === 'editor').invitation_id);
+  assert.equal((await S(page, 'inviteByEmail', 'b-quay', 'ed3@example.com', 'editor')).ok, true, 'expired invitations free the seat');
+  assert.equal((await S(page, 'inviteByEmail', 'b-quay', 'barista9@example.com', 'barista')).ok, true, 'Treats Staff are never limited');
+  // The team page shows the seats
+  await page.evaluate(() => localStorage.setItem('cupd-biz-business', 'b-quay'));
+  await page.goto(LOCAL + '/business/app/staff/');
+  await loaded(page);
+  assert.match(await page.locator('#st-seats').innerText(), /Owners 1 of 3 · Editors 2 of 2/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('migration: an owner approved in the app gets their café without claiming again; unclear cases are never migrated', async () => {
+  const { ctx, page, errors } = await open();
+  await signIn(page, 'legacy@example.com');
+  let me = await S(page, 'me');
+  assert.equal(me.businesses.length, 0, 'before the backfill: no café yet');
+  const claims = (await S(page, 'myClaims')).claims;
+  assert.equal(claims.find((c) => c.cafe_id === 'cafe-tidewater').status, 'approved', 'the app claim is already approved');
+  // Dry run: reports, creates nothing
+  const dry = await dev(page, 'backfill', null, true);
+  assert.deepEqual(dry.ready, ['claim-v1-a']);
+  assert.deepEqual(dry.manual_review.map((x) => x.claim_id).sort(), ['claim-v1-b', 'claim-v1-c'], 'two approved claims for one café go to manual review');
+  assert.ok(dry.already_done.includes('claim-0'));
+  assert.equal((await S(page, 'me')).businesses.length, 0, 'a dry run changes nothing');
+  // The real run
+  const run = await dev(page, 'backfill', null, false);
+  assert.ok(run.batch_id);
+  me = await S(page, 'me');
+  assert.deepEqual(me.businesses.map((b) => [b.cafe_id, b.role]), [['cafe-tidewater', 'owner']], 'owner straight away');
+  assert.equal((await S(page, 'submitClaim', 'cafe-tidewater', 'Tidewater', 'm@t.example', '')).code, 'cafe_already_claimed', 'no claiming again');
+  // Running again changes nothing
+  const again = await dev(page, 'backfill', null, false);
+  assert.deepEqual(again.ready, []);
+  assert.ok(again.already_done.includes('claim-v1-a'));
+  // Free management works with no Treats
+  const p = await S(page, 'profileGet', 'cafe-tidewater');
+  assert.equal((await S(page, 'profileSave', 'cafe-tidewater', { description: 'Harbour views, good flat whites.' }, p.version)).ok, true);
+  assert.equal((await S(page, 'treatsStatus', me.businesses[0].id)).state, 'none');
+  // Undo refuses once the owner has used it
+  assert.equal((await dev(page, 'undoBackfill', run.batch_id)).code, 'backfill_in_use');
+  // The unclear cases stay unmigrated
+  await as(page, 'casey@example.com');
+  assert.equal((await S(page, 'me')).businesses.length, 0);
+  await as(page, 'new@example.com');
+  assert.ok(!(await S(page, 'me')).businesses.some((b) => b.cafe_id === 'cafe-small-hours'));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('migration: a clean backfill can be undone before anyone uses it', async () => {
+  const { ctx, page } = await open();
+  await signIn(page, 'legacy@example.com');
+  const run = await dev(page, 'backfill', ['claim-v1-a'], false);
+  assert.equal((await S(page, 'me')).businesses.length, 1);
+  assert.equal((await dev(page, 'undoBackfill', run.batch_id)).ok, true);
+  assert.equal((await S(page, 'me')).businesses.length, 0);
+  await ctx.close();
+});
+
+test('claim evidence: private, own claim only, open claims only, type, size and count checked; deleted 90 days after the decision', async () => {
+  const { ctx, page, errors } = await open({ width: 390 });
+  await signIn(page, 'new@example.com');   // Robin: claim-1 pending, claim-2 needs info
+  // Refusals
+  assert.equal((await S(page, 'claimEvidenceBegin', 'claim-1', 'image/gif', 100, 'x.gif')).code, 'invalid_mime');
+  assert.equal((await S(page, 'claimEvidenceBegin', 'claim-1', 'application/pdf', 11 * 1024 * 1024, 'big.pdf')).code, 'too_large');
+  assert.equal((await S(page, 'claimEvidenceBegin', 'claim-0', 'application/pdf', 100, 'x.pdf')).code, 'not_found', 'someone else’s claim looks like no claim');
+  // A file whose real size doesn't match what was reserved is rejected
+  const b = await S(page, 'claimEvidenceBegin', 'claim-1', 'application/pdf', 100, 'x.pdf');
+  assert.equal((await page.evaluate(([p]) => window.CupdBizService.claimEvidenceUpload(p, new File([new Uint8Array(50)], 'x.pdf', { type: 'application/pdf' })), [b.path])).ok, true);
+  assert.equal((await S(page, 'claimEvidenceFinish', b.evidence_id)).code, 'upload_failed');
+  assert.equal((await S(page, 'claimEvidenceUpload', b.path + 'x', {})).ok, false, 'only a reserved path');
+  // Through the page: add two files on the claim being checked
+  await page.goto(LOCAL + '/cafes/claim/#status');
+  await page.click('[data-evidence="claim-1"]');
+  await page.waitForSelector('[data-ev-slot="claim-1"] input[type="file"]');
+  assert.match(await page.locator('[data-ev-slot="claim-1"]').innerText(), /don’t send personal ID/);
+  await page.setInputFiles('[data-ev-slot="claim-1"] input[type="file"]', [
+    { name: 'rates-bill.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 fictional') },
+    { name: 'hygiene.png', mimeType: 'image/png', buffer: Buffer.alloc(2048) }]);
+  await page.waitForFunction(() => document.querySelectorAll('[data-ev-slot="claim-1"] [data-ev-files] li:not([data-ev-busy])').length === 2);
+  const list = await S(page, 'claimEvidenceList', 'claim-1');
+  assert.deepEqual(list.files.map((f) => f.file_name), ['rates-bill.pdf', 'hygiene.png']);
+  assert.doesNotMatch(JSON.stringify(list), /url|path|https?:/i, 'names and sizes only: no way to open a file');
+  // A wrong type through the page is explained, not sent
+  await page.setInputFiles('[data-ev-slot="claim-1"] input[type="file"]', [{ name: 'passport.gif', mimeType: 'image/gif', buffer: Buffer.alloc(10) }]);
+  await page.waitForSelector('[data-ev-slot="claim-1"] [data-ev-err] .is-error');
+  // At most 5
+  for (let i = 0; i < 3; i++) {
+    const e = await S(page, 'claimEvidenceBegin', 'claim-1', 'image/png', 4, 'p' + i + '.png');
+    await page.evaluate(([p]) => window.CupdBizService.claimEvidenceUpload(p, new File([new Uint8Array(4)], 'p.png', { type: 'image/png' })), [e.path]);
+    assert.equal((await S(page, 'claimEvidenceFinish', e.evidence_id)).ok, true);
+  }
+  assert.equal((await S(page, 'claimEvidenceBegin', 'claim-1', 'image/png', 4, 'six.png')).code, 'evidence_limit');
+  // The claim on "needs info" also takes evidence; a decided one doesn't
+  assert.equal((await S(page, 'claimEvidenceBegin', 'claim-2', 'image/png', 4, 'x.png')).ok, true);
+  await dev(page, 'rejectClaim', 'claim-2');
+  assert.equal((await S(page, 'claimEvidenceBegin', 'claim-2', 'image/png', 4, 'y.png')).code, 'claim_not_open');
+  // Retention: kept until 90 days after the decision, then deleted
+  await dev(page, 'approveClaim', 'claim-1');
+  const t0 = await page.evaluate(() => Date.now());
+  assert.equal((await dev(page, 'purgeEvidence', t0 + 89 * 864e5)).deleted, 0);
+  assert.ok((await dev(page, 'purgeEvidence', t0 + 91 * 864e5)).deleted >= 5);
+  assert.deepEqual(await dev(page, 'evidence'), [], 'every file of a decided claim is gone, abandoned uploads included');
+  // Emails were queued, never sent
+  const box = await dev(page, 'outbox');
+  assert.ok(box.some((o) => o.claim_id === 'claim-1' && o.event === 'approved') && box.every((o) => o.sent === false));
+  assert.deepEqual(errors.filter((e) => !/Failed to load resource/.test(e)), []);
+  await ctx.close();
+});
+
+test('claim: a new account picks a username first; invalid or taken names are refused before sign-up; acknowledgement queued', async () => {
+  const { ctx, page, errors } = await open({ width: 390 });
+  await page.goto(LOCAL + '/cafes/claim/');
+  await page.click('[data-acc="signup"]');
+  await page.fill('#su-name', 'Jordan Ellis');
+  await page.fill('#su-user', 'alex.demo');
+  await page.fill('#su-email', 'jordan@example.com');
+  await page.fill('#su-pw', 'long-enough-1');
+  await page.click('[data-signup] button[type="submit"]');
+  await page.waitForSelector('[data-signup] [data-err] .is-error');
+  assert.match(await page.locator('[data-signup] [data-err]').innerText(), /taken/);
+  await page.fill('#su-user', 'cupd.official');
+  await page.click('[data-signup] button[type="submit"]');
+  await page.waitForFunction(() => /taken/.test(document.querySelector('[data-signup] [data-err]').innerText));
+  assert.equal((await S(page, 'signUp', 'J', 'j@example.com', 'long-enough-1', 'ab')).code, 'invalid_name');
+  assert.equal((await S(page, 'signUp', 'Jo', 'j@example.com', 'long-enough-1', 'No Spaces')).code, 'invalid_username');
+  await page.fill('#su-user', 'jordan.ellis');
+  await page.click('[data-signup] button[type="submit"]');
+  await page.waitForSelector('[data-check-email]:not([hidden])');
+  assert.equal((await S(page, 'isUsernameAvailable', 'jordan.ellis')).available, false, 'now taken');
+  // Without a username (the app's own sign-up), one is made up
+  assert.equal((await S(page, 'signUp', 'Kim', 'kim@example.com', 'long-enough-1')).ok, true);
+  // Confirm, sign in, claim: the acknowledgement is queued for the login email
+  await page.goto(LOCAL + (await dev(page, 'confirmLink', 'jordan@example.com')));
+  await page.waitForLoadState('load');
+  await page.evaluate(() => window.CupdBizService.signIn('jordan@example.com', 'long-enough-1'));
+  const me = await S(page, 'me');
+  assert.equal(me.user.username, 'jordan.ellis', 'the chosen username was kept');
+  const r = await S(page, 'submitClaim', 'cafe-lantern', 'Lantern Lane Café', 'hello@lantern.example', '');
+  assert.equal(r.ok, true); assert.ok(r.claim_id);
+  const q = (await dev(page, 'outbox')).filter((o) => o.claim_id === r.claim_id);
+  assert.deepEqual(q.map((o) => [o.event, o.to, o.sent]), [['received', 'jordan@example.com', false]], 'to the login email, not the typed business email; never sent here');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('profile editing: coffee, dietary options, amenities and menus save and publish; bad values are refused like the server', async () => {
+  const { ctx, page, errors } = await open();
+  await signIn(page);
+  const v = (await S(page, 'profileGet', 'cafe-cupd')).version;
+  const coffee = { roasters: [{ name: 'Example Roasters', website_url: 'https://roasters.example' }], beans: [{ name: 'House espresso', roaster: 'Example Roasters', origin: 'Brazil', notes: 'Chocolate, hazelnut' }] };
+  const s1 = await S(page, 'profileSave', 'cafe-cupd', { coffee, dietary_options: ['oat_milk', 'vegan_food', 'gluten_free_food'], amenities: ['wifi', 'step_free_access', 'dog_friendly'] }, v);
+  assert.equal(s1.ok, true);
+  const pub = await S(page, 'cafePublicProfile', 'cafe-cupd');
+  assert.deepEqual(pub.fields.dietary_options, ['oat_milk', 'vegan_food', 'gluten_free_food']);
+  assert.equal(pub.fields.coffee.beans[0].origin, 'Brazil');
+  for (const [k, val, code] of [['dietary_options', ['oat_milk', 'unicorn_milk'], 'invalid_dietary_options'], ['amenities', ['helipad'], 'invalid_amenities'],
+    ['coffee', { roasters: [{ name: 'x', website_url: 'http://insecure.example' }], beans: [] }, 'invalid_coffee'], ['contact_phone', 'call me', 'invalid_contact_phone']]) {
+    assert.equal((await S(page, 'profileSave', 'cafe-cupd', { [k]: val }, s1.version)).code, code, k);
+  }
+  // Menus: images and PDFs, at most 10; other types refused
+  assert.equal((await S(page, 'mediaBegin', 'cafe-cupd', 'menu_pdf', 'application/pdf', 3 * 1024 * 1024)).ok, true);
+  assert.equal((await S(page, 'mediaBegin', 'cafe-cupd', 'menu_pdf', 'application/zip', 3000)).code, 'invalid_mime');
+  assert.equal((await S(page, 'mediaBegin', 'cafe-cupd', 'gallery', 'image/jpeg', 6 * 1024 * 1024)).code, 'too_large');
+  assert.equal((await S(page, 'mediaBegin', 'cafe-cupd', 'menu_html', 'text/html', 10)).code, 'invalid_kind');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('public profile: only published visible fields, visible media and suppressed aggregates; never team, claims, evidence, billing or hidden content', async () => {
+  const { ctx, page } = await open();
+  await signIn(page, 'fern@example.com');   // a signed-in app user who doesn't manage Cupd Café
+  const p = await S(page, 'cafePublicProfile', 'cafe-cupd');
+  assert.deepEqual(Object.keys(p).sort(), ['cafe_address', 'cafe_name', 'claimed', 'community', 'fields', 'media', 'ok', 'stats', 'treats', 'verified', 'viewer_can_manage']);
+  assert.equal(p.viewer_can_manage, false);
+  assert.deepEqual(Object.keys(p.treats), ['enabled']);
+  assert.doesNotMatch(JSON.stringify(p), /owner@example|alex\.demo|chris|claim_|"claims"|evidence|subscription|stripe|audit|business_email|u-owner|"m-1|user_id|member/i);
+  for (const m of p.media) assert.deepEqual(Object.keys(m).filter((k) => /hidden|reason|status|user|uploaded_by/.test(k)), [], 'media carry no moderation or uploader data');
+  for (const v of Object.values(p.community)) assert.ok(v === null || v >= 5, 'small counts are null');
+  // Unclaimed: name and address only
+  const u = await S(page, 'cafePublicProfile', 'cafe-corner');
+  assert.deepEqual(u.fields, {}); assert.equal(u.verified, false);
+  await ctx.close();
+});
+
+test('demo isolation: even with the real backend configured, the demo runs on fixtures in the tab and never reaches Supabase', async () => {
+  const external = [];
+  const { ctx, page, errors } = await open({
+    overrides: { '/business/assets/config.js': (t) => t.replace("backend: 'fixtures',\n    supabase: { url: '', anonKey: '' },", "backend: 'supabase',\n    supabase: { url: 'https://previewref.supabase.co', anonKey: 'anon-test-key' },") },
+    onRequest: async (route, url) => { if (/supabase\.co/.test(url.hostname)) { external.push(url.href); await route.abort(); return true; } return false; },
+  });
+  await page.goto(LIVE + '/business/app/?demo=1&as=owner');
+  await loaded(page);
+  assert.equal(await page.evaluate(() => window.CupdBizService.mode), 'demo');
+  assert.match(await page.evaluate(() => JSON.stringify(window.CUPD_BUSINESS.service)), /supabase/, 'the override applied');
+  const p = await S(page, 'profileGet', 'cafe-cupd');
+  assert.equal(p.ok, true);
+  assert.equal(await page.evaluate(() => localStorage.getItem('cupd-biz-dev-db-v6')), null, 'nothing written outside the tab');
+  await page.goto(LIVE + '/business/app/');   // the same browser without ?demo: the real (here unreachable) backend, never the demo data
+  await page.waitForLoadState('load');
+  assert.notEqual(await page.evaluate(() => window.CupdBizService.mode), 'fixtures');
+  assert.deepEqual(external, [], 'the demo made no request to Supabase');
+  assert.deepEqual(errors.filter((e) => !/supabase|Failed to load/.test(e)), []);
   await ctx.close();
 });

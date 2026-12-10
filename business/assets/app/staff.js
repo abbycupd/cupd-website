@@ -29,9 +29,13 @@
       return S.teamList(b.id).then(function (r) {
         if (!r.ok) return U.error(el, r);
         var owners = r.members.filter(function (m) { return m.role === 'owner'; }).length;
+        /* Free seats (contract v2.4.0): 3 Owners and 2 Editors per café, counting open invitations. */
+        var openInv = function (role) { return r.invitations.filter(function (i) { return i.role === role && new Date(i.expires_at) > new Date(); }).length; };
+        var seats = { owner: owners + openInv('owner'), editor: r.members.filter(function (m) { return m.role === 'editor'; }).length + openInv('editor') };
         el.innerHTML =
           '<section class="blk"><div class="blk-head"><h2>' + U.esc(b.name) + ' team</h2><p>' + U.plural(r.members.length, 'person', 'people') + (r.invitations.length ? ' · ' + r.invitations.length + ' invited' : '') + '</p></div>' +
           '<div class="toolbar"><button type="button" class="btn" id="st-add">Invite by email</button><span class="muted">They sign in with their own Cupd. account, or create one with the same email. No shared passwords.</span></div>' +
+          '<p class="muted" id="st-seats">Owners ' + seats.owner + ' of 3 · Editors ' + seats.editor + ' of 2, free. Open invitations count; expired or cancelled ones don’t. Treats Staff aren’t limited.</p>' +
           '<div class="tbl-wrap"><table class="tbl tbl-stack"><caption class="sr">Team members</caption><thead><tr><th>Person</th><th>Role</th><th>Joined</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' +
           r.members.map(function (m) {
             var me = m.member_id === r.me, lastOwner = m.role === 'owner' && owners < 2;

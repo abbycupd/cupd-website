@@ -34,7 +34,8 @@
       '<div class="cl-switch" role="tablist" aria-label="Account"><button type="button" role="tab" aria-selected="true" data-acc="in">I have an account</button><button type="button" role="tab" aria-selected="false" data-acc="up">Create an account</button></div>' +
       '<form data-in novalidate><div class="field"><label for="a-em">Email</label><input type="email" id="a-em" autocomplete="email"></div><div class="field"><label for="a-pw">Password</label><input type="password" id="a-pw" autocomplete="current-password"></div><div data-err></div>' +
         '<button class="btn" type="submit">Sign in <span class="arrow" aria-hidden="true">→</span></button><p class="cl-small"><a href="/cafes/reset/">Forgotten your password?</a></p></form>' +
-      '<form data-up novalidate hidden><div class="field"><label for="u-nm">Your name</label><input type="text" id="u-nm" autocomplete="name" maxlength="60"></div><div class="field"><label for="u-em">Email</label><input type="email" id="u-em" autocomplete="email"><span class="hint">Use the address the invitation was sent to.</span></div>' +
+      '<form data-up novalidate hidden><div class="field"><label for="u-nm">Your name</label><input type="text" id="u-nm" autocomplete="name" maxlength="60"></div>' +
+        '<div class="field"><label for="u-un">Username</label><input type="text" id="u-un" autocomplete="username" maxlength="20" autocapitalize="none" spellcheck="false"><span class="hint">3 to 20 characters: lowercase letters, numbers, dots and underscores. Your team sees you by this name.</span></div><div class="field"><label for="u-em">Email</label><input type="email" id="u-em" autocomplete="email"><span class="hint">Use the address the invitation was sent to.</span></div>' +
         '<div class="field"><label for="u-pw">Password</label><input type="password" id="u-pw" autocomplete="new-password"><span class="hint">At least 8 characters.</span></div><div data-err></div>' +
         '<button class="btn" type="submit">Create my Cupd. account <span class="arrow" aria-hidden="true">→</span></button><p class="cl-small">By creating an account you agree to the <a href="/terms.html">terms</a> and <a href="/privacy.html">privacy notice</a>.</p></form>';
     Array.prototype.forEach.call(box.querySelectorAll('[data-acc]'), function (b) {
@@ -56,13 +57,14 @@
     $('[data-up]').addEventListener('submit', function (e) {
       e.preventDefault();
       var f = e.currentTarget, btn = f.querySelector('button'), err = f.querySelector('[data-err]');
-      var nm = $('#u-nm').value.trim(), em = $('#u-em').value.trim(), pw = $('#u-pw').value;
+      var nm = $('#u-nm').value.trim(), un = $('#u-un').value.trim().toLowerCase(), em = $('#u-em').value.trim(), pw = $('#u-pw').value;
       if (nm.length < 2) { err.innerHTML = alert('<p>' + esc(S.message('invalid_name')) + '</p>', 'error'); return; }
+      if (!/^[a-z0-9._]{3,20}$/.test(un)) { err.innerHTML = alert('<p>' + esc(S.message('invalid_username')) + '</p>', 'error'); return; }
       if (!EMAIL.test(em)) { err.innerHTML = alert('<p>' + esc(S.message('invalid_email')) + '</p>', 'error'); return; }
       if (pw.length < 8) { err.innerHTML = alert('<p>' + esc(S.message('weak_password')) + '</p>', 'error'); return; }
       busy(btn, true);
       N.remember(location.pathname);
-      S.signUp(nm, em, pw).then(function (r) {
+      S.signUp(nm, em, pw, un).then(function (r) {
         busy(btn, false);
         if (!r.ok) { err.innerHTML = alert('<p>' + esc(S.message(r.code)) + '</p>', 'error'); return; }
         box.innerHTML = alert('<p><strong>Check your email.</strong></p><p>We’ve sent a link to <strong>' + esc(r.email) + '</strong>. Open it in this browser to confirm your address, then you’ll come back here to accept the invitation. If it opens somewhere else, sign in and you’ll find the invitation under My cafés.</p>' +

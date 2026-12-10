@@ -312,3 +312,13 @@
 .ac-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 14px; }
 .ac-facts dt { color: var(--muted, #6E6A63); }
 .ac-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Claim evidence (contract §6) */
+.cl-ev { margin-top: 20px; padding: 18px 20px; border: 1px solid var(--line); display: grid; gap: 10px; max-width: 640px; }
+.cl-ev-h { font-size: 1rem; margin: 0; }
+.cl-ev-list { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: .92rem; }
+.cl-ev-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cl-ev-files li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.cl-claims .cl-ev-slot { width: 100%; }
+.cl-claims .cl-ev { margin-top: 8px; }
+.cl-ev input[type="file"] { max-width: 100%; }

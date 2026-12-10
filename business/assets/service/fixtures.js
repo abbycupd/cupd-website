@@ -28,7 +28,7 @@
     } catch (e) { return false; }
   })();
   var store = DEMO ? sessionStorage : localStorage;
-  var KEY = DEMO ? 'cupd-demo-db-v5' : 'cupd-biz-dev-db-v5';
+  var KEY = DEMO ? 'cupd-demo-db-v6' : 'cupd-biz-dev-db-v6';
   var SESSION_KEY = 'cupd-biz-dev-session';
   var SYNC_URL = '/__dev/fixture-db';
   var MIN = 60000;
@@ -638,16 +638,17 @@
     var inRange = db.ledger.filter(function (e) { return e.business_id === businessId && !e.practice && e.created_at >= from && e.created_at <= to; });
     var active = {}; inRange.forEach(function (e) { if (e.type === 'stamp' && !e.reversed) active[e.card_id] = 1; });
     var lapsed = cards.filter(function (c) { return c.last_visit && c.last_visit < now() - 30 * 24 * 60 * MIN; }).length;
-    var bands = [0, 0, 0, 0];
+    /* §11.5: percentage of stamps_required, as of now. */
+    var bands = [0, 0, 0, 0, 0];
     var req = (db.programmes[businessId] || {}).stamps_required || 8;
-    cards.forEach(function (c) { var f = c.balance / req; bands[f >= 1 ? 3 : f >= 0.66 ? 2 : f >= 0.33 ? 1 : 0]++; });
+    cards.forEach(function (c) { var f = c.balance / req; bands[f >= 1 ? 4 : f >= 0.75 ? 3 : f >= 0.5 ? 2 : f >= 0.25 ? 1 : 0]++; });
     return ok({ from: iso(from), to: iso(to), members_total: cards.length,
       new_members: cards.filter(function (c) { return c.created_at >= from && c.created_at <= to; }).length,
       active_members: Object.keys(active).length, lapsed_members: lapsed,
       rewards_ready: cards.filter(function (c) { return c.balance >= minCost; }).length,
       redemptions: inRange.filter(function (e) { return e.type === 'redeem' && !e.reversed; }).length,
       stamps_issued: inRange.filter(function (e) { return e.type === 'stamp' && !e.reversed; }).reduce(function (a, e) { return a + e.stamp_delta; }, 0),
-      progress_bands: [{ label: 'Just started', count: bands[0] }, { label: 'A third of the way', count: bands[1] }, { label: 'Nearly there', count: bands[2] }, { label: 'Reward ready', count: bands[3] }] });
+      progress_bands: ['0-24', '25-49', '50-74', '75-99', '100'].map(function (k, i) { return { band: k, cards: bands[i] }; }) });
   };
 
   /* business_member_history(business, card_ref) */
@@ -760,6 +761,7 @@
     if (db.invitations.some(function (i) { return i.business_id === businessId && i.email === email && i.status === 'open' && i.expires_at > now(); })) return fail('already_invited');
     if (openInvitesFor(email).length >= 3) return fail('rate_limited');
     if (role === 'editor' && editorSeats(businessId) >= EDITOR_LIMIT) return fail('editor_limit', { limit: EDITOR_LIMIT });
+    if (role === 'owner' && ownerSeats(businessId) >= OWNER_LIMIT) return fail('owner_limit', { limit: OWNER_LIMIT });
     if (rateHit('invite:' + businessId, 24 * 60 * MIN, 20)) return fail('rate_limited');
     var i = { id: uid('inv'), business_id: businessId, email: email, role: role, invited_by: g.user, token: newToken(), status: 'open', created_at: now(), expires_at: now() + 7 * 24 * 60 * MIN };
     db.invitations.push(i);
@@ -769,7 +771,11 @@
   /* Contract v2.3.0: up to 2 Editors per café, free. Counts active
      editors plus open editor invitations; owners and Treats staff aren't
      counted. Refused with editor_limit {limit:2}. */
-  var EDITOR_LIMIT = 2;
+  var EDITOR_LIMIT = 2, OWNER_LIMIT = 3;   // v2.4.0: up to 3 Owners, same counting
+  function ownerSeats(businessId, exceptInviteId) {
+    return db.members.filter(function (x) { return x.business_id === businessId && x.status === 'active' && x.role === 'owner'; }).length +
+      db.invitations.filter(function (i) { return i.business_id === businessId && i.role === 'owner' && i.status === 'open' && i.expires_at > now() && i.id !== exceptInviteId; }).length;
+  }
   function editorSeats(businessId, exceptInviteId) {
     return db.members.filter(function (x) { return x.business_id === businessId && x.status === 'active' && x.role === 'editor'; }).length +
       db.invitations.filter(function (i) { return i.business_id === businessId && i.role === 'editor' && i.status === 'open' && i.expires_at > now() && i.id !== exceptInviteId; }).length;
@@ -803,6 +809,7 @@
     if (t.id === m.id) return fail('cannot_change_self');
     if (t.role === 'owner' && role !== 'owner' && activeOwners(t.business_id).length < 2) return fail('last_owner');
     if (role === 'editor' && t.role !== 'editor' && editorSeats(t.business_id) >= EDITOR_LIMIT) return fail('editor_limit', { limit: EDITOR_LIMIT });
+    if (role === 'owner' && t.role !== 'owner' && ownerSeats(t.business_id) >= OWNER_LIMIT) return fail('owner_limit', { limit: OWNER_LIMIT });
     t.role = role;
     audit(t.business_id, g.user, 'team.role_changed', user(t.user_id).name + ' is now ' + role + '.');
     return ok();
@@ -833,6 +840,7 @@
   function join(g, i) {
     var existing = membership(g.user, i.business_id);
     if (!existing && i.role === 'editor' && editorSeats(i.business_id, i.id) >= EDITOR_LIMIT) return fail('editor_limit', { limit: EDITOR_LIMIT });
+    if (!existing && i.role === 'owner' && ownerSeats(i.business_id, i.id) >= OWNER_LIMIT) return fail('owner_limit', { limit: OWNER_LIMIT });
     if (!existing) db.members.push({ id: uid('m'), business_id: i.business_id, user_id: g.user, role: i.role, status: 'active', created_at: now() });
     i.status = 'accepted'; i.token = null;
     audit(i.business_id, g.user, 'team.joined', user(g.user).name + ' accepted the invitation as ' + i.role + '.');
@@ -1161,17 +1169,27 @@
   };
 
   /* get_cafe_public_profile(cafe): what signed-in app users see (§9). */
+  /* get_cafe_public_profile §9 (v2.3.0). Only the café's name and address,
+     published visible non-empty fields, visible media, community aggregates
+     (public accounts only; 1–4 → null; no average under 5 ratings),
+     treats.enabled, verified and viewer_can_manage. Never team, claims,
+     evidence, billing, audit, hidden content or customer data. */
   api.cafePublicProfile = function (cafeId) {
     var u = currentUserId(); if (!u) return fail('not_signed_in');
     var d = find(db.directory, cafeId); if (!d) return fail('not_found');
     var l = locOfCafe(cafeId), p = l ? profileOf(cafeId) : null;
-    var owner = null;
-    if (p) { owner = {}; FIELDS.forEach(function (k) { owner[k] = p.hidden[k] ? null : copy(p.fields[k]); }); }
+    var fields = {};
+    if (p) FIELDS.forEach(function (k) { var v = p.fields[k]; if (!p.hidden[k] && v != null && v !== '' && !(Array.isArray(v) && !v.length)) fields[k] = copy(v); });
+    var sup = function (n) { return n == null || (n >= 1 && n <= 4) ? null : n; };
+    var ratingCount = d.cupds == null ? null : Math.round(d.cupds * 0.9);
+    var community = { cupds: sup(d.cupds), people: sup(d.people), rating_count: sup(ratingCount), average_rating: ratingCount != null && ratingCount >= 5 ? d.rating : null };
     var m = l && membership(u, l.business_id);
-    return ok({ cafe_name: d.name, cafe_address: d.address, claimed: !!d.claimed, verified: !!l, owner: owner,
+    return ok({ cafe_name: d.name, cafe_address: d.address, claimed: !!d.claimed, verified: !!l, fields: fields,
       media: l ? liveMedia(cafeId).filter(function (x) { return !x.hidden_reason; }).map(function (x) { return mediaJson(x, false); }) : [],
-      viewer_can_manage: !!m && can(m, 'profile.edit'), treats: { enabled: !!l && canRedeemState(l.id) },
-      stats: { rating: d.rating, cupds: d.cupds, people: d.people } });
+      community: community, treats: { enabled: !!l && canRedeemState(l.id) },
+      viewer_can_manage: !!m && can(m, 'profile.edit'),
+      // the pages' shape, built the same way the adapter builds it
+      stats: { rating: community.average_rating, rating_count: community.rating_count, cupds: community.cupds, people: community.people } });
   };
 
   /* cafe_insights(cafe, from, to) §9a: aggregates only, small counts null. */
@@ -1198,14 +1216,29 @@
   };
   /* Sign-up. With the real backend Supabase emails a confirmation link to
      /cafes/confirm/; until it's opened there's no session. */
-  api.signUp = function (name, email, password) {
+  /* is_username_available §2: signed-out callers may use it. */
+  var RESERVED = ['admin', 'administrator', 'cupd', 'cupd.co.uk', 'support', 'help', 'root', 'staff', 'moderator', 'owner', 'treats', 'business', 'official'];
+  function usernameFree(u) { return !RESERVED.some(function (r) { return u === r || u.indexOf('cupd') === 0; }) && !db.users.some(function (x) { return x.username === u; }); }
+  api.isUsernameAvailable = function (username) {
+    var u = String(username || '').trim().toLowerCase();
+    if (rateHit('username:' + (currentUserId() || 'anon'), 10 * MIN, 60)) return fail('rate_limited');
+    return ok({ available: USERNAME_RE.test(u) && usernameFree(u) });
+  };
+  var USERNAME_RE = /^[a-z0-9._]{3,20}$/;
+  /* Sign-up §2. A username is optional; if sent it must be valid, unique and
+     unreserved or the whole sign-up fails. Without one: user_<8 characters>. */
+  api.signUp = function (name, email, password, username) {
     email = String(email || '').trim().toLowerCase();
     name = String(name || '').trim();
+    var un = String(username || '').trim().toLowerCase();
     if (name.length < 2) return fail('invalid_name');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fail('invalid_email');
     if (String(password || '').length < 8) return fail('weak_password');
+    if (un && !USERNAME_RE.test(un)) return fail('invalid_username');
+    if (un && !usernameFree(un)) return fail('username_taken');
     if (db.users.some(function (u) { return u.email === email; })) return fail('email_in_use');
-    var u = { id: uid('u'), email: email, name: name, username: email.split('@')[0].replace(/[^a-z0-9._]/g, '').slice(0, 20) || 'new.user', email_confirmed: false };
+    if (!un) un = 'user_' + fnv(email + now()).toString(36).padStart(8, '0').slice(0, 8);
+    var u = { id: uid('u'), email: email, name: name, username: un, email_confirmed: false };
     db.users.push(u); db.testAccounts.push(u.id);
     db.passwords = db.passwords || {}; db.passwords[u.id] = password;
     return ok({ confirmation_sent: true, email: email });
@@ -1235,11 +1268,85 @@
     if (mine) {                                      // resubmitting a rejected claim, or answering a request for more information
       mine.business_name = name; mine.business_email = em; mine.note = String(note || '').trim(); mine.status = 'pending'; mine.review_state = null; mine.review_message = null; mine.created_at = now();
     } else {
-      db.claims.push({ id: uid('claim'), user_id: g.user, cafe_id: c.id, cafe_name: c.name, cafe_address: c.address, business_name: name, business_email: em, note: String(note || '').trim(),
-        status: 'pending', review_state: null, review_message: null, created_at: now() });
+      mine = { id: uid('claim'), user_id: g.user, cafe_id: c.id, cafe_name: c.name, cafe_address: c.address, business_name: name, business_email: em, note: String(note || '').trim(),
+        status: 'pending', review_state: null, review_message: null, source: 'web', created_at: now() };
+      db.claims.push(mine);
     }
-    return ok({ status: 'pending', review_state: null });
+    outbox(mine, 'received');
+    return ok({ status: 'pending', review_state: null, claim_id: mine.id });
   };
+
+  /* ------------------------------------------------------------------
+     CLAIM EVIDENCE §6 (v2.3.0). Private bucket claim-evidence: there is
+     no read policy, so nobody but the reviewer can open a file, the
+     claimant included. The fixtures never keep file contents, only the
+     metadata the claimant may see. Deleted 90 days after the decision.
+     ------------------------------------------------------------------ */
+  var EVIDENCE_MIME = ['application/pdf', 'image/jpeg', 'image/png'], EVIDENCE_MAX = 10 * 1024 * 1024, EVIDENCE_LIMIT = 5;
+  function ownClaim(g, claimId) {
+    var c = find(db.claims, claimId);
+    if (!c || c.user_id !== g.user) return { error: fail('not_found') };   // someone else's claim looks like no claim
+    return { c: c };
+  }
+  function claimOpen(c) { return c.status === 'pending'; }   // pending, including needs_info
+  api.claimEvidenceBegin = function (claimId, mime, bytes, fileName) {
+    var g = guardCm(); if (g.error) return g.error;
+    var x = ownClaim(g, claimId); if (x.error) return x.error;
+    if (!claimOpen(x.c)) return fail('claim_not_open');
+    if (EVIDENCE_MIME.indexOf(mime) === -1) return fail('invalid_mime');
+    if (!(bytes > 0) || bytes > EVIDENCE_MAX) return fail('too_large');
+    db.evidence = db.evidence || [];
+    if (db.evidence.filter(function (e) { return e.claim_id === claimId && e.status !== 'abandoned'; }).length >= EVIDENCE_LIMIT) return fail('evidence_limit');
+    if (rateHit('evidence:' + g.user, 24 * 60 * MIN, 30)) return fail('rate_limited');
+    var e = { id: uid('ev'), claim_id: claimId, user_id: g.user, mime: mime, bytes: bytes, file_name: String(fileName || 'file').replace(/[^\w .()-]/g, '_').slice(0, 120),
+      path: claimId + '/' + uid('obj'), status: 'reserved', reserved_at: now(), uploaded: null, uploaded_at: null };
+    db.evidence.push(e);
+    return ok({ evidence_id: e.id, path: e.path });
+  };
+  /* Storage: only the path reserved by this user in the last 30 minutes. Upload only. */
+  api.claimEvidenceUpload = function (path, file) {
+    var u = currentUserId(); if (!u) return fail('not_signed_in');
+    var e = (db.evidence || []).filter(function (x) { return x.path === path; })[0];
+    if (!e || e.user_id !== u || e.status !== 'reserved' || now() - e.reserved_at > 30 * MIN) return fail('upload_failed');
+    e.uploaded = { mime: file && file.type, bytes: file && file.size };
+    return ok();
+  };
+  api.claimEvidenceFinish = function (evidenceId) {
+    var g = guardCm(); if (g.error) return g.error;
+    var e = find(db.evidence || [], evidenceId);
+    if (!e || e.user_id !== g.user) return fail('not_found');
+    if (e.status !== 'reserved' || !e.uploaded) return fail('upload_failed');
+    if (e.uploaded.mime !== e.mime || e.uploaded.bytes !== e.bytes) { e.status = 'abandoned'; return fail('upload_failed'); }   // the server checks the real object
+    e.status = 'stored'; e.uploaded_at = now();
+    return ok();
+  };
+  api.claimEvidenceList = function (claimId) {
+    var g = guardCm(); if (g.error) return g.error;
+    var x = ownClaim(g, claimId); if (x.error) return x.error;
+    return ok({ files: (db.evidence || []).filter(function (e) { return e.claim_id === claimId && e.status === 'stored'; }).map(function (e) {
+      return { evidence_id: e.id, file_name: e.file_name, mime: e.mime, bytes: e.bytes, uploaded_at: iso(e.uploaded_at) };   // never a path or URL
+    }) });
+  };
+  /* What admin_approve_cafe_claim and the backfill create, in one step:
+     the café's business, its location and the owner membership. */
+  function createCafeBusiness(c, why) {
+    var l0 = locOfCafe(c.cafe_id); if (l0) return l0.business_id;
+    var bid = 'b-' + c.cafe_id, lid = 'l-' + c.cafe_id;
+    db.businesses.push({ id: bid, name: c.cafe_name, status: 'active', is_test: true, created_at: now() });
+    db.locations.push({ id: lid, business_id: bid, cafe_id: c.cafe_id, name: c.cafe_name, address: c.cafe_address, join_code: 'NEW' + String(fnv(bid) % 100000).padStart(5, '0'), status: 'active' });
+    db.members.push({ id: uid('m'), business_id: bid, user_id: c.user_id, role: 'owner', status: 'active', created_at: now() });
+    db.brand[bid] = { display_name: c.cafe_name, logo: null, bg: '#111111', fg: '#F5F1E8', label: '#A88A63' };
+    db.profiles[c.cafe_id] = Seed.blankProfile();
+    audit(bid, null, 'business.created', why);
+    return bid;
+  }
+  /* email_outbox §6: queued, never sent from the fixtures. */
+  function outbox(c, event) {
+    db.outbox = db.outbox || [];
+    var key = c.id + ':' + event + ':' + (c.created_at || 0);
+    if (db.outbox.some(function (o) { return o.key === key; })) return;   // idempotent per claim and event
+    db.outbox.push({ key: key, claim_id: c.id, event: event, to: user(c.user_id).email, queued_at: now(), sent: false });
+  }
   /* get_my_cafe_claims() */
   api.myClaims = function () {
     var g = guardCm(); if (g.error) return g.error;
@@ -1363,25 +1470,76 @@
     /* Claims are approved by Cupd. staff on the server. This stands in for that review. */
     approveClaim: function (claimId) {
       var c = find(db.claims, claimId); if (!c) return Promise.resolve(fail('not_found'));
+      if (c.status === 'approved' && locOfCafe(c.cafe_id)) return Promise.resolve(ok());   // approving twice changes nothing
       c.status = 'approved'; c.review_state = null; c.review_message = null; c.reviewed_at = now();
-      var d = find(db.directory, c.cafe_id); if (d) d.claimed = true;
-      if (!locOfCafe(c.cafe_id)) {
-        var bid = 'b-' + c.cafe_id, lid = 'l-' + c.cafe_id;
-        db.businesses.push({ id: bid, name: c.cafe_name, status: 'active', is_test: true, created_at: now() });
-        db.locations.push({ id: lid, business_id: bid, cafe_id: c.cafe_id, name: c.cafe_name, address: c.cafe_address, join_code: 'NEW' + String(fnv(bid) % 100000).padStart(5, '0'), status: 'active' });
-        db.members.push({ id: uid('m'), business_id: bid, user_id: c.user_id, role: 'owner', status: 'active', created_at: now() });
-        db.brand[bid] = { display_name: c.cafe_name, logo: null, bg: '#111111', fg: '#F5F1E8', label: '#A88A63' };
-        db.profiles[c.cafe_id] = Seed.blankProfile();
-        audit(bid, null, 'business.created', 'Cupd. approved the claim for ' + c.cafe_name + '. Management access granted (simulated).');
-      }
+      var d = find(db.directory, c.cafe_id); if (d) { d.claimed = true; d.owner_user_id = c.user_id; }
+      outbox(c, 'approved');
+      createCafeBusiness(c, 'Cupd. approved the claim for ' + c.cafe_name + '. Management access granted (simulated).');
       return push().then(function () { return ok(); });
     },
+    /* admin_backfill_claim_owners(claim_ids, dry_run) §6: only clean cases
+       (A_ready: one approved claim, by the café's current owner, no business
+       yet) get a business and an owner membership. Everything else goes to
+       manual review and is never migrated automatically. cafes and
+       cafe_claims are not touched. */
+    backfill: function (claimIds, dryRun) {
+      var report = { dry_run: !!dryRun, ready: [], manual_review: [], already_done: [] };
+      db.claims.filter(function (c) { return c.status === 'approved' && (!claimIds || claimIds.indexOf(c.id) !== -1); }).forEach(function (c) {
+        if (locOfCafe(c.cafe_id)) return report.already_done.push(c.id);
+        var d = find(db.directory, c.cafe_id) || {};
+        var approved = db.claims.filter(function (x) { return x.cafe_id === c.cafe_id && x.status === 'approved'; });
+        if (approved.length === 1 && d.owner_user_id === c.user_id) report.ready.push(c.id);
+        else report.manual_review.push({ claim_id: c.id, reason: approved.length > 1 ? 'several approved claims' : 'owner does not match' });
+      });
+      if (dryRun) return Promise.resolve(ok(report));
+      var batch = { id: uid('bf'), created_at: now(), claims: report.ready.slice(), created: [] };
+      report.ready.forEach(function (id) {
+        var c = find(db.claims, id);
+        batch.created.push(createCafeBusiness(c, 'Moved over from an approved app claim. No new claim needed.'));
+      });
+      db.backfills = db.backfills || []; db.backfills.push(batch);
+      report.batch_id = batch.id;
+      return push().then(function () { return ok(report); });
+    },
+    /* admin_undo_backfill(batch_id): refuses if anything was created since. */
+    undoBackfill: function (batchId) {
+      var b = find(db.backfills || [], batchId); if (!b) return Promise.resolve(fail('not_found'));
+      var touched = b.created.some(function (bid) {
+        var l = db.locations.filter(function (x) { return x.business_id === bid; })[0];
+        return db.members.filter(function (m) { return m.business_id === bid; }).length > 1 || db.invitations.some(function (i) { return i.business_id === bid; }) ||
+          (l && profileOf(l.cafe_id).version > 1);
+      });
+      if (touched) return Promise.resolve(fail('backfill_in_use'));
+      b.created.forEach(function (bid) {
+        var l = db.locations.filter(function (x) { return x.business_id === bid; })[0];
+        db.members = db.members.filter(function (m) { return m.business_id !== bid; });
+        db.locations = db.locations.filter(function (x) { return x.business_id !== bid; });
+        db.businesses = db.businesses.filter(function (x) { return x.id !== bid; });
+        if (l) delete db.profiles[l.cafe_id];
+      });
+      db.backfills = db.backfills.filter(function (x) { return x.id !== batchId; });
+      return push().then(function () { return ok(); });
+    },
+    /* The retention job: evidence is deleted 90 days after the decision. */
+    purgeEvidence: function (atTime) {
+      var t = atTime || now(), before = (db.evidence || []).length;
+      db.evidence = (db.evidence || []).filter(function (e) {
+        var c = find(db.claims, e.claim_id);
+        var decided = c && (c.status === 'approved' || c.status === 'rejected') ? c.reviewed_at : null;
+        return !(decided && t - decided >= 90 * 24 * 60 * MIN);
+      });
+      return push().then(function () { return ok({ deleted: before - db.evidence.length }); });
+    },
+    /* Reviewer-side view (service role). Metadata only, never contents. */
+    evidence: function () { return (db.evidence || []).map(function (e) { return { id: e.id, claim_id: e.claim_id, status: e.status, mime: e.mime, bytes: e.bytes }; }); },
+    outbox: function () { return (db.outbox || []).slice(); },
+    expireInvitation: function (invitationId) { var i = find(db.invitations, invitationId); if (i) i.expires_at = now() - 1; return push(); },
     requestInfo: function (claimId, message) {
-      var c = find(db.claims, claimId); if (c) { c.status = 'pending'; c.review_state = 'needs_info'; c.review_message = message || 'Please send a photo of something showing the café name and your name, such as a utility bill or a business bank letter.'; }
+      var c = find(db.claims, claimId); if (c) { c.status = 'pending'; c.review_state = 'needs_info'; outbox(c, 'needs_info'); c.review_message = message || 'Please send a photo of something showing the café name and your name, such as a utility bill or a business bank letter.'; }
       return push();
     },
     rejectClaim: function (claimId, message) {
-      var c = find(db.claims, claimId); if (c) { c.status = 'rejected'; c.review_state = null; c.review_message = message || 'We couldn\'t confirm you run this café.'; c.reviewed_at = now(); }
+      var c = find(db.claims, claimId); if (c) { c.status = 'rejected'; c.review_state = null; c.review_message = message || 'We couldn\'t confirm you run this café.'; c.reviewed_at = now(); outbox(c, 'rejected'); }
       return push();
     },
     claims: function () { return db.claims.map(function (c) { return { id: c.id, cafe_name: c.cafe_name, status: c.status, review_state: c.review_state, user: user(c.user_id).email }; }); },

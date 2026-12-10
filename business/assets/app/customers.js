@@ -12,7 +12,9 @@
       var S = ctx.S, b = ctx.business;
       return S.treatsSummary(b.id).then(function (r) {
         if (!r.ok) return U.error(el, r);
-        var total = r.progress_bands.reduce(function (a, x) { return a + x.count; }, 0) || 1;
+        var BAND = { '0-24': 'Just started', '25-49': 'A quarter of the way', '50-74': 'Halfway', '75-99': 'Nearly there', '100': 'Reward ready' };
+        var bands = (r.progress_bands || []).map(function (x) { return { label: BAND[x.band] || x.band, count: x.cards || 0 }; });
+        var total = bands.reduce(function (a, x) { return a + x.count; }, 0) || 1;
         el.innerHTML =
           '<section class="blk"><div class="blk-head"><h2>Last 28 days</h2><p>' + U.esc(b.name) + '</p></div><div class="kpis">' +
             kpi('Members', U.num(r.members_total), U.num(r.new_members) + ' joined in the last 28 days') +
@@ -21,7 +23,7 @@
             kpi('Redeemed', U.num(r.redemptions), U.num(r.stamps_issued) + ' stamps given') +
           '</div></section>' +
           '<section class="blk two"><div>' +
-            U.hbars({ title: 'Where members are on the card', sub: 'Share of all members', rows: r.progress_bands.map(function (x) { return { label: x.label, value: x.count, text: Math.round(100 * x.count / total) + '%' }; }) }) +
+            U.hbars({ title: 'Where members are on the card', sub: 'Share of all members', rows: bands.map(function (x) { return { label: x.label, value: x.count, text: Math.round(100 * x.count / total) + '%' }; }) }) +
           '</div><div><div class="blk-head"><h2>Look up a card</h2></div>' +
             '<form id="cu-form" class="cu-look" novalidate><div class="fld"><label for="cu-ref">Card reference</label><input type="text" id="cu-ref" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7Q2MX"><span class="hint">Shown on the scanner and in Stamps &amp; rewards. Customers can read it from their Treats Card.</span><span class="err" id="cu-err" role="alert"></span></div>' +
             '<button class="btn" type="submit">Look up</button></form></div></section>' +

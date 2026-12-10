@@ -1,7 +1,7 @@
-# Café management: website integration with contract v2.2.0
+# Café management: website integration with contract v2.3.0 (v2.4.0 limits)
 
 For: the app agent (contract owner) and whoever connects the website.
-Contract: `/Users/abby/cupd/docs/business-loyalty/api-contract-v2.md`, v2.2.0.
+Contract: `/Users/abby/cupd/docs/business-loyalty/api-contract-v2.md`, v2.3.0 and v2.4.0.
 Website branch: `feature/cafe-management` in `~/cupd-cafes` (not pushed). Everything runs today on fictional fixtures. The website hasn't created or changed any table, function, policy, auth setting or Stripe object.
 
 **Ground rules**
@@ -47,7 +47,7 @@ Two backends sit behind it, with the same operation names and response shapes:
 
 Preview-only, never called on the real backend: `checkoutSession`, `payCheckout`, `portalSetCancel`, `portalUpdateCard` (they stand in for Stripe's hosted pages) and everything under `S.dev` (simulated webhooks, approvals, emails). With the adapter they return `not_configured`.
 
-The test suite checks that the adapter has a mapping for every fixture operation, declares contract 2.2.0, holds no keys, and no longer uses v1-only names (`business_loyalty_members`, `business_invite_member`, `p_card_id`).
+The test suite checks that the adapter has a mapping for every fixture operation, declares contract 2.3.0, holds no keys, and no longer uses v1-only names (`business_loyalty_members`, `business_invite_member`, `p_card_id`).
 
 ## 3. Return paths and the invite token (§15)
 
@@ -64,23 +64,34 @@ Every private page currently allows `connect-src 'self'` only. There are no `*.s
 3. On the private pages, change `connect-src 'self'` to `connect-src 'self' https://<ref>.supabase.co`, and add `https://<ref>.supabase.co https://lh3.googleusercontent.com` to `img-src`. No `wss`. Stripe needs no entry (top-level navigation).
 4. Abby adds the two Auth redirect URLs (`/cafes/confirm/`, `/cafes/reset/`) on the preview branch first.
 
-## 5. Answered in contract v2.3.0 (9 Dec 2026): adapter changes to make
+## 5. Contract v2.3.0 / v2.4.0: done in the adapter (10 Dec 2026)
 
-The app agent answered all six questions in v2.3.0. The adapter is still written against v2.2.0 and is switched off. Before connecting:
+All six answers from the app session are implemented in `supabase-adapter.js` (`CONTRACT = '2.3.0'`) and covered by `tests/business/adapter-contract.test.mjs`, which uses a fake supabase-js client.
 
-1. **Programme and join code**: move off `get_my_businesses` (deprecated, removed in v3) to `business_get_treats_setup(p_business_id)` (owner only). It returns the programme and `locations[{location_id, cafe_id, cafe_name, join_code}]`.
-2. **`cafe_profile_get`**: the fields are under `fields` (null when empty). `content_status` lists only hidden items, as `{ "<field>" | "media:<id>": {status, reason} }`.
-3. **Stats**: from `get_cafe_public_profile.community = {cupds, people, average_rating, rating_count}`. Values 1 to 4 come back null, and `average_rating` is null below 5 ratings. `cafe_profile_get` has no stats.
-4. **Sign-up**: a username is optional (otherwise `user_xxxxxxxx`). If one is sent, it must match `^[a-z0-9._]{3,20}$`; check it first with `is_username_available`. Recommended, because teams see each other by username.
-5. **`business_treats_summary`**: confirmed. Dates are `YYYY-MM-DD`, Europe/London, inclusive. `progress_bands: [{band, cards}]`.
-6. **Edge Function errors**: a non-2xx status with `{ok:false, code}`. With supabase-js v2, read the code with `await error.context.json()`, not `data.code`.
+| # | Change | How |
+|---|---|---|
+| 1 | Programme and join code | `business_get_treats_setup(p_business_id)`. `get_my_businesses` is never called. |
+| 2 | Profile shape | `fields` (nulls dropped); `content_status` read as a map of hidden items only, including `media:<id>` |
+| 3 | Stats | from `get_cafe_public_profile.community`. Suppressed values stay null. |
+| 4 | Sign-up username | collected on the claim and invite pages, checked with `is_username_available` first, sent as `options.data.username` |
+| 5 | Treats summary | Europe/London `YYYY-MM-DD`, inclusive, contract `progress_bands` |
+| 6 | Edge Function errors | `await error.context.json()`; only Stripe URLs are followed |
 
-Also new in v2.3.0:
+Also done:
 
-- `editor_limit {limit:2}`: already in the fixtures and the messages.
-- Claim evidence: `claim_evidence_begin_upload` → private `claim-evidence` bucket → `claim_evidence_finish`. PDF, JPEG or PNG, up to 10 MB each and 5 files. No personal ID.
-- Claim emails: queued by a trigger into `email_outbox` and sent by the transactional-email function. Off until Abby approves.
-- Migration of approved claims: `admin_backfill_claim_owners` (dry run first).
+- claim evidence (begin → upload to `claim-evidence` → finish; list without URLs)
+- `owner_limit` and `editor_limit` messages and seat counts
+- `submit_cafe_claim` claim id (read back from `get_my_cafe_claims`)
+
+`docs/cafes/rpc-calls.json` lists every call and parameter for the app session to diff against the SQL.
+
+**Open with the app session:**
+
+- `submit_cafe_claim` could return `claim_id` (patch-level), saving the read-back.
+- `claim_evidence_begin_upload` has no file-name parameter, but `claim_evidence_list` returns `file_name`. Where does the name come from?
+- `business_get_brand` and `business_loyalty_stats` are called by Treats pages but aren't in the v2 contract. They're Treats-only, so they don't block free management.
+
+The deployment order is in [LAUNCH-PLAN.md](LAUNCH-PLAN.md).
 
 ## 6. What the website will do once connected
 

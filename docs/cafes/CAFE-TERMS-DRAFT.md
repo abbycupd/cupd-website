@@ -28,7 +28,7 @@ These terms add to the [Cupd. Terms of Use](https://cupd.co.uk/terms.html) for a
 
 ## 3. Your team
 
-3.1 A café can have more than one Owner. Owners can invite Editors and, with Treats, Treats Staff. Each café can have up to two Editors free of charge.
+3.1 A café can have up to three Owners. Owners can invite Editors and, with Treats, Treats Staff. Each café can have up to two Editors free of charge. Open invitations count towards these limits.
 
 3.2 Each person uses their own Cupd. account. You're responsible for everyone you invite, and for removing access when someone leaves.
 
@@ -52,7 +52,7 @@ These terms add to the [Cupd. Terms of Use](https://cupd.co.uk/terms.html) for a
 
 5.3 Only a café's Owners can start, change or cancel Treats.
 
-5.4 Payments are taken monthly in advance by card through Stripe. Your card statement shows [CUPD TREATS]. If a payment fails, we'll tell you and retry. Treats may be suspended if payment isn't made.
+5.4 Payments are taken monthly in advance by card through Stripe. Your card statement shows CUPD.CO.UK. If a payment fails, we'll tell you and retry. Treats may be suspended if payment isn't made.
 
 5.5 You set your rewards and how many stamps they need. You must honour rewards your customers have earned, under the rules you set.
 

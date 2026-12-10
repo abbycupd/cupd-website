@@ -99,6 +99,7 @@
             </form>
             <form data-signup novalidate hidden>
               <div class="field"><label for="su-name">Your name</label><input type="text" id="su-name" autocomplete="name" maxlength="60" required></div>
+              <div class="field"><label for="su-user">Username</label><input type="text" id="su-user" autocomplete="username" maxlength="20" required autocapitalize="none" spellcheck="false" aria-describedby="su-user-h"><span class="hint" id="su-user-h" data-user-hint>3 to 20 characters: lowercase letters, numbers, dots and underscores. Your team sees you by this name.</span></div>
               <div class="field"><label for="su-email">Email</label><input type="email" id="su-email" autocomplete="email" required></div>
               <div class="field"><label for="su-pw">Password</label><input type="password" id="su-pw" autocomplete="new-password" minlength="8" required aria-describedby="su-pw-h"><span class="hint" id="su-pw-h">At least 8 characters.</span></div>
               <div data-err></div>
@@ -130,7 +131,7 @@
             <form data-claim novalidate>
               <div class="field"><label for="c-biz">Business name</label><input type="text" id="c-biz" maxlength="120" required autocomplete="organization"><span class="hint">As it appears on invoices or your signage.</span></div>
               <div class="field"><label for="c-email">Business email</label><input type="email" id="c-email" required autocomplete="email"><span class="hint">An address at your café’s own website helps us check your claim faster.</span></div>
-              <div class="field"><label for="c-note">Anything that helps us check <span class="hint">(optional)</span></label><textarea id="c-note" maxlength="1000" rows="4" aria-describedby="c-note-h"></textarea><span class="hint" id="c-note-h">Your role, the café’s phone number, or a link to its website or Instagram. Up to 1,000 characters.</span></div>
+              <div class="field"><label for="c-note">Anything that helps us check <span class="hint">(optional)</span></label><textarea id="c-note" maxlength="1000" rows="4" aria-describedby="c-note-h"></textarea><span class="hint" id="c-note-h">Your role, the café’s phone number, or a link to its website or official Instagram. Up to 1,000 characters. You can add documents on the next step.</span></div>
               <label class="check"><input type="checkbox" id="c-confirm"><span>I own or manage this café, and I’m allowed to manage its profile on Cupd.</span></label>
               <div data-err></div>
               <div class="cl-actions"><button class="btn" type="submit">Send my claim <span class="arrow" aria-hidden="true">→</span></button><button type="button" class="text-link cl-back" data-back><span>Choose another café</span></button></div>
@@ -142,9 +143,10 @@
             <p class="cl-tick" aria-hidden="true">✓</p>
             <h2 class="cl-h" id="done-h">Claim sent.</h2>
             <p class="cl-p" data-done-text></p>
+            <div data-evidence-done></div>
             <ol class="cl-next">
               <li><b>We check your details</b>A person at Cupd. compares them with the café’s public listings, and may contact the café to confirm.</li>
-              <li><b>We email you</b>When it’s approved, or if we need anything else.</li>
+              <li><b>We email you</b>To confirm we’ve received your claim, then again with our decision or if we need anything else.</li>
               <li><b>You make it yours</b>Sign in to edit your café profile and work through a short set-up checklist.</li>
             </ol>
             <div class="cl-actions"><a class="btn" href="#status">Check claim status</a><a class="text-link" href="/cafes/demo/"><span>Try the demo while you wait</span> <span aria-hidden="true">→</span></a></div>

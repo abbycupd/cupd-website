@@ -8,7 +8,7 @@
    shapes the pages use (the same shapes the development fixtures return).
 
    Contract: /Users/abby/cupd/docs/business-loyalty/api-contract-v2.md,
-   v2.2.0. A major version change means a new contract file: update this
+   v2.3.0. A major version change means a new contract file: update this
    file to match.
 
    Not used until config.service.backend === 'supabase', supabase-js is
@@ -22,13 +22,15 @@
 (function () {
   'use strict';
 
-  var CONTRACT = '2.2.0';
+  var CONTRACT = '2.3.0';
   var FIELDS = ['description', 'story', 'website_url', 'socials', 'contact_email', 'contact_phone', 'coffee', 'dietary_options', 'amenities', 'opening_hours'];
   var TYPE_OUT = { redemption: 'redeem' };   // backend → website
   var TYPE_IN = { redeem: 'redemption' };    // website → backend
 
   function iso(t) { return t ? new Date(t).toISOString() : null; }
-  function day(t) { if (!t) return null; var d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  /* Days are Europe/London (contract §3, §11.5): YYYY-MM-DD for that calendar day there. */
+  var LONDON = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' });
+  function day(t) { if (!t) return null; return LONDON.format(new Date(t)); }
   function arr(d, key) { return Array.isArray(d) ? d : (d && d[key]) || []; }
   /* §11.5: outside a live scan a card is a card_ref and staff are usernames. */
   function entry(e) {
@@ -44,22 +46,36 @@
     if (typeof d === 'string') return d;
     return a.action + ' ' + Object.keys(d).map(function (k) { return k + ': ' + d[k]; }).join(', ');
   }
+  /* §7 (v2.3.0): fields are under `fields`, null when empty. Empty values are
+     dropped so the pages hide empty sections. */
   function pickFields(d) {
-    if (d.fields) return d.fields;
-    var o = {}; FIELDS.forEach(function (k) { if (k in d) o[k] = d[k]; }); return o;
+    var f = d.fields || {}, o = {};
+    FIELDS.forEach(function (k) { if (f[k] !== null && f[k] !== undefined) o[k] = f[k]; });
+    return o;
   }
+  /* content_status lists only HIDDEN items: { "<field>" | "media:<id>": {status, reason} }.
+     Anything missing is visible. The pages want one entry per field. */
   function statusOf(d) {
     var cs = d.content_status || {}, o = {};
     FIELDS.forEach(function (k) {
       var v = cs[k];
-      o[k] = v && typeof v === 'object' ? v : v === 'hidden' ? { content_status: 'hidden', reason: (d.hidden_reasons || {})[k] || null } : { content_status: 'visible' };
+      o[k] = v && v.status === 'hidden' ? { content_status: 'hidden', reason: v.reason || null } : { content_status: 'visible' };
     });
     return o;
   }
-  function media(x) {
-    return { id: x.media_id || x.id, kind: x.kind, url: x.url || null, width: x.width || null, height: x.height || null, caption: x.caption || null, sort: x.sort || 0,
-      file_name: x.file_name || null, content_status: x.content_status || 'visible', hidden_reason: x.hidden_reason || null };
+  function media(x, cs) {
+    var id = x.media_id || x.id, h = (cs || {})['media:' + id];
+    var hidden = x.status === 'hidden' || !!(h && h.status === 'hidden');
+    return { id: id, kind: x.kind, url: x.url || null, width: x.width || null, height: x.height || null, caption: x.caption || null, sort: x.sort || 0,
+      file_name: x.file_name || null, content_status: hidden ? 'hidden' : 'visible', hidden_reason: hidden ? (x.reason || (h && h.reason) || null) : null };
   }
+  /* §9: community stats come from the public profile. 1–4 come back null. */
+  function statsOf(c) {
+    if (!c) return null;
+    return { rating: c.average_rating == null ? null : c.average_rating, rating_count: c.rating_count == null ? null : c.rating_count,
+      cupds: c.cupds == null ? null : c.cupds, people: c.people == null ? null : c.people };
+  }
+  var USERNAME = /^[a-z0-9._]{3,20}$/;
 
   /* op → { fn, args(...), out(data) }. `out` adapts the response. */
   var MAP = {
@@ -109,8 +125,15 @@
           by_hour: d.by_hour || [], per_location: d.per_location || [],
           per_staff: d.staff ? d.staff.map(function (s) { return { staff: s.username || s.staff, stamps: s.stamps || 0, redemptions: s.redemptions || 0, reversals: s.reversals || 0 }; }) : null };
       } },
+    /* §11.5: counts only. Dates YYYY-MM-DD, Europe/London, both inclusive. */
     treatsSummary: { fn: 'business_treats_summary',
-      args: function (b, from, to) { return { p_business_id: b, p_from: day(from), p_to: day(to) }; } },
+      args: function (b, from, to) { return { p_business_id: b, p_from: day(from), p_to: day(to) }; },
+      out: function (d) {
+        var n = function (v) { return typeof v === 'number' ? v : null; };
+        return { ok: true, from: d.from, to: d.to, members_total: n(d.members_total), new_members: n(d.new_members), active_members: n(d.active_members),
+          lapsed_members: n(d.lapsed_members), rewards_ready: n(d.rewards_ready), redemptions: n(d.redemptions), stamps_issued: n(d.stamps_issued),
+          progress_bands: (d.progress_bands || []).map(function (x) { return { band: String(x.band), cards: n(x.cards) }; }) };
+      } },
     customerHistory: { fn: 'business_member_history',
       args: function (b, ref) { return { p_business_id: b, p_card_ref: String(ref || '').trim().toUpperCase().replace(/^#/, ''), p_limit: 50 }; },
       out: function (d) { var c = d.card || {};
@@ -133,9 +156,16 @@
 
     /* ---- claims (§6) ---- */
     cafeSearch: { fn: 'cafe_search', args: function (q) { return { p_query: String(q || '').trim(), p_limit: 20 }; } },
-    submitClaim: { fn: 'submit_cafe_claim', args: function (c, name, email, note) { return { p_cafe_id: c, p_business_name: name, p_business_email: email, p_note: note || null }; } },
     myClaims: { fn: 'get_my_cafe_claims', args: function () { return {}; },
       out: function (d) { return { ok: true, claims: arr(d, 'claims') }; } },
+    /* §6 evidence (v2.3.0): private bucket claim-evidence; nobody but the reviewer can read it. */
+    claimEvidenceBegin:  { fn: 'claim_evidence_begin_upload', args: function (claim, mime, bytes) { return { p_claim_id: claim, p_mime: mime, p_bytes: bytes }; } },
+    claimEvidenceFinish: { fn: 'claim_evidence_finish', args: function (id) { return { p_evidence_id: id }; } },
+    claimEvidenceList:   { fn: 'claim_evidence_list', args: function (claim) { return { p_claim_id: claim }; },
+      out: function (d) { return { ok: true, files: arr(d, 'files').map(function (x) { return { evidence_id: x.evidence_id, file_name: x.file_name, mime: x.mime, bytes: x.bytes, uploaded_at: x.uploaded_at }; }) }; } },
+    /* §2: signed-out callers may use it. */
+    isUsernameAvailable: { fn: 'is_username_available', args: function (u) { return { p_username: String(u || '').trim().toLowerCase() }; },
+      out: function (d) { return { ok: true, available: d === true || !!(d && d.available) }; } },
 
     /* ---- profile, media, public profile, insights (§7–9a) ---- */
     profileSave: { fn: 'cafe_profile_save', args: function (c, fields, v) { return { p_cafe_id: c, p_fields: fields, p_expected_version: v }; } },
@@ -146,7 +176,7 @@
     mediaUpdate: { fn: 'cafe_media_update', args: function (id, caption, sort) { return { p_media_id: id, p_caption: caption === undefined ? null : caption, p_sort: typeof sort === 'number' ? sort : null }; } },
     mediaRemove: { fn: 'cafe_media_remove', args: function (id) { return { p_media_id: id }; } },
     cafePublicProfile: { fn: 'get_cafe_public_profile', args: function (c) { return { p_cafe_id: c }; },
-      out: function (d) { var o = Object.assign({}, d); o.ok = true; o.media = (d.media || []).map(media); return o; } },
+      out: function (d) { var o = Object.assign({}, d); o.ok = true; o.media = (d.media || []).map(function (x) { return media(x); }); o.stats = statsOf(d.community); return o; } },
     cafeInsights: { fn: 'cafe_insights', args: function (c, from, to) {
       var t = to ? new Date(to) : new Date(), f = from ? new Date(from) : new Date(t.getTime() - 27 * 864e5);
       return { p_cafe_id: c, p_from: day(f), p_to: day(t) }; } },
@@ -220,17 +250,46 @@
     };
     MAP._team = { fn: 'business_list_team', args: function (b) { return { p_business_id: b }; } };
 
-    /* §7: fields may come flat or under `fields`; the pages want {fields, content_status, media}. */
+    /* §7 + §9 (v2.3.0): the editor's view, plus community stats from the
+       public profile (cafe_profile_get has none). The pages want
+       {fields, content_status per field, media, stats}. */
     api.profileGet = function (c) {
       if (!ready()) return off();
-      return rpc('cafe_profile_get', { p_cafe_id: c }).then(function (r) {
+      return Promise.all([rpc('cafe_profile_get', { p_cafe_id: c }), rpc('get_cafe_public_profile', { p_cafe_id: c })]).then(function (x) {
+        var r = x[0], pub = x[1];
         if (!r.ok) return r;
         var d = r.data || {}; if (d.ok === false) return d;
-        var m = ((meCache || {}).memberships || []).filter(function (x) { return x.cafe_id === c; })[0];
-        return { ok: true, cafe_id: c, cafe_name: d.cafe_name, cafe_address: d.cafe_address, version: d.version, fields: pickFields(d), content_status: statusOf(d),
-          media: (d.media || []).map(media), stats: d.stats || null,
-          can_media: m ? (m.permissions || []).indexOf('media.manage') !== -1 : true };
+        var pd = pub.ok && pub.data && pub.data.ok !== false ? pub.data : {};
+        var m = ((meCache || {}).memberships || []).filter(function (y) { return y.cafe_id === c; })[0];
+        return { ok: true, cafe_id: c, cafe_name: d.cafe_name || pd.cafe_name || (m && m.cafe_name) || null, cafe_address: d.cafe_address || pd.cafe_address || (m && m.cafe_address) || null,
+          version: d.version, updated_at: d.updated_at || null, fields: pickFields(d), content_status: statusOf(d),
+          media: (d.media || []).map(function (y) { return media(y, d.content_status); }), stats: statsOf(pd.community),
+          can_media: m ? (m.permissions || []).indexOf('media.manage') !== -1 : false };
       });
+    };
+    /* §6: submit_cafe_claim returns {status, review_state} without the claim id,
+       which evidence uploads need: read it back from get_my_cafe_claims. */
+    api.submitClaim = function (cafe, name, email, note) {
+      if (!ready()) return off();
+      return call('_submitClaim', [cafe, name, email, note]).then(function (r) {
+        if (!r.ok) return r;
+        if (r.claim_id) return r;
+        return call('myClaims', []).then(function (m) {
+          var c = m.ok ? m.claims.filter(function (x) { return x.cafe_id === cafe && x.status === 'pending'; })[0] : null;
+          r.claim_id = c ? c.claim_id : null; return r;
+        });
+      });
+    };
+    MAP._submitClaim = { fn: 'submit_cafe_claim', args: function (c, name, email, note) { return { p_cafe_id: c, p_business_name: name, p_business_email: email, p_note: note || null }; } };
+    /* §6 step 2: the private claim-evidence bucket, at the path reserved by
+       claim_evidence_begin_upload. Upload only: there is no read policy. */
+    api.claimEvidenceUpload = function (path, file) {
+      if (!ready()) return off();
+      path = String(path || '');
+      if (!/^[A-Za-z0-9_-][A-Za-z0-9/_\-.]*$/.test(path) || /\.\.|\/\//.test(path)) return { ok: false, code: 'server_error' };   // only a path the server reserved
+      return client.storage.from('claim-evidence').upload(path, file, { contentType: file.type, upsert: false }).then(function (r) {
+        return r.error ? { ok: false, code: 'upload_failed' } : { ok: true };
+      }, function () { return { ok: false, code: 'network_error' }; });
     };
     /* §8 step 2. Storage accepts only the path reserved by mediaBegin. */
     api.mediaUpload = function (path, data, name) {
@@ -253,11 +312,21 @@
       if (!ready()) return local;
       return rpc('get_treats_plan', {}).then(function (r) { return r.ok && r.data && r.data.ok !== false ? Object.assign({ ok: true }, r.data) : local; });
     };
+    /* §11.2 (v2.3.0): a refusal is non-2xx with {ok:false, code}. supabase-js v2
+       gives data:null and a FunctionsHttpError: the body is on error.context. */
+    function edgeError(err) {
+      var ctx = err && err.context;
+      if (!ctx || typeof ctx.json !== 'function') return Promise.resolve({ ok: false, code: err && err.name === 'FunctionsFetchError' ? 'network_error' : 'server_error' });
+      return Promise.resolve(ctx.json()).then(function (b) {
+        var c = b && b.code;
+        return { ok: false, code: /^[a-z_]+$/.test(c || '') ? c : 'server_error', status: ctx.status || null };
+      }, function () { return { ok: false, code: 'server_error' }; });
+    }
     /* §11.2: Edge Functions as the signed-in user. Return URLs are built server-side. */
     function edge(name, b) {
       if (!ready()) return off();
       return client.functions.invoke(name, { body: { business_id: b } }).then(function (r) {
-        if (r.error) { var c = r.data && r.data.code; return { ok: false, code: /^[a-z_]+$/.test(c || '') ? c : 'server_error' }; }
+        if (r.error) return edgeError(r.error);
         var url = r.data && r.data.url;
         return url && /^https:\/\/(checkout|billing)\.stripe\.com\//.test(url) ? { ok: true, url: url } : { ok: false, code: 'server_error' };
       }, function () { return { ok: false, code: 'network_error' }; });
@@ -267,27 +336,28 @@
     /* The simulated Checkout and Portal pages only exist in the preview: the real ones are Stripe's. */
     ['checkoutSession', 'payCheckout', 'portalSetCancel', 'portalUpdateCard'].forEach(function (op) { api[op] = off; });
 
-    /* v1 reader (get_my_businesses) for the programme; owners only in v2 (loyalty.configure). */
-    var v1 = null;
-    function v1Membership(b) {
-      return rpc('get_my_businesses', {}).then(function (r) {
+    /* §4 (v2.3.0): business_get_treats_setup, owner only (loyalty.configure).
+       Replaces the deprecated v1 get_my_businesses, which this file never calls. */
+    var setupCache = {};
+    function setup(b) {
+      return rpc('business_get_treats_setup', { p_business_id: b }).then(function (r) {
         if (!r.ok) return r;
-        v1 = r.data || {};
-        return { ok: true, m: (v1.memberships || []).filter(function (x) { return x.business_id === b; })[0] || null };
+        var d = r.data || {}; if (d.ok === false) return d;
+        setupCache[b] = d;
+        return { ok: true, program: d.program || null, locations: d.locations || [] };
       });
     }
     api.programme = function (b) {
       if (!ready()) return off();
-      return Promise.all([v1Membership(b), rpc('business_get_brand', { p_business_id: b }), api.treatsStatus(b)]).then(function (x) {
+      return Promise.all([setup(b), rpc('business_get_brand', { p_business_id: b }), api.treatsStatus(b)]).then(function (x) {
         var r = x[0], br = x[1], ts = x[2];
         if (!r.ok) return r;
-        var m = r.m; if (!m || m.role !== 'owner') return { ok: false, code: 'forbidden' };
-        var p = m.program || null, brand = br.ok && br.data ? br.data : {};
+        var p = r.program, brand = br.ok && br.data ? br.data : {};
         return { ok: true,
-          programme: p ? { id: p.program_id || p.id, name: p.name, stamps_required: p.stamps_required, max_stamps_per_visit: p.max_stamps_per_visit,
+          programme: p ? { id: p.program_id, name: p.name, stamps_required: p.stamps_required, max_stamps_per_visit: p.max_stamps_per_visit,
             cooldown_minutes: p.stamp_cooldown_minutes, daily_cap: p.daily_stamp_cap, status: p.status, terms: p.terms || '', eligible_purchases: p.eligible_purchases || '',
             wallet_approval: typeof p.wallet_approval_enabled === 'boolean' ? p.wallet_approval_enabled : undefined } : null,
-          rewards: p ? (p.rewards || []).filter(function (r) { return r.status !== 'archived'; }).map(function (r) { return { id: r.reward_id || r.id, name: r.name, stamps_cost: r.stamps_cost }; }) : [],
+          rewards: p ? (p.rewards || []).filter(function (w) { return w.status !== 'archived'; }).map(function (w) { return { id: w.reward_id, name: w.name, stamps_cost: w.stamps_cost }; }) : [],
           brand: { display_name: brand.display_name, logo: brand.logo_url || null, bg: brand.background, fg: brand.foreground, label: brand.label },
           can_edit: true, treats_state: ts && ts.ok ? ts.state : 'none' };
       });
@@ -296,30 +366,36 @@
        reward fails, the programme is saved and the page says so. */
     api.saveProgramme = function (b, p) {
       if (!ready()) return off();
-      return rpc('loyalty_save_program', { p_business_id: b, p_name: p.name, p_stamps_required: p.stamps_required, p_max_stamps_per_visit: p.max_stamps_per_visit,
-        p_stamp_cooldown_minutes: p.cooldown_minutes, p_daily_stamp_cap: p.daily_cap, p_status: p.status, p_terms: p.terms || null, p_eligible_purchases: p.eligible_purchases || null })
-        .then(function (r) {
-          if (!r.ok) return r;
-          if (r.data && r.data.ok === false) return r.data;
-          var pid = r.data.program_id;
-          var before = ((((v1 || {}).memberships || []).filter(function (x) { return x.business_id === b; })[0] || {}).program || {}).rewards || [];
-          var keep = p.rewards.map(function (x) { return x.id; });
-          var ops = p.rewards.map(function (x) { return { p_program_id: pid, p_reward_id: x.id || null, p_name: x.name, p_stamps_cost: x.stamps_cost, p_status: 'active' }; })
-            .concat(before.filter(function (x) { return keep.indexOf(x.reward_id || x.id) === -1; }).map(function (x) { return { p_program_id: pid, p_reward_id: x.reward_id || x.id, p_name: x.name, p_stamps_cost: x.stamps_cost, p_status: 'archived' }; }));
-          return ops.reduce(function (prev, a) {
-            return prev.then(function (res) { if (!res.ok) return res; return rpc('loyalty_save_reward', a).then(function (x) { return x.ok && x.data && x.data.ok === false ? x.data : x; }); });
-          }, Promise.resolve({ ok: true })).then(function (res) { return res.ok ? { ok: true } : { ok: false, code: res.code, partial: 'programme_saved' }; });
-        });
+      var known = setupCache[b] ? Promise.resolve({ ok: true }) : setup(b);
+      return known.then(function (k) {
+        if (!k.ok) return k;
+        return rpc('loyalty_save_program', { p_business_id: b, p_name: p.name, p_stamps_required: p.stamps_required, p_max_stamps_per_visit: p.max_stamps_per_visit,
+          p_stamp_cooldown_minutes: p.cooldown_minutes, p_daily_stamp_cap: p.daily_cap, p_status: p.status, p_terms: p.terms || null, p_eligible_purchases: p.eligible_purchases || null });
+      }).then(function (r) {
+        if (!r.ok) return r;
+        if (r.data && r.data.ok === false) return r.data;
+        var pid = r.data.program_id;
+        var before = ((setupCache[b] || {}).program || {}).rewards || [];
+        var keep = p.rewards.map(function (x) { return x.id; });
+        var ops = p.rewards.map(function (x) { return { p_program_id: pid, p_reward_id: x.id || null, p_name: x.name, p_stamps_cost: x.stamps_cost, p_status: 'active' }; })
+          .concat(before.filter(function (x) { return keep.indexOf(x.reward_id) === -1; }).map(function (x) { return { p_program_id: pid, p_reward_id: x.reward_id, p_name: x.name, p_stamps_cost: x.stamps_cost, p_status: 'archived' }; }));
+        return ops.reduce(function (prev, a) {
+          return prev.then(function (res) { if (!res.ok) return res; return rpc('loyalty_save_reward', a).then(function (x) { return x.ok && x.data && x.data.ok === false ? x.data : x; }); });
+        }, Promise.resolve({ ok: true })).then(function (res) { delete setupCache[b]; return res.ok ? { ok: true } : { ok: false, code: res.code, partial: 'programme_saved' }; });
+      });
     };
-    /* The join code and the programme have no v2 reader yet (see docs/cafes/INTEGRATION.md,
-       open questions): until there is one, they come from the v1 get_my_businesses. */
+    /* The join code is in business_get_treats_setup.locations. One café = one business = one location. */
     api.joinCode = function (loc) {
       if (!ready()) return off();
-      return rpc('get_my_businesses', {}).then(function (r) {
-        if (!r.ok) return r;
-        var hit = null;
-        ((r.data || {}).memberships || []).forEach(function (m) { (m.locations || []).forEach(function (l) { if (l.location_id === loc) hit = { join_code: l.join_code, cafe_name: l.cafe_name, business_name: m.business_name }; }); });
-        return hit ? { ok: true, join_code: hit.join_code, cafe_name: hit.cafe_name, business_name: hit.business_name } : { ok: false, code: 'not_found' };
+      var known = meCache ? Promise.resolve() : api.me();
+      return known.then(function () {
+        var m = ((meCache || {}).memberships || []).filter(function (x) { return x.location_id === loc; })[0];
+        if (!m) return { ok: false, code: 'not_found' };
+        return setup(m.business_id).then(function (r) {
+          if (!r.ok) return r;
+          var l = r.locations.filter(function (x) { return x.location_id === loc; })[0];
+          return l ? { ok: true, join_code: l.join_code, cafe_name: l.cafe_name, business_name: l.cafe_name } : { ok: false, code: 'not_found' };
+        });
       });
     };
     /* The set-up checklist is derived from the profile; this is only for old pages. */
@@ -337,11 +413,27 @@
       }, function () { return { ok: false, code: 'network_error' }; });
     };
     /* The destination is never put in the email link (§15.2): it waits in sessionStorage. */
-    api.signUp = function (name, email, password) {
+    /* §2 (v2.3.0): username is optional, but if sent it must be valid, unique
+       and unreserved or the whole sign-up fails, so it is checked first with
+       is_username_available. Without one the trigger makes user_xxxxxxxx. */
+    api.signUp = function (name, email, password, username) {
       if (!ready()) return off();
-      return client.auth.signUp({ email: String(email || '').trim(), password: password,
-        options: { emailRedirectTo: origin() + '/cafes/confirm/', data: { display_name: String(name || '').trim() } } }).then(function (r) {
-        if (r.error) { var m = r.error.message || ''; return { ok: false, code: /password/i.test(m) ? 'weak_password' : /registered|exists/i.test(m) ? 'email_in_use' : /rate/i.test(m) ? 'rate_limited' : 'invalid_email' }; }
+      var data = { display_name: String(name || '').trim() };
+      var u = String(username || '').trim().toLowerCase();
+      var check = Promise.resolve({ ok: true, available: true });
+      if (u) {
+        if (!USERNAME.test(u)) return { ok: false, code: 'invalid_username' };
+        data.username = u;
+        check = call('isUsernameAvailable', [u]);
+      }
+      return check.then(function (c) {
+        if (!c.ok) return c;
+        if (!c.available) return { ok: false, code: 'username_taken' };
+        return client.auth.signUp({ email: String(email || '').trim(), password: password,
+          options: { emailRedirectTo: origin() + '/cafes/confirm/', data: data } });
+      }).then(function (r) {
+        if (r.ok === false) return r;
+        if (r.error) { var m = r.error.message || ''; return { ok: false, code: /password/i.test(m) ? 'weak_password' : /registered|exists/i.test(m) ? 'email_in_use' : /rate/i.test(m) ? 'rate_limited' : /database|username/i.test(m) ? 'username_taken' : 'invalid_email' }; }
         return { ok: true, confirmation_sent: !r.data.session, email: email };
       }, function () { return { ok: false, code: 'network_error' }; });
     };

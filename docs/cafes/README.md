@@ -1,11 +1,13 @@
 # Cupd. for cafés: website and dashboard preview
 
-Status on 9 December 2026: private preview on branch `feature/cafe-management` (worktree `~/cupd-cafes`). The branch has not been pushed or published. All data is fictional. The pages run on in-browser fixtures that follow backend contract v2.2.0. Nothing is connected to Supabase or Stripe: there are no database changes, no auth changes, no real emails and no live payments.
+Status on 10 December 2026: branch `feature/cafe-management` (worktree `~/cupd-cafes`), pushed to GitHub. The public For cafés pages are live on cupd.co.uk (main `3d2d34f`). The claim, sign-in and dashboard pages are not deployed. They run on in-browser fixtures that follow backend contract v2.3.0, plus the v2.4.0 owner limit. Nothing is connected to Supabase or Stripe: there are no database changes, no auth changes, no real emails and no live payments. The launch order is in [LAUNCH-PLAN.md](LAUNCH-PLAN.md).
 
 Companion documents:
 
-- [INTEGRATION.md](INTEGRATION.md): how the website maps onto contract v2.2.0, what is simulated, open questions for the app agent, and the steps to connect
+- [INTEGRATION.md](INTEGRATION.md): how the website maps onto contract v2.3.0, what is simulated, open questions for the app agent, and the steps to connect
 - [STRIPE.md](STRIPE.md): Stripe set-up for Treats, and the steps only you can do
+- [LAUNCH-PLAN.md](LAUNCH-PLAN.md): the joint integration and deployment plan, with rollback
+- [CAFE-TERMS-DRAFT.md](CAFE-TERMS-DRAFT.md): terms for cafés, draft for legal review
 - Outstanding decisions are at the end of this file
 
 ## How to open the preview
@@ -86,7 +88,7 @@ There are no testimonials, logos, customer counts or invented statistics. The sa
 - **Browser suite** (`tests/business`): 34 of 34 pass. It covers:
   - every route at 390 and 1440 px; private pages noindex with a strict CSP and no wildcard sources
   - retired-page redirects and a secrets scan
-  - the Supabase adapter: contract 2.2.0, a mapping for every operation, no keys, no v1-only names
+  - the Supabase adapter: contract 2.3.0, a mapping for every operation, no keys, no v1-only names
   - the return-path allowlist (`next.js`), including `//evil.com`, `/\evil.com`, `javascript:`, `%2F%2F`, `@`, `..` and absolute URLs
   - Owner, Editor and Treats Staff permissions, per café
   - customer data minimisation: no names outside a live scan, card references only, staff by username, insights counts 1–4 hidden
@@ -112,13 +114,13 @@ Decided on 9 December (second round):
 - **Apple Wallet**: removed from every public page, including the demo, until it's built and tested.
 - **Public demo**: kept, labelled as a demo, isolated from production data (fixtures in the tab, `connect-src 'self'`). Its checkout asks for no card details.
 - **Terms for cafés**: draft for review in [CAFE-TERMS-DRAFT.md](CAFE-TERMS-DRAFT.md). Not published.
-- **Statement descriptor**: proposed `CUPD`. Stripe needs 5 to 22 characters, so `CUPD` will be refused. Choose `CUPD TREATS` or `CUPD.CO.UK`.
+- **Statement descriptor**: `CUPD.CO.UK` (decided 10 Dec; `CUPD` alone is under Stripe's 5-character minimum).
 - **Editors**: two per café, free, counting open invitations. Enforced in the fixtures as `editor_limit` (contract v2.3.0).
 
 ## Outstanding (yours)
 
-1. **Statement descriptor**: `CUPD TREATS` or `CUPD.CO.UK` (see above).
-2. **EUR**: confirm €24.99 before payments open.
+1. **Statement descriptor**: decided 10 Dec: `CUPD.CO.UK`.
+2. **EUR**: €24.99 stays provisional until payments open.
 3. **VAT**: inclusive or exclusive, and whether to use Stripe Tax.
 4. **Terms for cafés**: review the draft. It needs a legal review before it's published or linked from checkout.
 5. **Connecting**: the project ref and anon key, and the two Supabase Auth redirect URLs (`/cafes/confirm/`, `/cafes/reset/`), are shared and changed only with your approval, preview branch first. See INTEGRATION.md.

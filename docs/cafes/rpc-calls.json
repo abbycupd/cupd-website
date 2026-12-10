@@ -1,0 +1,473 @@
+{
+  "contract": "2.3.0 + owner_limit (2.4.0)",
+  "generated_by": "tests/business/adapter-contract.test.mjs",
+  "calls": [
+    {
+      "operation": "me",
+      "kind": "rpc",
+      "name": "get_my_cafe_memberships",
+      "params": []
+    },
+    {
+      "operation": "features",
+      "kind": "rpc",
+      "name": "get_my_features",
+      "params": []
+    },
+    {
+      "operation": "cafeSearch",
+      "kind": "rpc",
+      "name": "cafe_search",
+      "params": [
+        "p_query",
+        "p_limit"
+      ]
+    },
+    {
+      "operation": "submitClaim",
+      "kind": "rpc",
+      "name": "submit_cafe_claim",
+      "params": [
+        "p_cafe_id",
+        "p_business_name",
+        "p_business_email",
+        "p_note"
+      ]
+    },
+    {
+      "operation": "submitClaim",
+      "kind": "rpc",
+      "name": "get_my_cafe_claims",
+      "params": []
+    },
+    {
+      "operation": "claimEvidenceBegin",
+      "kind": "rpc",
+      "name": "claim_evidence_begin_upload",
+      "params": [
+        "p_claim_id",
+        "p_mime",
+        "p_bytes"
+      ]
+    },
+    {
+      "operation": "claimEvidenceUpload",
+      "kind": "storage",
+      "name": "upload",
+      "params": [
+        "bucket",
+        "path",
+        "contentType",
+        "upsert"
+      ]
+    },
+    {
+      "operation": "claimEvidenceFinish",
+      "kind": "rpc",
+      "name": "claim_evidence_finish",
+      "params": [
+        "p_evidence_id"
+      ]
+    },
+    {
+      "operation": "claimEvidenceList",
+      "kind": "rpc",
+      "name": "claim_evidence_list",
+      "params": [
+        "p_claim_id"
+      ]
+    },
+    {
+      "operation": "isUsernameAvailable",
+      "kind": "rpc",
+      "name": "is_username_available",
+      "params": [
+        "p_username"
+      ]
+    },
+    {
+      "operation": "signUp",
+      "kind": "auth",
+      "name": "signUp",
+      "params": [
+        "email",
+        "options",
+        "password"
+      ]
+    },
+    {
+      "operation": "signIn",
+      "kind": "auth",
+      "name": "signInWithPassword",
+      "params": [
+        "email"
+      ]
+    },
+    {
+      "operation": "requestPasswordReset",
+      "kind": "auth",
+      "name": "resetPasswordForEmail",
+      "params": [
+        "redirectTo"
+      ]
+    },
+    {
+      "operation": "profileGet",
+      "kind": "rpc",
+      "name": "cafe_profile_get",
+      "params": [
+        "p_cafe_id"
+      ]
+    },
+    {
+      "operation": "profileGet",
+      "kind": "rpc",
+      "name": "get_cafe_public_profile",
+      "params": [
+        "p_cafe_id"
+      ]
+    },
+    {
+      "operation": "profileSave",
+      "kind": "rpc",
+      "name": "cafe_profile_save",
+      "params": [
+        "p_cafe_id",
+        "p_fields",
+        "p_expected_version"
+      ]
+    },
+    {
+      "operation": "profileHistory",
+      "kind": "rpc",
+      "name": "cafe_profile_history",
+      "params": [
+        "p_cafe_id",
+        "p_limit"
+      ]
+    },
+    {
+      "operation": "mediaBegin",
+      "kind": "rpc",
+      "name": "cafe_media_begin_upload",
+      "params": [
+        "p_cafe_id",
+        "p_kind",
+        "p_mime",
+        "p_bytes"
+      ]
+    },
+    {
+      "operation": "mediaFinish",
+      "kind": "rpc",
+      "name": "cafe_media_finish",
+      "params": [
+        "p_media_id",
+        "p_width",
+        "p_height"
+      ]
+    },
+    {
+      "operation": "mediaUpdate",
+      "kind": "rpc",
+      "name": "cafe_media_update",
+      "params": [
+        "p_media_id",
+        "p_caption",
+        "p_sort"
+      ]
+    },
+    {
+      "operation": "mediaRemove",
+      "kind": "rpc",
+      "name": "cafe_media_remove",
+      "params": [
+        "p_media_id"
+      ]
+    },
+    {
+      "operation": "cafeInsights",
+      "kind": "rpc",
+      "name": "cafe_insights",
+      "params": [
+        "p_cafe_id",
+        "p_from",
+        "p_to"
+      ]
+    },
+    {
+      "operation": "teamList",
+      "kind": "rpc",
+      "name": "business_list_team",
+      "params": [
+        "p_business_id"
+      ]
+    },
+    {
+      "operation": "inviteByEmail",
+      "kind": "rpc",
+      "name": "business_invite_by_email",
+      "params": [
+        "p_business_id",
+        "p_email",
+        "p_role"
+      ]
+    },
+    {
+      "operation": "resendInvitation",
+      "kind": "rpc",
+      "name": "business_resend_invitation",
+      "params": [
+        "p_invitation_id"
+      ]
+    },
+    {
+      "operation": "revokeInvitation",
+      "kind": "rpc",
+      "name": "business_revoke_invitation",
+      "params": [
+        "p_invitation_id"
+      ]
+    },
+    {
+      "operation": "setMemberRole",
+      "kind": "rpc",
+      "name": "business_set_member_role",
+      "params": [
+        "p_member_id",
+        "p_role"
+      ]
+    },
+    {
+      "operation": "removeMember",
+      "kind": "rpc",
+      "name": "business_remove_member",
+      "params": [
+        "p_member_id"
+      ]
+    },
+    {
+      "operation": "invitationPreview",
+      "kind": "rpc",
+      "name": "invitation_preview",
+      "params": [
+        "p_token"
+      ]
+    },
+    {
+      "operation": "invitationAccept",
+      "kind": "rpc",
+      "name": "invitation_accept",
+      "params": [
+        "p_token"
+      ]
+    },
+    {
+      "operation": "invitationDecline",
+      "kind": "rpc",
+      "name": "invitation_decline",
+      "params": [
+        "p_token"
+      ]
+    },
+    {
+      "operation": "invitationAcceptMine",
+      "kind": "rpc",
+      "name": "invitation_accept_mine",
+      "params": [
+        "p_invitation_id"
+      ]
+    },
+    {
+      "operation": "invitationDeclineMine",
+      "kind": "rpc",
+      "name": "invitation_decline_mine",
+      "params": [
+        "p_invitation_id"
+      ]
+    },
+    {
+      "operation": "treatsStatus",
+      "kind": "rpc",
+      "name": "business_treats_status",
+      "params": [
+        "p_business_id"
+      ]
+    },
+    {
+      "operation": "treatsPlan",
+      "kind": "rpc",
+      "name": "get_treats_plan",
+      "params": []
+    },
+    {
+      "operation": "treatsCheckout",
+      "kind": "edge",
+      "name": "treats-checkout",
+      "params": [
+        "business_id"
+      ]
+    },
+    {
+      "operation": "treatsPortal",
+      "kind": "edge",
+      "name": "treats-portal",
+      "params": [
+        "business_id"
+      ]
+    },
+    {
+      "operation": "treatsSummary",
+      "kind": "rpc",
+      "name": "business_treats_summary",
+      "params": [
+        "p_business_id",
+        "p_from",
+        "p_to"
+      ]
+    },
+    {
+      "operation": "programme",
+      "kind": "rpc",
+      "name": "business_get_treats_setup",
+      "params": [
+        "p_business_id"
+      ]
+    },
+    {
+      "operation": "programme",
+      "kind": "rpc",
+      "name": "business_get_brand",
+      "params": [
+        "p_business_id"
+      ]
+    },
+    {
+      "operation": "saveProgramme",
+      "kind": "rpc",
+      "name": "loyalty_save_program",
+      "params": [
+        "p_business_id",
+        "p_name",
+        "p_stamps_required",
+        "p_max_stamps_per_visit",
+        "p_stamp_cooldown_minutes",
+        "p_daily_stamp_cap",
+        "p_status",
+        "p_terms",
+        "p_eligible_purchases"
+      ]
+    },
+    {
+      "operation": "scan",
+      "kind": "rpc",
+      "name": "loyalty_scan",
+      "params": [
+        "p_code",
+        "p_location_id"
+      ]
+    },
+    {
+      "operation": "addStamps",
+      "kind": "rpc",
+      "name": "loyalty_add_stamps",
+      "params": [
+        "p_session_id",
+        "p_count",
+        "p_idempotency_key"
+      ]
+    },
+    {
+      "operation": "redeem",
+      "kind": "rpc",
+      "name": "loyalty_redeem_reward",
+      "params": [
+        "p_session_id",
+        "p_reward_id",
+        "p_idempotency_key"
+      ]
+    },
+    {
+      "operation": "reverse",
+      "kind": "rpc",
+      "name": "loyalty_reverse_entry",
+      "params": [
+        "p_entry_id",
+        "p_reason",
+        "p_idempotency_key"
+      ]
+    },
+    {
+      "operation": "customerHistory",
+      "kind": "rpc",
+      "name": "business_member_history",
+      "params": [
+        "p_business_id",
+        "p_card_ref",
+        "p_limit"
+      ]
+    },
+    {
+      "operation": "ledger",
+      "kind": "rpc",
+      "name": "business_ledger",
+      "params": [
+        "p_business_id",
+        "p_location_id",
+        "p_from",
+        "p_to",
+        "p_types",
+        "p_staff_user_id",
+        "p_search",
+        "p_include_practice",
+        "p_limit",
+        "p_before_id"
+      ]
+    },
+    {
+      "operation": "stats",
+      "kind": "rpc",
+      "name": "business_loyalty_stats",
+      "params": [
+        "p_business_id",
+        "p_location_id",
+        "p_from",
+        "p_to"
+      ]
+    },
+    {
+      "operation": "auditEntries",
+      "kind": "rpc",
+      "name": "business_audit_entries",
+      "params": [
+        "p_business_id",
+        "p_limit"
+      ]
+    },
+    {
+      "operation": "regenerateJoinCode",
+      "kind": "rpc",
+      "name": "business_regenerate_join_code",
+      "params": [
+        "p_location_id"
+      ]
+    },
+    {
+      "operation": "issuePracticeCode",
+      "kind": "rpc",
+      "name": "loyalty_issue_practice_code",
+      "params": [
+        "p_location_id"
+      ]
+    },
+    {
+      "operation": "resetPracticeCard",
+      "kind": "rpc",
+      "name": "loyalty_reset_practice_card",
+      "params": [
+        "p_location_id",
+        "p_idempotency_key"
+      ]
+    }
+  ]
+}

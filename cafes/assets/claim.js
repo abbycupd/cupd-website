@@ -88,15 +88,25 @@
       state.user = r.user; afterSignIn();
     });
   });
+  /* Username (contract §2): checked before sign-up, because an invalid or
+     taken one would make the whole sign-up fail. */
+  var USER = /^[a-z0-9._]{3,20}$/, userIn = $('#su-user'), userHint = $('[data-user-hint]'), userHintText = userHint.textContent;
+  userIn.addEventListener('input', function () { var v = userIn.value.toLowerCase().replace(/[^a-z0-9._]/g, ''); if (v !== userIn.value) userIn.value = v; userHint.textContent = userHintText; userIn.removeAttribute('aria-invalid'); });
+  userIn.addEventListener('blur', function () {
+    var v = userIn.value.trim(); if (!v) return;
+    if (!USER.test(v)) { invalid(userIn, true); userHint.textContent = S.message('invalid_username'); return; }
+    S.isUsernameAvailable(v).then(function (r) { if (userIn.value.trim() !== v) return; var bad = r.ok && !r.available; invalid(userIn, bad); userHint.textContent = bad ? S.message('username_taken') : r.ok ? '@' + v + ' is available.' : userHintText; });
+  });
   $('[data-signup]').addEventListener('submit', function (e) {
     e.preventDefault();
     var f = e.currentTarget, nm = $('#su-name'), em = $('#su-email'), pw = $('#su-pw'), btn = $('button[type="submit"]', f);
     if (invalid(nm, nm.value.trim().length < 2)) return errBox(f, 'invalid_name');
+    if (invalid(userIn, !USER.test(userIn.value.trim()))) return errBox(f, 'invalid_username');
     if (invalid(em, !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em.value.trim()))) return errBox(f, 'invalid_email');
     if (invalid(pw, pw.value.length < 8)) return errBox(f, 'weak_password');
     busy(btn, true); errBox(f, null);
     rememberReturn();
-    S.signUp(nm.value.trim(), em.value.trim(), pw.value).then(function (r) {
+    S.signUp(nm.value.trim(), em.value.trim(), pw.value, userIn.value.trim()).then(function (r) {
       busy(btn, false);
       if (!r.ok) return errBox(f, r.code);
       // No session until the email is confirmed. The confirm page brings them back here.
@@ -196,10 +206,61 @@
     S.submitClaim(state.cafe.id, biz.value.trim(), em.value.trim(), nt.value.trim()).then(function (r) {
       busy(btn, false);
       if (!r.ok) return errBox(f, r.code);
-      $('[data-done-text]').innerHTML = 'Your claim for <strong>' + esc(state.cafe.name) + '</strong> is with us. We’ll email <strong>' + esc(state.user.email) + '</strong> when it’s been checked, or if we need anything else.';
+      $('[data-done-text]').innerHTML = 'Your claim for <strong>' + esc(state.cafe.name) + '</strong> is with us. We’ll email <strong>' + esc(state.user.email) + '</strong> to confirm, then again when it’s been checked or if we need anything else.';
       go('done'); loadClaims();
+      if (r.claim_id) evidencePanel($('[data-evidence-done]'), r.claim_id, true);
     });
   });
+
+  /* ------------------------------------------------------------- evidence
+     Contract §6 (v2.3.0): reserve → upload to the PRIVATE claim-evidence
+     bucket → finish. PDF, JPEG or PNG, up to 10 MB each, 5 per claim, while
+     the claim is being checked. Only the reviewer can open the files: you
+     see names and sizes, never links. Deleted 90 days after the decision. */
+  var EV_MIME = ['application/pdf', 'image/jpeg', 'image/png'], EV_MAX = 10 * 1024 * 1024;
+  var EV_CODE = { invalid_mime: 'evidence_invalid_mime', too_large: 'evidence_too_large' };
+  function size(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function evidencePanel(slot, claimId, intro) {
+    slot.innerHTML = '<div class="cl-ev">' +
+      (intro ? '<h3 class="cl-ev-h">Speed things up: add evidence</h3>' : '<h3 class="cl-ev-h">Evidence for this claim</h3>') +
+      '<p class="cl-p">Optional, but it helps us approve your claim sooner. Any of these works:</p>' +
+      '<ul class="cl-ev-list"><li>A business document in the café’s name: a business rates or utility bill, a lease, a supplier invoice, a food hygiene registration or a Companies House listing</li>' +
+      '<li>An email from the café’s own domain (forward it to <a href="mailto:support@cupd.co.uk">support@cupd.co.uk</a>, or add a screenshot)</li>' +
+      '<li>A link to the café’s official social account (add it to the note on your claim)</li></ul>' +
+      '<p class="cl-small"><strong>Please don’t send personal ID</strong>, like a passport or driving licence. Files are private: only the Cupd. team checking your claim can open them, and we delete them 90 days after our decision.</p>' +
+      '<div class="field"><label for="ev-' + esc(claimId) + '">Add files</label><input type="file" id="ev-' + esc(claimId) + '" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple data-ev-input>' +
+      '<span class="hint">PDF, JPEG or PNG, up to 10 MB each, 5 files at most.</span></div>' +
+      '<div data-ev-err aria-live="polite"></div><ul class="cl-ev-files" data-ev-files aria-label="Files added"></ul></div>';
+    var input = $('[data-ev-input]', slot), list = $('[data-ev-files]', slot), err = $('[data-ev-err]', slot);
+    function show(code, name) { err.innerHTML = '<div class="cf-alert is-error" role="alert"><p>' + (name ? '<strong>' + esc(name) + '</strong>: ' : '') + esc(S.message(EV_CODE[code] || code)) + '</p></div>'; }
+    function refresh() {
+      return S.claimEvidenceList(claimId).then(function (r) {
+        if (!r.ok) return show(r.code);
+        list.innerHTML = r.files.map(function (f) { return '<li><span>' + esc(f.file_name) + '</span><span class="cl-when">' + esc(size(f.bytes)) + ' · added</span></li>'; }).join('');
+        input.disabled = r.files.length >= 5;
+      });
+    }
+    function one(file) {
+      if (EV_MIME.indexOf(file.type) === -1) return Promise.resolve(show('invalid_mime', file.name));
+      if (file.size > EV_MAX) return Promise.resolve(show('too_large', file.name));
+      return S.claimEvidenceBegin(claimId, file.type, file.size, file.name).then(function (b) {
+        if (!b.ok) return show(b.code, file.name);
+        return S.claimEvidenceUpload(b.path, file).then(function (u) {
+          if (!u.ok) return show(u.code, file.name);
+          return S.claimEvidenceFinish(b.evidence_id).then(function (f) { if (!f.ok) show(f.code, file.name); });
+        });
+      });
+    }
+    input.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(input.files || []); err.innerHTML = '';
+      if (!files.length) return;
+      input.disabled = true; list.insertAdjacentHTML('beforeend', '<li class="cl-loading" role="status" data-ev-busy>Uploading…</li>');
+      files.reduce(function (p, f) { return p.then(function () { return one(f); }); }, Promise.resolve()).then(function () {
+        input.value = ''; input.disabled = false; return refresh();
+      });
+    });
+    refresh();
+  }
 
   /* --------------------------------------------------------------- status */
   var statusEl = $('[data-status]');
@@ -226,13 +287,20 @@
           : again ? '<button type="button" class="btn btn-small" data-again="' + esc(c.cafe_id) + '">' + (c.review_state === 'needs_info' ? 'Add information' : 'Send again') + '</button>'
           : S.dev ? '<button type="button" class="btn btn-small btn-ghost" data-approve="' + esc(c.claim_id) + '" title="Preview only: stands in for Cupd. approving the claim">Preview: approve</button>' : '';
         return '<li><div><b>' + esc(c.cafe_name) + '</b><span>' + esc(c.cafe_address || '') + '</span><span class="cl-when">Sent ' + new Date(c.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '</span></div>' +
-          '<div><span class="cf-status ' + L[1] + '">' + esc(L[0]) + '</span><p>' + mailLink(L[2]) + '</p>' + action + '</div></li>';
+          '<div><span class="cf-status ' + L[1] + '">' + esc(L[0]) + '</span><p>' + mailLink(L[2]) + '</p>' + action +
+          (c.status === 'pending' ? ' <button type="button" class="btn btn-small btn-ghost" data-evidence="' + esc(c.claim_id) + '" aria-expanded="false">Evidence</button><div class="cl-ev-slot" data-ev-slot="' + esc(c.claim_id) + '"></div>' : '') + '</div></li>';
       }).join('') + '</ul>';
     });
   }
   statusEl.addEventListener('click', function (e) {
     var a = e.target.closest('[data-approve]');
     if (a) { busy(a, true); S.dev.approveClaim(a.getAttribute('data-approve')).then(loadClaims); }
+    var ev = e.target.closest('[data-evidence]');
+    if (ev) {
+      var slot = statusEl.querySelector('[data-ev-slot="' + ev.getAttribute('data-evidence') + '"]'), open = ev.getAttribute('aria-expanded') === 'true';
+      ev.setAttribute('aria-expanded', String(!open));
+      if (open) slot.innerHTML = ''; else evidencePanel(slot, ev.getAttribute('data-evidence'), false);
+    }
     var g = e.target.closest('[data-again]');
     if (g) { pick(g.getAttribute('data-again')); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     if (e.target.closest('[data-signout]')) S.signOut().then(function () { state.user = null; state.claims = []; state.cafe = null; loadClaims(); go('account', false); });
