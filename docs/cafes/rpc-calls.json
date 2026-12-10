@@ -1,5 +1,5 @@
 {
-  "contract": "2.3.0 + owner_limit (2.4.0)",
+  "contract": "2.5.0",
   "generated_by": "tests/business/adapter-contract.test.mjs",
   "calls": [
     {
@@ -47,7 +47,8 @@
       "params": [
         "p_claim_id",
         "p_mime",
-        "p_bytes"
+        "p_bytes",
+        "p_file_name"
       ]
     },
     {
@@ -83,6 +84,15 @@
       "name": "is_username_available",
       "params": [
         "p_username"
+      ]
+    },
+    {
+      "operation": "changeEmail",
+      "kind": "auth",
+      "name": "updateUser",
+      "params": [
+        "email",
+        "emailRedirectTo"
       ]
     },
     {
@@ -335,14 +345,6 @@
       ]
     },
     {
-      "operation": "programme",
-      "kind": "rpc",
-      "name": "business_get_brand",
-      "params": [
-        "p_business_id"
-      ]
-    },
-    {
       "operation": "saveProgramme",
       "kind": "rpc",
       "name": "loyalty_save_program",
@@ -418,7 +420,7 @@
         "p_to",
         "p_types",
         "p_staff_user_id",
-        "p_search",
+        "p_card_ref",
         "p_include_practice",
         "p_limit",
         "p_before_id"

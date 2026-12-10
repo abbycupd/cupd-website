@@ -114,21 +114,47 @@
   }
   function showProblem(code, user) {
     var extra = '';
-    if (code === 'email_mismatch') extra = '<p>You’re signed in as <strong>' + esc(user.email) + '</strong>.</p><p><button type="button" class="btn btn-small" data-out>Sign out and use another account</button></p>';
+    if (code === 'email_mismatch') {
+      /* Contract v2.5.0: people who signed in with Apple and chose Hide My
+         Email have a relay address on their account, so an invitation to
+         their real address doesn't match. */
+      var relay = /@privaterelay\.appleid\.com$/i.test(user.email || '');
+      extra = '<p>You’re signed in as <strong>' + esc(user.email) + '</strong>.' + (relay ? ' That’s a private address from Sign in with Apple (Hide My Email).' : '') + '</p>' +
+        '<p>There are two ways to fix this:</p><ol class="ac-fix">' +
+        '<li><strong>Ask the café to invite the address above.</strong> You’ll find it in the Cupd. app under Settings. The owner can cancel this invitation and send a new one.</li>' +
+        '<li><strong>Change your Cupd. account email</strong> to the address this invitation was sent to. We’ll email that address a link; once you’ve opened it, come back to this invitation and accept it.' +
+          '<form class="ac-fix-form" data-ce novalidate><label for="ce-em">new email address</label><input type="email" id="ce-em" autocomplete="email" maxlength="254" required>' +
+          '<button type="submit" class="btn btn-small">Send the link</button><div data-ce-msg role="status"></div></form></li></ol>' +
+        '<p><button type="button" class="btn btn-small btn-ghost" data-out>Sign out and use another account</button></p>';
+    }
     if (code === 'email_unverified' && S.dev) extra = '<p><a class="btn btn-small" href="' + esc(S.dev.confirmLink(user.email)) + '">Open the confirmation email (preview)</a></p>';
     if (code === 'invalid_or_expired') { try { sessionStorage.removeItem(TOKEN); } catch (e) {} }
     box.innerHTML = alert('<p>' + esc(S.message(code)) + '</p>' + extra, code === 'rate_limited' ? '' : 'error');
     var o = $('[data-out]');
     if (o) o.addEventListener('click', function () { S.signOut().then(invite); });
+    var ce = $('[data-ce]');
+    if (ce) ce.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var em = $('#ce-em').value.trim(), msg = $('[data-ce-msg]'), btn = $('button', ce);
+      if (!EMAIL.test(em)) { msg.innerHTML = alert('<p>' + esc(S.message('invalid_email')) + '</p>', 'error'); return; }
+      busy(btn, true);
+      N.remember('/cafes/invite/');
+      S.changeEmail(em).then(function (r) {
+        busy(btn, false);
+        if (!r.ok) { msg.innerHTML = alert('<p>' + esc(S.message(r.code)) + '</p>', 'error'); return; }
+        msg.innerHTML = alert('<p><strong>Check your email.</strong> We’ve sent a link to <strong>' + esc(r.email) + '</strong>. Your account email changes when you open it; then accept the invitation.</p>' +
+          (S.dev ? '<p><a class="btn btn-small" href="' + esc(S.dev.emailChangeLink(user.id)) + '">Open the verification email (preview)</a></p>' : ''), 'ok');
+      });
+    });
     if (code === 'email_unverified') N.remember('/cafes/invite/');
   }
 
   /* -------------------------------------------------------------- confirm */
   function confirm() {
-    var m = /dev_confirm=([A-Za-z0-9_-]+)/.exec(location.hash);
+    var m = /dev_confirm=([A-Za-z0-9_-]+)/.exec(location.hash), mc = /dev_email_change=([A-Za-z0-9_-]+)/.exec(location.hash);
     if (location.hash) history.replaceState(null, '', location.pathname);
     // With Supabase, supabase-js reads the confirmation from the link and starts the session itself.
-    var step = m && S.dev ? S.dev.confirmEmail(decodeURIComponent(m[1])) : S.session().then(function (s) { return s.ok && s.user ? { ok: true, email: s.user.email } : { ok: false, code: 'invalid_or_expired' }; });
+    var step = m && S.dev ? S.dev.confirmEmail(decodeURIComponent(m[1])) : mc && S.dev ? S.dev.confirmEmailChange(decodeURIComponent(mc[1])) : S.session().then(function (s) { return s.ok && s.user ? { ok: true, email: s.user.email } : { ok: false, code: 'invalid_or_expired' }; });
     step.then(function (r) {
       if (!r.ok) {
         box.innerHTML = alert('<p><strong>This link has expired or has already been used.</strong></p><p>Try <a href="/business/login/">signing in</a>. If your email still isn’t confirmed, we’ll offer to send a new link.</p>', 'error');

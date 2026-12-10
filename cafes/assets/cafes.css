@@ -322,3 +322,10 @@
 .cl-claims .cl-ev-slot { width: 100%; }
 .cl-claims .cl-ev { margin-top: 8px; }
 .cl-ev input[type="file"] { max-width: 100%; }
+
+/* invite: email_mismatch fixes (contract v2.5.0, Hide My Email) */
+.ac-fix { margin: 8px 0 12px; padding-left: 20px; display: grid; gap: 12px; }
+.ac-fix-form { display: grid; gap: 6px; margin-top: 8px; max-width: 360px; }
+.ac-fix-form label { font-size: 13px; color: var(--muted, #6E6A63); }
+.ac-fix-form input { font: inherit; padding: 10px 12px; border: 1px solid var(--line, #D8D2C6); border-radius: 10px; background: #fff; }
+.ac-fix-form .btn { justify-self: start; }

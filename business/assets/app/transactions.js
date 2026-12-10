@@ -15,13 +15,13 @@
       var full = ctx.can('activity.view_all'), auditOk = ctx.can('audit.view');
       var reportsOk = ctx.can('loyalty.reverse_any');
       var TABS = [['ledger', 'ledger']].concat(reportsOk ? [['reports', 'customer reports']] : [], auditOk ? [['audit', 'audit log']] : []);
-      var st = { type: '', period: full ? '7' : '1', search: '', cursor: null, rows: [] };
+      var st = { type: '', period: full ? '7' : '1', card_ref: '', cursor: null, rows: [] };
       var tab = 'ledger';
       el.innerHTML =
         (TABS.length > 1 ? '<div class="chips" role="tablist" aria-label="view">' + TABS.map(function (t, i) { return '<button type="button" class="chip" role="tab" data-tab="' + t[0] + '" aria-pressed="' + (i === 0) + '" aria-selected="' + (i === 0) + '">' + t[1] + (t[0] === 'reports' ? ' <span id="tx-rep-n"></span>' : '') + '</button>'; }).join('') + '</div>' :
           (full ? '' : '<p class="dev-note">Your stamps and rewards from the last 12 hours. You can undo your own entry within 15 minutes, for example a stamp added by mistake.</p>')) +
         '<div id="tx-ledger" class="blk">' +
-        '<div class="toolbar">' + (full ? '<label class="sr" for="tx-q">search</label><input class="search" id="tx-q" type="search" placeholder="card reference or entry #">' : '') +
+        '<div class="toolbar">' + (full ? '<label class="sr" for="tx-q">card reference</label><input class="search" id="tx-q" type="search" maxlength="7" autocomplete="off" spellcheck="false" placeholder="card reference, e.g. K7Q2MX" aria-describedby="tx-q-hint"><span class="hint" id="tx-q-hint" role="status"></span>' : '') +
         '<div class="chips" role="group" aria-label="type">' + TYPES.map(function (x) { return '<button type="button" class="chip" data-type="' + x[0] + '" aria-pressed="' + (x[0] === '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
         (full ? '<div class="chips" role="group" aria-label="period">' + PERIODS.map(function (x) { return '<button type="button" class="chip" data-per="' + x[0] + '" aria-pressed="' + (x[0] === st.period) + '">' + x[1] + '</button>'; }).join('') + '</div>' : '') +
         '</div><p class="muted" id="tx-count" aria-live="polite"></p>' +
@@ -33,7 +33,18 @@
       U.$$('[data-type]', el).forEach(function (c) { c.addEventListener('click', function () { press('[data-type]', c); st.type = c.getAttribute('data-type'); reload(); }); });
       U.$$('[data-per]', el).forEach(function (c) { c.addEventListener('click', function () { press('[data-per]', c); st.period = c.getAttribute('data-per'); reload(); }); });
       var q = U.$('#tx-q'), tm;
-      if (q) q.addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(function () { st.search = q.value.trim(); reload(); }, 220); });
+      /* contract v2.5.0: the ledger filters by card reference only, six
+         letters or digits (a leading # is fine). Anything else is not sent. */
+      if (q) q.addEventListener('input', function () {
+        clearTimeout(tm);
+        tm = setTimeout(function () {
+          var v = q.value.trim(), ref = S.cardRef(v), hint = U.$('#tx-q-hint');
+          if (v && !ref) { hint.textContent = 'A card reference is 6 letters or numbers.'; return; }
+          hint.textContent = '';
+          if (ref === st.card_ref) return;
+          st.card_ref = ref || ''; reload();
+        }, 220);
+      });
       U.$$('[data-tab]', el).forEach(function (c) {
         c.addEventListener('click', function () {
           tab = c.getAttribute('data-tab');
@@ -52,7 +63,7 @@
 
       function press(sel, c) { U.$$(sel, el).forEach(function (x) { x.setAttribute('aria-pressed', String(x === c)); }); }
       function filters() {
-        var f = { location_id: ctx.locationId, search: st.search, cursor: st.cursor, limit: 40 };
+        var f = { location_id: ctx.locationId, card_ref: st.card_ref || null, cursor: st.cursor, limit: 40 };
         if (st.type) f.types = [st.type];
         if (full) { var d = new Date(); d.setHours(0, 0, 0, 0); f.from = d.getTime() - (+st.period - 1) * 86400000; }
         return f;

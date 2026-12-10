@@ -40,7 +40,7 @@ Treats, checkout and billing come later as a separate bundle (T). Payments stay 
    - **(a)** turn on Sign in with Apple and Google for the website in Supabase Auth (an Apple Services ID and the web redirect URL); or
    - **(b)** let them set a password with "Forgotten your password?". This works for Google addresses. Apple "Hide My Email" addresses only receive the email if `cupd.co.uk` is registered with Apple's private relay.
 
-   Recommended: (a), with (b) as the fallback. **This can lock out existing owners**, so it should be settled before CM-12. Run the read-only count in the "Checks" section first.
+   Recommended: (a), with (b) as the fallback. **This can lock out existing owners**, so it should be settled before CM-12. Run the read-only audit in the "Checks" section first. P3b and P3c follow from this decision.
 3. **Retention scheduler** (from the app session). The 90-day evidence deletion needs something to run it. pg_cron was excluded on 6 December. Until it's decided, `storage-cleanup` runs whenever the outbox wakes it, plus a manual admin call.
 4. **Sharing the preview branch's project ref and anon key with the website session**, for the preview run only.
 
@@ -50,15 +50,17 @@ P = prerequisite, CM = database (app session), W = website (this session), A = a
 
 | Step | What | Who | Approval | Rollback |
 |---|---|---|---|---|
-| W-0 | **Done.** Website adapter on contract v2.3.0 and the `owner_limit` from 2.4.0. Claim evidence, username sign-up, owner and editor limits, migration and permission tests. 54 automated tests pass. Call log in `docs/cafes/rpc-calls.json`. Pushed to `feature/cafe-management`. **Nothing live changes.** | website | no | — |
+| W-0 | **Done.** Website adapter on contract v2.5.0: claim evidence (with `p_file_name`), `claim_id` from `submit_cafe_claim`, username sign-up, owner and editor limits, ledger by `p_card_ref` only, card branding removed (D8: the card shows the café name and the profile logo), and the `email_mismatch` fixes on the invite page, including changing the account email. Migration and permission tests. 59 automated tests pass. Call log in `docs/cafes/rpc-calls.json`. Pushed to `feature/cafe-management`. **Nothing live changes.** | website | no | — |
 | P1 | Security fixes sec-03, sec-01, sec-02 applied and verified | Abby | yes | runbook |
 | P2 | perf-01 applied, 24 h monitoring | Abby | yes | runbook |
 | P3 | Resend: `cupd.co.uk` sender domain verified (SPF, DKIM, DMARC) | Abby | yes | DNS |
+| P3b | `cupd.co.uk` registered as a sender with Apple's private email relay (Apple Developer → Services → Sign in with Apple for Email Communication), so claim and invitation emails reach Hide My Email addresses | Abby | yes | remove the registration |
+| P3c | Decision 2 settled (Apple and Google sign-in on the website), before CM-12 | Abby | yes | — |
 | P6 | step32 moves out of the next app release and becomes CM-2 | Abby | confirm | — |
 | CM-local | App session writes CM-0…CM-9 and the two Edge Functions, with local database and Deno tests | app | no | — |
 | P4 | **Preview branch.** Abby creates it. The app session applies CM-0…CM-9 there with test accounts only. | Abby + app | yes | delete branch |
 | W-1 | **Preview run.** The website points a local build (never committed, never deployed) at the branch, with supabase-js vendored and the branch URL added to the private pages' CSP. The scripted end-to-end checklist runs from localhost (see "Checklist"). Delete the branch the same day. | website + app | yes (ref and key) | delete branch |
-| A-1 | App build with owner content on the café page, Settings business section, invitations and the claim screen on `submit_cafe_claim`. Submitted to App Review. | app / Abby | yes | previous build |
+| A-1 | App build with owner content on the café page, Settings business section, invitations and the claim screen on `submit_cafe_claim`. Submitted to App Review. **Condition of submitting:** every new app call fails closed, so nothing extra renders and no error shows while the functions are missing or the flag is off (App Review sees the build before CM-1). | app / Abby | yes | previous build |
 | P5 | A-1 approved by App Review. **CM-12 can't happen before this**: profiles are seen in the app only, so without it owners would edit content nobody sees. | Apple / Google | — | — |
 | CM-0 | Read-only preflight and snapshot on production | Abby | yes | — |
 | CM-1…CM-5 | Foundation, claims, profiles, invitations and limits, storage buckets. Flag `cafe_management` stays **off**. | Abby (app session prepares) | yes, each step | `cm-9x` rollbacks (they refuse while data exists) |
@@ -109,14 +111,9 @@ git push origin main            # GitHub Pages redeploys in about a minute
 
 ## Checks
 
-Read-only queries to run before CM-12. They don't change anything.
+Read-only, before CM-12. Nothing changes.
 
-```sql
--- Owners of approved claims, by how they sign in (decision 2).
-select coalesce(u.raw_app_meta_data->>'provider', 'email') as provider, count(*)
-from public.cafe_claims c join auth.users u on u.id = c.user_id
-where c.status = 'approved' group by 1;
-```
+- Run `08-cafe-ownership-audit-readonly.sql` (app repo) and read the `signin` rows: how many owners of approved claims sign in with email, Apple or Google, and how many have Hide My Email addresses. That sizes decision 2 and P3b.
 
 ## Security notes
 

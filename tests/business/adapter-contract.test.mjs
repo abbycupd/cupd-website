@@ -1,5 +1,5 @@
 /* Contract tests for business/assets/service/supabase-adapter.js against the
-   app's contract v2.3.0/v2.4.0, with a FAKE supabase-js client. Nothing here
+   app's contract v2.5.0, with a FAKE supabase-js client. Nothing here
    touches a network or a real project.
 
    Also writes docs/cafes/rpc-calls.json: every database function, Edge
@@ -40,7 +40,7 @@ function load(responses = {}, { user = USER, configured = true, edge, upload } =
       signInWithPassword: (o) => { calls.push({ kind: 'auth', fn: 'signInWithPassword', args: { email: o.email } }); return Promise.resolve(responses['auth.signIn'] || { data: { user }, error: null }); },
       signUp: (o) => { calls.push({ kind: 'auth', fn: 'signUp', args: o }); return Promise.resolve(responses['auth.signUp'] || { data: { session: null, user: {} }, error: null }); },
       resetPasswordForEmail: (e, o) => { calls.push({ kind: 'auth', fn: 'resetPasswordForEmail', args: o }); return Promise.resolve({ error: null }); },
-      updateUser: () => Promise.resolve({ error: null }),
+      updateUser: (a, o) => { calls.push({ kind: 'auth', fn: 'updateUser', args: Object.assign({}, a, o || {}) }); return Promise.resolve(responses['auth.updateUser'] || { error: null }); },
       signOut: () => Promise.resolve({}),
     },
     storage: { from: (bucket) => ({ upload: (path, file, opt) => { calls.push({ kind: 'storage', fn: 'upload', args: { bucket, path, contentType: opt.contentType, upsert: opt.upsert } }); return Promise.resolve(upload || { error: null }); } }) },
@@ -61,7 +61,7 @@ const plain = (o) => JSON.parse(JSON.stringify(o));   // cross-realm objects →
 
 test('contract version, no keys, no deprecated or admin calls', () => {
   const { A } = load();
-  assert.equal(A.contract, '2.3.0');
+  assert.equal(A.contract, '2.5.0');
   assert.doesNotMatch(SRC, /service_role|sk_(live|test)_|whsec_|rk_live|eyJ[A-Za-z0-9_-]{20,}/, 'no secrets');
   assert.doesNotMatch(CODE, /get_my_businesses/, 'v1 get_my_businesses is never called (deprecated, removed in v3)');
   assert.doesNotMatch(CODE, /'admin_|'billing_|'commercial_reserve|business_loyalty_members|p_card_id/, '§14 must-nots and removed v1 names');
@@ -161,7 +161,7 @@ test('profile save, history, media: exact names and parameters; storage only at 
 
 test('claims: submit returns the claim id (read back); evidence goes to the private bucket, upload only, and lists no URLs', async () => {
   const { api, calls } = load({
-    submit_cafe_claim: ok({ status: 'pending', review_state: null }),
+    submit_cafe_claim: ok({ status: 'pending', review_state: null }),   // pre-2.5.0 shape: id read back
     get_my_cafe_claims: ok([{ claim_id: 'cl-1', cafe_id: 'c', status: 'pending' }, { claim_id: 'cl-0', cafe_id: 'c', status: 'rejected' }]),
     claim_evidence_begin_upload: (a) => a.p_mime === 'image/gif' ? ok({ ok: false, code: 'invalid_mime' }) : ok({ ok: true, evidence_id: 'e1', path: 'cl-1/e1' }),
     claim_evidence_list: ok([{ evidence_id: 'e1', file_name: 'bill.pdf', mime: 'application/pdf', bytes: 10, uploaded_at: 't', url: 'https://leak.example/x', path: 'cl-1/e1' }]),
@@ -169,7 +169,8 @@ test('claims: submit returns the claim id (read back); evidence goes to the priv
   });
   assert.equal((await api.submitClaim('c', 'Biz', 'a@b.co', '')).claim_id, 'cl-1');
   assert.equal((await api.claimEvidenceBegin('cl-1', 'image/gif', 10)).code, 'invalid_mime');
-  const b = await api.claimEvidenceBegin('cl-1', 'application/pdf', 10);
+  const b = await api.claimEvidenceBegin('cl-1', 'application/pdf', 10, 'bill.pdf');
+  assert.deepEqual(plain(calls.filter((c) => c.fn === 'claim_evidence_begin_upload').pop().args), { p_claim_id: 'cl-1', p_mime: 'application/pdf', p_bytes: 10, p_file_name: 'bill.pdf' });
   assert.equal((await api.claimEvidenceUpload(b.path, { type: 'application/pdf', size: 10 })).ok, true);
   assert.equal((await api.claimEvidenceUpload('../cafe-media/x', { type: 'application/pdf' })).ok, false, 'a strange path is refused before Storage');
   await api.claimEvidenceFinish('e1');
@@ -178,6 +179,10 @@ test('claims: submit returns the claim id (read back); evidence goes to the priv
   const up = calls.filter((c) => c.fn === 'upload');
   assert.equal(up.length, 1);
   assert.deepEqual(plain(up[0].args), { bucket: 'claim-evidence', path: 'cl-1/e1', contentType: 'application/pdf', upsert: false });
+  // v2.5.0: claim_id comes back from submit_cafe_claim, with no second call
+  const v25 = load({ submit_cafe_claim: ok({ status: 'pending', claim_id: 'cl-9' }) });
+  assert.equal((await v25.api.submitClaim('c', 'Biz', 'a@b.co', '')).claim_id, 'cl-9');
+  assert.ok(!v25.rpcs().includes('get_my_cafe_claims'));
   const sub = calls.find((c) => c.fn === 'submit_cafe_claim').args;
   assert.deepEqual(Object.keys(sub), ['p_cafe_id', 'p_business_name', 'p_business_email', 'p_note']);
   await api.cafeSearch('  tide ');
@@ -191,19 +196,25 @@ test('Treats setup: programme and join code from business_get_treats_setup; remo
     rewards: [{ reward_id: 'r1', name: 'Drink', stamps_cost: 8, status: 'active' }, { reward_id: 'r2', name: 'Cake', stamps_cost: 6, status: 'active' }] },
     locations: [{ location_id: 'l', cafe_id: 'c', cafe_name: 'Cupd Café', join_code: 'ABCD2345' }] });
   const { api, calls, rpcs } = load({
-    business_get_treats_setup: setup, business_get_brand: ok({}), business_treats_status: ok({ ok: true, state: 'active' }),
+    business_get_treats_setup: setup, business_treats_status: ok({ ok: true, state: 'active' }),
     get_my_cafe_memberships: ok({ ok: true, memberships: [{ business_id: 'b', cafe_id: 'c', location_id: 'l', role: 'owner', permissions: [] }] }),
+    cafe_profile_get: ok({ ok: true, version: 1, fields: {}, content_status: { 'media:m2': { status: 'hidden', reason: 'x' } },
+      media: [{ media_id: 'm2', kind: 'logo', url: 'https://cdn.example/hidden.png' }, { media_id: 'm1', kind: 'logo', url: 'https://cdn.example/logo.png' }, { media_id: 'm3', kind: 'cover', url: 'https://cdn.example/c.jpg' }] }),
     loyalty_save_program: ok({ ok: true, program_id: 'p' }),
   });
+  await api.me();
   const pr = plain(await api.programme('b'));
   assert.equal(pr.programme.daily_cap, 5);
+  assert.equal(pr.logo, 'https://cdn.example/logo.png', 'the logo comes from the café profile; hidden media are skipped');
+  assert.ok(!('brand' in pr));
+  assert.ok(!rpcs().some((f) => /business_(get|save)_brand/.test(f)), 'branding RPCs are retired (D8)');
   assert.deepEqual(pr.rewards.map((r) => r.id), ['r1', 'r2']);
   assert.deepEqual(plain(await api.joinCode('l')), { ok: true, join_code: 'ABCD2345', cafe_name: 'Cupd Café', business_name: 'Cupd Café' });
   await api.saveProgramme('b', { name: 'Card', stamps_required: 8, max_stamps_per_visit: 1, cooldown_minutes: 10, daily_cap: 5, status: 'active', rewards: [{ id: 'r1', name: 'Drink', stamps_cost: 8 }] });
   const saves = calls.filter((c) => c.fn === 'loyalty_save_reward').map((c) => [c.args.p_reward_id, c.args.p_status]);
   assert.deepEqual(saves, [['r1', 'active'], ['r2', 'archived']]);
   assert.ok(!rpcs().includes('get_my_businesses'));
-  const forbidden = load({ business_get_treats_setup: raise('forbidden'), business_get_brand: ok({}), business_treats_status: ok({ ok: true, state: 'none' }) });
+  const forbidden = load({ business_get_treats_setup: raise('forbidden'), business_treats_status: ok({ ok: true, state: 'none' }) });
   assert.equal((await forbidden.api.programme('b')).code, 'forbidden', 'editors and staff are refused by the server');
 });
 
@@ -255,6 +266,31 @@ test('memberships: several cafés, roles and permissions per café, straight fro
   assert.equal((await out.api.me()).code, 'not_signed_in');
 });
 
+/* ------------------------------------------- v2.5.0 ledger card ref, email change */
+
+test('ledger: p_card_ref (upper case, no #, six letters or digits, else null); there is no p_search', async () => {
+  const { api, calls } = load({ business_ledger: ok({ ok: true, entries: [] }) });
+  const sent = async (v) => { await api.ledger('b', { card_ref: v }); return plain(calls.filter((c) => c.fn === 'business_ledger').pop().args); };
+  const a = await sent('#k7q2mx');
+  assert.equal(a.p_card_ref, 'K7Q2MX');
+  assert.ok(!('p_search' in a));
+  assert.deepEqual(Object.keys(a), ['p_business_id', 'p_location_id', 'p_from', 'p_to', 'p_types', 'p_staff_user_id', 'p_card_ref', 'p_include_practice', 'p_limit', 'p_before_id'], 'contract order');
+  for (const bad of ['K7Q2M', 'K7Q2MXX', 'k7-q2m', "'; drop", 1234, null, undefined, '']) assert.equal((await sent(bad)).p_card_ref, null, 'not sent: ' + bad);
+});
+
+test('changeEmail: Supabase updateUser with the confirm redirect; refusals mapped; nothing else called', async () => {
+  let t = load({});
+  assert.equal((await t.api.changeEmail('not an email')).code, 'invalid_email');
+  assert.equal(t.calls.length, 0, 'an invalid address is never sent');
+  const r = await t.api.changeEmail(' Alex.Real@Example.com ');
+  assert.deepEqual(plain(r), { ok: true, email: 'alex.real@example.com' });
+  assert.deepEqual(plain(t.calls.pop()), { kind: 'auth', fn: 'updateUser', args: { email: 'alex.real@example.com', emailRedirectTo: 'https://cupd.co.uk/cafes/confirm/' } });
+  t = load({ 'auth.updateUser': { error: { message: 'A user with this email address has already been registered' } } });
+  assert.equal((await t.api.changeEmail('a@b.co')).code, 'email_in_use');
+  t = load({ 'auth.updateUser': { error: { message: 'Email rate limit exceeded' } } });
+  assert.equal((await t.api.changeEmail('a@b.co')).code, 'rate_limited');
+});
+
 /* --------------------------------------------- the call log for the app session */
 
 test('writes docs/cafes/rpc-calls.json: every call the website makes, with parameter names', async () => {
@@ -263,12 +299,12 @@ test('writes docs/cafes/rpc-calls.json: every call the website makes, with param
     business_get_treats_setup: ok({ ok: true, program: null, locations: [{ location_id: 'l', join_code: 'X' }] }),
     submit_cafe_claim: ok({ status: 'pending' }), get_my_cafe_claims: ok([]),
     loyalty_save_program: ok({ ok: true, program_id: 'p' }), is_username_available: ok(true),
-    cafe_media_begin_upload: ok({ ok: true, media_id: 'm', path: 'c/m' }), claim_evidence_begin_upload: ok({ ok: true, evidence_id: 'e', path: 'cl/e' }),
+    cafe_profile_get: ok({ ok: true, version: 1, fields: {}, media: [] }), cafe_media_begin_upload: ok({ ok: true, media_id: 'm', path: 'c/m' }), claim_evidence_begin_upload: ok({ ok: true, evidence_id: 'e', path: 'cl/e' }),
   });
   const run = {
     me: [], features: [], cafeSearch: ['tide'], submitClaim: ['c', 'Biz', 'a@b.co', 'note'], myClaims: [],
-    claimEvidenceBegin: ['cl', 'application/pdf', 10], claimEvidenceUpload: ['cl/e', { type: 'application/pdf', size: 10 }], claimEvidenceFinish: ['e'], claimEvidenceList: ['cl'],
-    isUsernameAvailable: ['new.name'], signUp: ['Name', 'a@b.co', 'password1', 'new.name'], signIn: ['a@b.co', 'x'], requestPasswordReset: ['a@b.co'],
+    claimEvidenceBegin: ['cl', 'application/pdf', 10, 'bill.pdf'], claimEvidenceUpload: ['cl/e', { type: 'application/pdf', size: 10 }], claimEvidenceFinish: ['e'], claimEvidenceList: ['cl'],
+    isUsernameAvailable: ['new.name'], changeEmail: ['a@b.co'], signUp: ['Name', 'a@b.co', 'password1', 'new.name'], signIn: ['a@b.co', 'x'], requestPasswordReset: ['a@b.co'],
     profileGet: ['c'], profileSave: ['c', { description: 'x' }, 1], profileHistory: ['c'], mediaBegin: ['c', 'gallery', 'image/jpeg', 10], mediaUpload: ['c/m', 'data:image/jpeg;base64,AA=='],
     mediaFinish: ['m', 100, 100], mediaUpdate: ['m', 'cap', 1], mediaRemove: ['m'], cafePublicProfile: ['c'], cafeInsights: ['c', '2026-11-01', '2026-11-28'],
     teamList: ['b'], inviteByEmail: ['b', 'a@b.co', 'editor'], resendInvitation: ['i'], revokeInvitation: ['i'], setMemberRole: ['m', 'editor'], removeMember: ['m'],
@@ -276,7 +312,7 @@ test('writes docs/cafes/rpc-calls.json: every call the website makes, with param
     treatsStatus: ['b'], treatsPlan: [], treatsCheckout: ['b'], treatsPortal: ['b'], treatsSummary: ['b', '2026-11-01', '2026-11-28'],
     programme: ['b'], saveProgramme: ['b', { name: 'x', stamps_required: 8, max_stamps_per_visit: 1, cooldown_minutes: 10, daily_cap: 3, status: 'active', rewards: [] }], joinCode: ['l'],
     scan: ['code', 'l'], addStamps: ['s', 1, 'k'], redeem: ['s', 'r', 'k'], reverse: ['e', 'reason', 'k'], customerHistory: ['b', 'k7q2mx'],
-    ledger: ['b', {}], stats: ['b', {}], auditEntries: ['b'], regenerateJoinCode: ['l'], issuePracticeCode: ['l'], resetPracticeCard: ['l', 'k'],
+    ledger: ['b', { card_ref: 'K7Q2MX' }], stats: ['b', {}], auditEntries: ['b'], regenerateJoinCode: ['l'], issuePracticeCode: ['l'], resetPracticeCard: ['l', 'k'],
   };
   const log = [];
   for (const [op, args] of Object.entries(run)) {
@@ -287,6 +323,7 @@ test('writes docs/cafes/rpc-calls.json: every call the website makes, with param
   const seen = new Set(log.map((l) => l.kind + ':' + l.name + ':' + l.params.join(',')));
   const unique = log.filter((l) => { const k = l.kind + ':' + l.name + ':' + l.params.join(','); if (!seen.has(k)) return false; seen.delete(k); return true; });
   assert.ok(unique.some((l) => l.name === 'business_get_treats_setup'));
-  assert.ok(!unique.some((l) => /^admin_|get_my_businesses/.test(l.name)));
-  await writeFile(join(ROOT, 'docs/cafes/rpc-calls.json'), JSON.stringify({ contract: '2.3.0 + owner_limit (2.4.0)', generated_by: 'tests/business/adapter-contract.test.mjs', calls: unique }, null, 2) + '\n');
+  assert.ok(!unique.some((l) => /^admin_|get_my_businesses|business_(get|save)_brand/.test(l.name)));
+  assert.ok(!unique.some((l) => l.params.includes('p_search')));
+  await writeFile(join(ROOT, 'docs/cafes/rpc-calls.json'), JSON.stringify({ contract: '2.5.0', generated_by: 'tests/business/adapter-contract.test.mjs', calls: unique }, null, 2) + '\n');
 });

@@ -1,7 +1,7 @@
-# Café management: website integration with contract v2.3.0 (v2.4.0 limits)
+# Café management: website integration with contract v2.5.0
 
 For: the app agent (contract owner) and whoever connects the website.
-Contract: `/Users/abby/cupd/docs/business-loyalty/api-contract-v2.md`, v2.3.0 and v2.4.0.
+Contract: `/Users/abby/cupd/docs/business-loyalty/api-contract-v2.md`, v2.5.0.
 Website branch: `feature/cafe-management` in `~/cupd-cafes` (not pushed). Everything runs today on fictional fixtures. The website hasn't created or changed any table, function, policy, auth setting or Stripe object.
 
 **Ground rules**
@@ -47,7 +47,7 @@ Two backends sit behind it, with the same operation names and response shapes:
 
 Preview-only, never called on the real backend: `checkoutSession`, `payCheckout`, `portalSetCancel`, `portalUpdateCard` (they stand in for Stripe's hosted pages) and everything under `S.dev` (simulated webhooks, approvals, emails). With the adapter they return `not_configured`.
 
-The test suite checks that the adapter has a mapping for every fixture operation, declares contract 2.3.0, holds no keys, and no longer uses v1-only names (`business_loyalty_members`, `business_invite_member`, `p_card_id`).
+The test suite checks that the adapter has a mapping for every fixture operation, declares contract 2.5.0, holds no keys, and no longer uses v1-only names (`business_loyalty_members`, `business_invite_member`, `p_card_id`).
 
 ## 3. Return paths and the invite token (§15)
 
@@ -64,9 +64,9 @@ Every private page currently allows `connect-src 'self'` only. There are no `*.s
 3. On the private pages, change `connect-src 'self'` to `connect-src 'self' https://<ref>.supabase.co`, and add `https://<ref>.supabase.co https://lh3.googleusercontent.com` to `img-src`. No `wss`. Stripe needs no entry (top-level navigation).
 4. Abby adds the two Auth redirect URLs (`/cafes/confirm/`, `/cafes/reset/`) on the preview branch first.
 
-## 5. Contract v2.3.0 / v2.4.0: done in the adapter (10 Dec 2026)
+## 5. Contract v2.3.0 to v2.5.0: done in the adapter (10 Dec 2026)
 
-All six answers from the app session are implemented in `supabase-adapter.js` (`CONTRACT = '2.3.0'`) and covered by `tests/business/adapter-contract.test.mjs`, which uses a fake supabase-js client.
+All six answers from the app session are implemented in `supabase-adapter.js` (`CONTRACT = '2.5.0'`) and covered by `tests/business/adapter-contract.test.mjs`, which uses a fake supabase-js client.
 
 | # | Change | How |
 |---|---|---|
@@ -81,15 +81,21 @@ Also done:
 
 - claim evidence (begin → upload to `claim-evidence` → finish; list without URLs)
 - `owner_limit` and `editor_limit` messages and seat counts
-- `submit_cafe_claim` claim id (read back from `get_my_cafe_claims`)
+
+v2.5.0:
+
+| Change | How |
+|---|---|
+| `submit_cafe_claim` returns `claim_id` | used directly; the read-back from `get_my_cafe_claims` stays only as a fallback |
+| `claim_evidence_begin_upload(p_claim_id, p_mime, p_bytes, p_file_name)` | the file's name is sent (up to 200 characters) |
+| `is_username_available` returns a boolean | already handled |
+| `business_get_brand` / `business_save_brand` removed (D8) | card branding is gone from the Programme page, the fixtures and the service. The card preview shows the café name and the visible logo from `cafe_profile_get` media. |
+| `business_ledger` takes `p_card_ref`, not `p_search` | upper case, leading `#` stripped, sent only if it is six letters or digits, else null. The search box takes a card reference only and says so. |
+| `email_mismatch` (Hide My Email) | the invite page explains both fixes: ask the owner to invite the address in Cupd. settings, or change the account email (`auth.updateUser({ email }, { emailRedirectTo: /cafes/confirm/ })`), open Supabase's verification email, then accept. Nothing changes before verification. |
 
 `docs/cafes/rpc-calls.json` lists every call and parameter for the app session to diff against the SQL.
 
-**Open with the app session:**
-
-- `submit_cafe_claim` could return `claim_id` (patch-level), saving the read-back.
-- `claim_evidence_begin_upload` has no file-name parameter, but `claim_evidence_list` returns `file_name`. Where does the name come from?
-- `business_get_brand` and `business_loyalty_stats` are called by Treats pages but aren't in the v2 contract. They're Treats-only, so they don't block free management.
+**Still open:** `business_loyalty_stats` stays (Treats bundle, owner only). It doesn't block free management.
 
 The deployment order is in [LAUNCH-PLAN.md](LAUNCH-PLAN.md).
 

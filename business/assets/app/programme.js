@@ -1,11 +1,12 @@
-/* Programme: the card, its rewards and rules, and how it looks in the
-   Cupd. app. Owners edit; managers see it read-only. One programme covers
+/* Programme: the card, its rewards and rules. The card shows the cafe's
+   name and the logo from its cafe profile (custom card branding is retired,
+   contract D8). Owners edit; managers see it read-only. One programme covers
    every participating location of the business. */
 (function () {
   'use strict';
   var App = window.CupdBizApp, U = App.U;
   var DEFAULTS = { name: 'Coffee card', stamps_required: 8, max_stamps_per_visit: 1, cooldown_minutes: 10, daily_cap: 3, status: 'active', eligible_purchases: '', terms: '' };
-  var BRAND_DEFAULT = { display_name: '', logo: null, bg: '#111111', fg: '#F5F1E8', label: '#A88A63' };
+  var CARD = { bg: '#111111', fg: '#F5F1E8', label: '#A88A63' };   // one Cupd. card style
 
   App.page({
     id: 'programme', title: 'Treats card', perm: 'loyalty.configure', treats: true,
@@ -15,7 +16,7 @@
         if (!r.ok) return U.error(el, r);
         var p = Object.assign({}, DEFAULTS, r.programme || {});
         var rewards = (r.rewards.length ? r.rewards : [{ id: null, name: 'Any drink', stamps_cost: p.stamps_required }]).map(function (x) { return { id: x.id, name: x.name, stamps_cost: x.stamps_cost }; });
-        var brand = Object.assign({}, BRAND_DEFAULT, { display_name: b.name }, r.brand || {});
+        var logo = r.logo || null;
         var edit = r.can_edit, isNew = !r.programme;
         var dirty = false;
 
@@ -45,13 +46,8 @@
             sec('what counts', 'Plain words your team and customers can follow.',
               fld('pg-elig', 'eligible purchases', '<textarea id="pg-elig" maxlength="300">' + U.esc(p.eligible_purchases) + '</textarea>', 'For example: any hot or iced drink.') +
               fld('pg-terms', 'terms', '<textarea id="pg-terms" maxlength="2000">' + U.esc(p.terms) + '</textarea>', 'Shown under the card in the Cupd. app.')) +
-            sec('look', 'How your card appears in the Cupd. app.' + (S.demo ? '' : ' The Cupd. Treats Card in Apple Wallet stays one universal Cupd. design.'),
-              fld('pg-dn', 'name on the card', '<input type="text" id="pg-dn" maxlength="40" value="' + U.esc(brand.display_name) + '">') +
-              '<div class="fld"><span class="lbl">logo</span><div class="logo-up"><div class="logo-box" id="pg-logo-box">' + (brand.logo ? '<img alt="" src="' + U.esc(brand.logo) + '">' : 'none') + '</div>' +
-                (edit ? '<label class="btn btn-ghost btn-small" for="pg-logo">upload</label><input type="file" id="pg-logo" class="sr" accept="image/png,image/jpeg,image/webp"><button type="button" class="link-btn" id="pg-logo-x"' + (brand.logo ? '' : ' hidden') + '>remove</button>' : '') +
-                '</div><span class="hint">Square PNG, JPEG or WebP, under 200 KB.</span><span class="err" id="pg-logo-err" role="alert"></span></div>' +
-              '<div class="colours">' + colour('pg-bg', 'card', brand.bg) + colour('pg-fg', 'text', brand.fg) + colour('pg-lb', 'accent', brand.label) + '</div>' +
-              '<p class="contrast" id="pg-contrast" aria-live="polite"></p>') +
+            sec('look', 'How your card appears in the Cupd. app.',
+              '<p class="muted" id="pg-look">Every card uses one Cupd. design with your café’s name and logo. To change the logo, update it on your café profile.</p>') +
             (edit ? '<div class="savebar" id="pg-save" hidden><span id="pg-save-msg">Unsaved changes</span><span class="toolbar"><button type="button" class="btn btn-small btn-ghost" id="pg-undo">discard</button><button type="submit" class="btn btn-small" id="pg-submit">save programme</button></span></div>' : '') +
           '</form>' +
           '<aside class="preview" aria-label="preview in the Cupd. app"><div class="pv-phone"><div class="pv-screen" id="pv"></div></div><p class="pv-cap">Preview of your card in the Cupd. app. Illustration only; the app is updated separately.</p></aside>' +
@@ -83,15 +79,8 @@
             rewards.push({ id: null, name: '', stamps_cost: num('pg-req') }); drawRewards(); changed();
             var ins = U.$$('#pg-rewards input[type="text"]'); ins[ins.length - 1].focus();
           });
-          U.$('#pg-logo').addEventListener('change', readLogo);
-          U.$('#pg-logo-x').addEventListener('click', function () { brand.logo = null; drawLogo(); changed(); });
           U.$('#pg-undo').addEventListener('click', function () { ctx.render(); });
           form.addEventListener('submit', function (e) { e.preventDefault(); save(); });
-          U.$$('.colour-in', form).forEach(function (w) {
-            var c = U.$('input[type="color"]', w), t = U.$('input[type="text"]', w);
-            c.addEventListener('input', function () { t.value = c.value.toUpperCase(); });
-            t.addEventListener('input', function () { if (/^#[0-9A-Fa-f]{6}$/.test(t.value)) c.value = t.value; });
-          });
         }
         preview();
 
@@ -114,22 +103,6 @@
             rewards[i].stamps_cost = parseInt(U.$('input[type="number"]', row).value, 10);
           });
         }
-        function readLogo() {
-          var f = this.files[0], err = U.$('#pg-logo-err');
-          err.textContent = '';
-          if (!f) return;
-          if (['image/png', 'image/jpeg', 'image/webp'].indexOf(f.type) === -1) { err.textContent = 'Use a PNG, JPEG or WebP image.'; return; }
-          if (f.size > 200 * 1024) { err.textContent = 'That image is over 200 KB. Try a smaller one.'; return; }
-          var fr = new FileReader();
-          fr.onload = function () { brand.logo = fr.result; drawLogo(); changed(); };
-          fr.readAsDataURL(f);
-        }
-        function drawLogo() {
-          var box = U.$('#pg-logo-box');
-          box.innerHTML = brand.logo ? '<img alt="">' : 'none';
-          if (brand.logo) U.$('img', box).src = brand.logo;
-          var x = U.$('#pg-logo-x'); if (x) x.hidden = !brand.logo;
-        }
         function changed() {
           readRewards();
           preview();
@@ -146,15 +119,10 @@
             rewards: rewards.map(function (x) { return { id: x.id, name: x.name.trim(), stamps_cost: x.stamps_cost }; }),
           };
         }
-        function currentBrand() {
-          return { display_name: val('pg-dn').trim(), logo: brand.logo, bg: val('pg-bg-t').toUpperCase(), fg: val('pg-fg-t').toUpperCase(), label: val('pg-lb-t').toUpperCase() };
-        }
-
         function preview() {
-          var c = current(), br = currentBrand();
-          var hex = /^#[0-9A-F]{6}$/;
-          var bg = hex.test(br.bg) ? br.bg : '#111111', fg = hex.test(br.fg) ? br.fg : '#F5F1E8', lb = hex.test(br.label) ? br.label : fg;
-          var name = br.display_name || b.name;
+          var c = current();
+          var bg = CARD.bg, fg = CARD.fg, lb = CARD.label;
+          var name = b.name;
           var req = Math.max(2, Math.min(50, c.stamps_required || 2));
           var have = Math.min(req - 1, Math.round(req * 0.6));
           var dots = ''; for (var i = 0; i < Math.min(req, 20); i++) dots += '<i' + (i < have ? ' class="on"' : '') + '></i>';
@@ -172,27 +140,19 @@
           U.$('.pv-terms', pv).textContent = [c.eligible_purchases, c.terms].filter(Boolean).join(' ');
           var card = U.$('#pv-card'); card.style.background = bg; card.style.color = fg;
           U.$('.pv-prog', pv).style.color = lb;
-          var logo = U.$('#pv-logo');
-          if (br.logo) { var im = document.createElement('img'); im.alt = ''; im.src = br.logo; logo.appendChild(im); }
-          else { logo.textContent = name.charAt(0).toUpperCase(); logo.style.background = fg; logo.style.color = bg; }
-          var r1 = ratio(bg, fg), r2 = ratio(bg, lb);
-          var cn = U.$('#pg-contrast');
-          var okText = r1 >= 4.5, okLabel = r2 >= 3;
-          cn.className = 'contrast' + (okText && okLabel ? '' : ' bad');
-          cn.textContent = 'Contrast: text ' + r1.toFixed(1) + ':1 ' + (okText ? '✓' : '(needs 4.5:1)') + ' · accent ' + r2.toFixed(1) + ':1 ' + (okLabel ? '✓' : '(needs 3:1)');
+          var lg = U.$('#pv-logo');
+          if (logo) { var im = document.createElement('img'); im.alt = ''; im.src = logo; lg.appendChild(im); }
+          else { lg.textContent = name.charAt(0).toUpperCase(); lg.style.background = fg; lg.style.color = bg; }
         }
 
         function save() {
-          var c = current(), br = currentBrand();
+          var c = current();
           U.$$('.fld.has-err', form).forEach(function (f) { f.classList.remove('has-err'); });
-          var problem = check(c, br);
-          if (problem) { U.toast(problem.msg); var f = U.$('#' + problem.id); if (f) { var w = f.closest('.fld, .colour'); if (w) w.classList.add('has-err'); f.focus(); } return; }
+          var problem = check(c);
+          if (problem) { U.toast(problem.msg); var f = U.$('#' + problem.id); if (f) { var w = f.closest('.fld'); if (w) w.classList.add('has-err'); f.focus(); } return; }
           var btn = U.$('#pg-submit'); U.busy(btn, true);
           U.$('#pg-save-msg').textContent = 'Saving…';
           S.saveProgramme(b.id, c).then(function (res) {
-            if (!res.ok) return res;
-            return S.saveBrand(b.id, br);
-          }).then(function (res) {
             U.busy(btn, false);
             if (!res.ok) { U.$('#pg-save-msg').textContent = 'Not saved'; U.toast(saveMessage(res)); return; }
             dirty = false; U.toast('Programme saved.'); ctx.render();
@@ -203,7 +163,7 @@
     },
   });
 
-  function check(c, br) {
+  function check(c) {
     if (!c.name) return { id: 'pg-name', msg: 'Give the programme a name.' };
     if (!(c.stamps_required >= 2 && c.stamps_required <= 50)) return { id: 'pg-req', msg: 'A full card needs between 2 and 50 stamps.' };
     for (var i = 0; i < c.rewards.length; i++) {
@@ -211,11 +171,6 @@
       if (!(c.rewards[i].stamps_cost >= 1 && c.rewards[i].stamps_cost <= 50)) return { id: 'rw-c-' + i, msg: 'Reward ' + (i + 1) + ' needs between 1 and 50 stamps.' };
     }
     if (c.max_stamps_per_visit > c.daily_cap) return { id: 'pg-pv', msg: 'Stamps per visit can’t be more than the daily limit.' };
-    var hex = /^#[0-9A-F]{6}$/;
-    if (!hex.test(br.bg)) return { id: 'pg-bg-t', msg: 'Use #RRGGBB for the card colour.' };
-    if (!hex.test(br.fg)) return { id: 'pg-fg-t', msg: 'Use #RRGGBB for the text colour.' };
-    if (!hex.test(br.label)) return { id: 'pg-lb-t', msg: 'Use #RRGGBB for the accent colour.' };
-    if (ratio(br.bg, br.fg) < 4.5) return { id: 'pg-fg-t', msg: 'The text colour is hard to read on the card colour. Choose more contrast.' };
     return null;
   }
   function saveMessage(r) {
@@ -244,16 +199,5 @@
         });
       });
     });
-  }
-  function colour(id, label, v) {
-    return '<div class="colour"><span id="' + id + '-l">' + label + '</span><span class="colour-in"><input type="color" id="' + id + '" value="' + U.esc(v) + '" aria-labelledby="' + id + '-l"><input type="text" id="' + id + '-t" value="' + U.esc(v.toUpperCase()) + '" maxlength="7" aria-labelledby="' + id + '-l" spellcheck="false"></span></div>';
-  }
-  function lum(hex) {
-    var c = [1, 3, 5].map(function (i) { var v = parseInt(hex.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
-    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  }
-  function ratio(a, b) {
-    if (!/^#[0-9A-Fa-f]{6}$/.test(a) || !/^#[0-9A-Fa-f]{6}$/.test(b)) return 1;
-    var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
   }
 })();

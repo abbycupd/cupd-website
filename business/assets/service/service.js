@@ -120,7 +120,7 @@
     last_owner: 'Every café needs at least one owner. Make someone else an owner first.',
     cannot_change_self: 'You can’t change your own role. Ask another owner.',
     invalid_or_expired: 'This invitation link has expired or was cancelled. Ask the café to send a new one.',
-    email_mismatch: 'This invitation was sent to a different email address. Sign in with that account, or ask the café to invite this one.',
+    email_mismatch: 'This invitation was sent to a different email address from the one on your Cupd. account.',
     email_unverified: 'Confirm your email address first, then open the invitation again.',
 
     /* Billing */
@@ -195,15 +195,17 @@
     };
   }
 
-  var S = { mode: mode, isDevHost: isDevHost, message: function (code) { return MESSAGES[code] || MESSAGES.server_error; } };
+  var S = { mode: mode, isDevHost: isDevHost, message: function (code) { return MESSAGES[code] || MESSAGES.server_error; },
+    /* a card reference as business_ledger takes it (v2.5.0), or null */
+    cardRef: function (v) { var s = String(v == null ? '' : v).trim().toUpperCase().replace(/^#/, ''); return /^[A-Z0-9]{6}$/.test(s) ? s : null; } };
   ['signIn', 'signOut', 'session', 'me', 'features', 'scan', 'addStamps', 'redeem', 'reverse', 'ledger', 'recentActivity', 'auditEntries',
-    'stats', 'treatsSummary', 'customerHistory', 'programme', 'saveProgramme', 'saveBrand', 'joinCode', 'issuePracticeCode',
+    'stats', 'treatsSummary', 'customerHistory', 'programme', 'saveProgramme', 'joinCode', 'issuePracticeCode',
     'resetPracticeCard', 'regenerateJoinCode', 'requestApproval', 'approvalStatus', 'completeApproval', 'setWalletApproval',
     'redemptionReports', 'teamList', 'inviteByEmail', 'resendInvitation', 'revokeInvitation', 'setMemberRole', 'removeMember',
     'invitationPreview', 'invitationAccept', 'invitationDecline', 'invitationAcceptMine', 'invitationDeclineMine', 'treatsPlan',
     'treatsStatus', 'treatsCheckout', 'checkoutSession', 'payCheckout', 'treatsPortal', 'portalSetCancel', 'portalUpdateCard',
     'profileGet', 'profileSave', 'profileHistory', 'mediaBegin', 'mediaUpload', 'mediaFinish', 'mediaUpdate', 'mediaRemove',
-    'cafePublicProfile', 'cafeInsights', 'cafeSearch', 'signUp', 'requestPasswordReset', 'updatePassword', 'submitClaim', 'myClaims',
+    'cafePublicProfile', 'cafeInsights', 'cafeSearch', 'signUp', 'requestPasswordReset', 'updatePassword', 'changeEmail', 'submitClaim', 'myClaims',
     'onboarding', 'saveOnboarding', 'isUsernameAvailable', 'claimEvidenceBegin', 'claimEvidenceUpload', 'claimEvidenceFinish', 'claimEvidenceList'].forEach(function (op) {
     S[op] = wrap(function () {
       var f = backend[op];

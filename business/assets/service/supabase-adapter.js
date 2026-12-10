@@ -8,7 +8,7 @@
    shapes the pages use (the same shapes the development fixtures return).
 
    Contract: /Users/abby/cupd/docs/business-loyalty/api-contract-v2.md,
-   v2.3.0. A major version change means a new contract file: update this
+   v2.5.0. A major version change means a new contract file: update this
    file to match.
 
    Not used until config.service.backend === 'supabase', supabase-js is
@@ -22,7 +22,7 @@
 (function () {
   'use strict';
 
-  var CONTRACT = '2.3.0';
+  var CONTRACT = '2.5.0';
   var FIELDS = ['description', 'story', 'website_url', 'socials', 'contact_email', 'contact_phone', 'coffee', 'dietary_options', 'amenities', 'opening_hours'];
   var TYPE_OUT = { redemption: 'redeem' };   // backend → website
   var TYPE_IN = { redeem: 'redemption' };    // website → backend
@@ -62,6 +62,12 @@
       o[k] = v && v.status === 'hidden' ? { content_status: 'hidden', reason: v.reason || null } : { content_status: 'visible' };
     });
     return o;
+  }
+  /* v2.5.0 business_ledger p_card_ref: upper case, no leading #, exactly six
+     letters or digits; otherwise null (no filter is sent). */
+  function cardRef(v) {
+    var s = String(v == null ? '' : v).trim().toUpperCase().replace(/^#/, '');
+    return /^[A-Z0-9]{6}$/.test(s) ? s : null;
   }
   function media(x, cs) {
     var id = x.media_id || x.id, h = (cs || {})['media:' + id];
@@ -103,7 +109,7 @@
       args: function (b, f) { f = f || {};
         return { p_business_id: b, p_location_id: f.location_id || null, p_from: iso(f.from), p_to: iso(f.to),
           p_types: f.types ? f.types.map(function (t) { return TYPE_IN[t] || t; }) : null, p_staff_user_id: f.staff_user_id || null,
-          p_search: f.search || null, p_include_practice: !!f.include_practice, p_limit: Math.min(f.limit || 50, 100), p_before_id: f.cursor || null }; },
+          p_card_ref: cardRef(f.card_ref), p_include_practice: !!f.include_practice, p_limit: Math.min(f.limit || 50, 100), p_before_id: f.cursor || null }; },
       out: function (d) { return { ok: true, entries: (d.entries || []).map(entry), total: null, next_cursor: d.next_before_id || null }; } },
     recentActivity: { fn: 'business_ledger',
       args: function (b, limit) { return { p_business_id: b, p_limit: limit || 8 }; },
@@ -140,7 +146,6 @@
         return { ok: true, card_ref: d.card_ref, rewards: d.rewards || [],
           card: { balance: c.balance, lifetime_stamps: c.lifetime_stamps, lifetime_redemptions: c.lifetime_redemptions, joined: c.joined_at || c.joined },
           entries: (d.entries || []).map(function (e) { return { id: e.id, type: TYPE_OUT[e.type] || e.type, stamp_delta: e.stamp_delta, reward_name: e.reward_name, reversed: !!e.reversed, created_at: e.created_at, staff_username: e.staff_username || (e.staff && e.staff.username) || null }; }) }; } },
-    saveBrand: { fn: 'business_save_brand', args: function (b, x) { return { p_business_id: b, p_display_name: x.display_name, p_background: x.bg, p_foreground: x.fg, p_label: x.label }; } },
 
     /* ---- team (§5) ---- */
     inviteByEmail:    { fn: 'business_invite_by_email', args: function (b, email, role) { return { p_business_id: b, p_email: email, p_role: role }; } },
@@ -159,7 +164,7 @@
     myClaims: { fn: 'get_my_cafe_claims', args: function () { return {}; },
       out: function (d) { return { ok: true, claims: arr(d, 'claims') }; } },
     /* §6 evidence (v2.3.0): private bucket claim-evidence; nobody but the reviewer can read it. */
-    claimEvidenceBegin:  { fn: 'claim_evidence_begin_upload', args: function (claim, mime, bytes) { return { p_claim_id: claim, p_mime: mime, p_bytes: bytes }; } },
+    claimEvidenceBegin:  { fn: 'claim_evidence_begin_upload', args: function (claim, mime, bytes, name) { return { p_claim_id: claim, p_mime: mime, p_bytes: bytes, p_file_name: name ? String(name).slice(0, 200) : null }; } },
     claimEvidenceFinish: { fn: 'claim_evidence_finish', args: function (id) { return { p_evidence_id: id }; } },
     claimEvidenceList:   { fn: 'claim_evidence_list', args: function (claim) { return { p_claim_id: claim }; },
       out: function (d) { return { ok: true, files: arr(d, 'files').map(function (x) { return { evidence_id: x.evidence_id, file_name: x.file_name, mime: x.mime, bytes: x.bytes, uploaded_at: x.uploaded_at }; }) }; } },
@@ -267,8 +272,8 @@
           can_media: m ? (m.permissions || []).indexOf('media.manage') !== -1 : false };
       });
     };
-    /* §6: submit_cafe_claim returns {status, review_state} without the claim id,
-       which evidence uploads need: read it back from get_my_cafe_claims. */
+    /* v2.5.0: submit_cafe_claim returns claim_id. Older builds didn't, so if
+       it's missing, read it back from get_my_cafe_claims. */
     api.submitClaim = function (cafe, name, email, note) {
       if (!ready()) return off();
       return call('_submitClaim', [cafe, name, email, note]).then(function (r) {
@@ -349,16 +354,22 @@
     }
     api.programme = function (b) {
       if (!ready()) return off();
-      return Promise.all([setup(b), rpc('business_get_brand', { p_business_id: b }), api.treatsStatus(b)]).then(function (x) {
-        var r = x[0], br = x[1], ts = x[2];
+      /* D8: card branding is retired. The card shows the cafe name and the
+         logo from cafe_profile_get media; a failed profile read means no logo. */
+      var m = ((meCache || {}).memberships || []).filter(function (y) { return y.business_id === b; })[0];
+      var prof = m && m.cafe_id ? rpc('cafe_profile_get', { p_cafe_id: m.cafe_id }) : Promise.resolve({ ok: false });
+      return Promise.all([setup(b), prof, api.treatsStatus(b)]).then(function (x) {
+        var r = x[0], pr = x[1], ts = x[2];
         if (!r.ok) return r;
-        var p = r.program, brand = br.ok && br.data ? br.data : {};
+        var p = r.program, pd = pr.ok && pr.data ? pr.data : {};
+        var lg = (pd.media || []).map(function (y) { return media(y, pd.content_status); })
+          .filter(function (y) { return y.kind === 'logo' && y.content_status === 'visible' && y.url; })[0];
         return { ok: true,
           programme: p ? { id: p.program_id, name: p.name, stamps_required: p.stamps_required, max_stamps_per_visit: p.max_stamps_per_visit,
             cooldown_minutes: p.stamp_cooldown_minutes, daily_cap: p.daily_stamp_cap, status: p.status, terms: p.terms || '', eligible_purchases: p.eligible_purchases || '',
             wallet_approval: typeof p.wallet_approval_enabled === 'boolean' ? p.wallet_approval_enabled : undefined } : null,
           rewards: p ? (p.rewards || []).filter(function (w) { return w.status !== 'archived'; }).map(function (w) { return { id: w.reward_id, name: w.name, stamps_cost: w.stamps_cost }; }) : [],
-          brand: { display_name: brand.display_name, logo: brand.logo_url || null, bg: brand.background, fg: brand.foreground, label: brand.label },
+          logo: lg ? lg.url : null,
           can_edit: true, treats_state: ts && ts.ok ? ts.state : 'none' };
       });
     };
@@ -446,6 +457,20 @@
     api.updatePassword = function (password) {
       if (!ready()) return off();
       return client.auth.updateUser({ password: password }).then(function (r) { return r.error ? { ok: false, code: /session|auth/i.test(r.error.message || '') ? 'not_signed_in' : 'weak_password' } : { ok: true }; });
+    };
+    /* Contract v2.5.0 (Hide My Email): a person whose Cupd. account uses an
+       Apple relay address can move it to the address an invitation went to.
+       Supabase sends its own verification email; nothing changes until the
+       link is opened. */
+    api.changeEmail = function (email) {
+      if (!ready()) return off();
+      email = String(email || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) return { ok: false, code: 'invalid_email' };
+      return client.auth.updateUser({ email: email }, { emailRedirectTo: origin() + '/cafes/confirm/' }).then(function (r) {
+        if (!r.error) return { ok: true, email: email };
+        var m = r.error.message || '';
+        return { ok: false, code: /rate/i.test(m) ? 'rate_limited' : /registered|exists|already/i.test(m) ? 'email_in_use' : /session|auth/i.test(m) ? 'not_signed_in' : 'invalid_email' };
+      }, function () { return { ok: false, code: 'network_error' }; });
     };
     api.signOut = function () { meCache = null; return ready() ? client.auth.signOut().then(function () { return { ok: true }; }) : { ok: true }; };
     api.session = function () {

@@ -105,12 +105,6 @@
       { id: 'r-fern-coffee', business_id: 'b-fern', name: 'Free coffee', stamps_cost: 10, status: 'active' },
       { id: 'r-pour-pastry', business_id: 'b-pour', name: 'Any pastry', stamps_cost: 6, status: 'active' },
     ];
-    var brand = {
-      'b-cupd': { display_name: 'Cupd Café', logo: null, bg: '#1F2A24', fg: '#F5F1E8', label: '#C9B99A' },
-      'b-fern': { display_name: 'Little Fern', logo: null, bg: '#E7E1D2', fg: '#17261C', label: '#4F6B57' },
-      'b-pour': { display_name: 'North Pour', logo: null, bg: '#111111', fg: '#F5F1E8', label: '#A88A63' },
-    };
-
     /* customers: the shared demo customer plus fictional regulars */
     var customers = [{ id: 'c-jamie', display_name: 'Jamie (demo)', username: 'jamie.demo', member_number: 'CP-DEMO-0001', created_at: now - 300 * DAY }];
     for (var i = 1; i <= 150; i++) {
@@ -218,7 +212,7 @@
     var audit = [
       { id: 1, business_id: 'b-cupd', actor: 'u-owner', action: 'programme.saved', detail: 'Set 8 stamps for any drink; added "Slice of cake" at 6.', created_at: now - 30 * DAY },
       { id: 2, business_id: 'b-cupd', actor: 'u-owner', action: 'team.invited', detail: 'Invited n•••@example.com as Treats staff.', created_at: now - 2 * DAY },
-      { id: 3, business_id: 'b-cupd', actor: 'u-owner', action: 'brand.saved', detail: 'Updated colours.', created_at: now - 25 * DAY },
+      { id: 3, business_id: 'b-cupd', actor: 'u-owner', action: 'programme.saved', detail: 'Coffee card: 8 stamps, 2 rewards, active.', created_at: now - 25 * DAY },
     ];
     var auditId = 4;
     ledger.filter(function (e) { return e.type === 'reversal'; }).forEach(function (e) {
@@ -236,7 +230,7 @@
       testAccounts: users.map(function (u) { return u.id; }),
       password: PASSWORD,
       users: users, customers: customers, businesses: businesses, locations: locations, members: members, invitations: invitations,
-      programmes: programmes, rewards: rewards, brand: brand, cards: cards, ledger: ledger, nextEntry: nextEntry, nextCard: nextCard,
+      programmes: programmes, rewards: rewards, cards: cards, ledger: ledger, nextEntry: nextEntry, nextCard: nextCard,
       sessions: [], tokens: [], idempotency: {}, rate: {},
       audit: audit, nextAudit: auditId,
       subs: subs, checkouts: [],

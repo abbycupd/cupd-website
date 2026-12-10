@@ -529,6 +529,8 @@
     if (!can(m, 'activity.view_all') && !can(m, 'activity.view_own')) return fail('forbidden');
     var barista = !can(m, 'activity.view_all');
     var scope = scopeLocations(m).map(function (l) { return l.id; });
+    var ref = String(f.card_ref == null ? '' : f.card_ref).trim().toUpperCase().replace(/^#/, '');
+    if (!/^[A-Z0-9]{6}$/.test(ref)) ref = null;   // as the server: anything else means no filter
     var rows = db.ledger.filter(function (e) {
       if (e.business_id !== businessId || scope.indexOf(e.location_id) === -1) return false;
       if (e.practice && !f.include_practice) return false;
@@ -538,10 +540,7 @@
       if (f.staff_user_id && e.staff_user_id !== f.staff_user_id) return false;
       if (f.from && e.created_at < f.from) return false;
       if (f.to && e.created_at > f.to) return false;
-      if (f.search) {
-        var q = String(f.search).trim().toUpperCase().replace(/^#/, '');
-        if (!(cardRef(find(db.cards, e.card_id)) === q || String(e.id) === q)) return false;
-      }
+      if (ref && cardRef(find(db.cards, e.card_id)) !== ref) return false;   // v2.5.0 p_card_ref
       return true;
     }).sort(function (a, b) { return b.created_at - a.created_at || b.id - a.id; });
     var start = f.cursor || 0, limit = Math.min(f.limit || 50, 100);
@@ -673,14 +672,15 @@
     return r.ok ? ok({ entries: r.entries }) : r;
   };
 
-  /* programme: loyalty_save_program / loyalty_save_reward / brand */
+  /* programme: loyalty_save_program / loyalty_save_reward. Card branding is
+     retired (D8): the logo comes from the cafe profile media. */
   api.programme = function (businessId) {
     var g = guard(); if (g.error) return g.error;
     var m = membership(g.user, businessId);
     if (!can(m, 'loyalty.configure')) return fail('forbidden');
     return ok({ programme: JSON.parse(JSON.stringify(db.programmes[businessId] || null)),
       rewards: db.rewards.filter(function (r) { return r.business_id === businessId && r.status === 'active'; }).sort(function (a, b) { return a.stamps_cost - b.stamps_cost; }),
-      brand: JSON.parse(JSON.stringify(db.brand[businessId] || {})),
+      logo: programmeLogo(businessId),
       locations: db.locations.filter(function (l) { return l.business_id === businessId; }).map(function (l) { return { id: l.id, name: l.name, entitled: entitled(l.id) }; }),
       can_edit: can(m, 'loyalty.configure'), treats_state: treats(businessId).state });
   };
@@ -718,17 +718,11 @@
     audit(businessId, g.user, 'programme.saved', name + ': ' + p.stamps_required + ' stamps, ' + rewards.length + (rewards.length === 1 ? ' reward' : ' rewards') + ', ' + p.status + '.');
     return ok();
   };
-  api.saveBrand = function (businessId, b) {
-    var g = guard(); if (g.error) return g.error;
-    var m = membership(g.user, businessId);
-    if (!can(m, 'loyalty.configure')) return fail('forbidden');
-    var hx = /^#[0-9A-Fa-f]{6}$/;
-    if (!hx.test(b.bg) || !hx.test(b.fg) || !hx.test(b.label)) return fail('invalid_colour');
-    if (b.logo && (b.logo.length > 280000 || !/^data:image\/(png|jpeg|webp);base64,/.test(b.logo))) return fail('invalid_logo');
-    db.brand[businessId] = { display_name: String(b.display_name || '').trim().slice(0, 40) || find(db.businesses, businessId).name, logo: b.logo || null, bg: b.bg, fg: b.fg, label: b.label };
-    audit(businessId, g.user, 'brand.saved', 'Updated logo and colours.');
-    return ok();
-  };
+  function programmeLogo(businessId) {
+    var l = db.locations.filter(function (x) { return x.business_id === businessId && x.cafe_id; })[0];
+    var x = l && db.media.filter(function (y) { return y.cafe_id === l.cafe_id && y.status === 'ready' && y.kind === 'logo' && !y.hidden_reason && y.url; })[0];
+    return x ? x.url : null;
+  }
 
   /* ==================================================================
      TEAM AND INVITATIONS (contract §5). Owners manage the team. The
@@ -1253,6 +1247,17 @@
     db.passwords = db.passwords || {}; db.passwords[u] = password;
     return ok();
   };
+  /* auth.updateUser({ email }): nothing changes until the new address is
+     verified (dev.emailChangeLink stands in for Supabase's email). */
+  api.changeEmail = function (email) {
+    var u = currentUserId(); if (!u) return fail('not_signed_in');
+    email = String(email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) return fail('invalid_email');
+    if (rateHit('email-change:' + u, 60 * MIN, 5)) return fail('rate_limited');
+    if (db.users.some(function (x) { return x.email === email && x.id !== u; })) return fail('email_in_use');
+    user(u).pending_email = email;
+    return ok({ email: email });
+  };
   api.submitClaim = function (cafeId, businessName, businessEmail, note) {
     var g = guardCm(); if (g.error) return g.error;
     var c = find(db.directory, cafeId); if (!c) return fail('not_found');
@@ -1335,7 +1340,6 @@
     db.businesses.push({ id: bid, name: c.cafe_name, status: 'active', is_test: true, created_at: now() });
     db.locations.push({ id: lid, business_id: bid, cafe_id: c.cafe_id, name: c.cafe_name, address: c.cafe_address, join_code: 'NEW' + String(fnv(bid) % 100000).padStart(5, '0'), status: 'active' });
     db.members.push({ id: uid('m'), business_id: bid, user_id: c.user_id, role: 'owner', status: 'active', created_at: now() });
-    db.brand[bid] = { display_name: c.cafe_name, logo: null, bg: '#111111', fg: '#F5F1E8', label: '#A88A63' };
     db.profiles[c.cafe_id] = Seed.blankProfile();
     audit(bid, null, 'business.created', why);
     return bid;
@@ -1556,6 +1560,16 @@
     confirmEmail: function (userId) {
       var u = user(userId); if (!u) return Promise.resolve(fail('invalid_or_expired'));
       u.email_confirmed = true; store.setItem(SESSION_KEY, JSON.stringify({ user_id: u.id, expires: now() + 12 * 3600000 }));
+      return push().then(function () { return ok({ email: u.email }); });
+    },
+    emailChangeLink: function (userId) {
+      var u = user(userId); return u && u.pending_email ? '/cafes/confirm/#dev_email_change=' + encodeURIComponent(u.id) : null;
+    },
+    confirmEmailChange: function (userId) {
+      var u = user(userId); if (!u || !u.pending_email) return Promise.resolve(fail('invalid_or_expired'));
+      if (db.users.some(function (x) { return x.email === u.pending_email && x.id !== u.id; })) return Promise.resolve(fail('email_in_use'));
+      u.email = u.pending_email; delete u.pending_email; u.email_confirmed = true;
+      store.setItem(SESSION_KEY, JSON.stringify({ user_id: u.id, expires: now() + 12 * 3600000 }));
       return push().then(function () { return ok({ email: u.email }); });
     },
     recoveryLink: function (email) {

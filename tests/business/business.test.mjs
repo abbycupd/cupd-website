@@ -523,14 +523,34 @@ test('dashboard: programme saves, validates and previews', async () => {
   await page.click('#pg-submit');
   assert.match(await page.locator('.toast').innerText(), /Name reward 1/);
   await page.fill('#rw-n-0', 'Slice of cake');
-  await page.fill('#pg-fg-t', '#1F2A25');
-  await page.click('#pg-submit');
-  assert.match(await page.locator('.toast').last().innerText(), /hard to read/);
-  await page.fill('#pg-fg-t', '#F5F1E8');
+  assert.equal(await page.locator('#pg-fg-t, #pg-logo, #pg-dn').count(), 0, 'card branding is retired (D8)');
+  assert.match(await page.locator('#pg-look').innerText(), /café profile/);
+  assert.match(await page.locator('.pv-name').innerText(), /Cupd Café/);
   await page.click('#pg-submit');
   await page.waitForSelector('.toast:text("Programme saved.")');
   const pg = await S(page, 'programme', 'b-cupd');
   assert.equal(pg.programme.stamps_required, 9);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('dashboard: the ledger searches by card reference only (v2.5.0 p_card_ref)', async () => {
+  const { ctx, page, errors } = await open({ width: 1440 });
+  await signIn(page);
+  const all = await S(page, 'ledger', 'b-cupd', { limit: 100 });
+  const ref = all.entries[0].card_ref;
+  const one = await S(page, 'ledger', 'b-cupd', { card_ref: '#' + ref.toLowerCase(), limit: 100 });
+  assert.ok(one.entries.length > 0 && one.entries.every((e) => e.card_ref === ref), 'normalised: # and case');
+  assert.equal((await S(page, 'ledger', 'b-cupd', { search: String(all.entries[0].id), limit: 100 })).entries.length, all.entries.length, 'the old search filter is gone');
+  await page.goto(LOCAL + '/business/app/transactions/');
+  await loaded(page);
+  assert.match(await page.getAttribute('#tx-q', 'placeholder'), /card reference/);
+  assert.doesNotMatch(await page.getAttribute('#tx-q', 'placeholder'), /entry/);
+  await page.fill('#tx-q', 'ABC');
+  await page.waitForSelector('#tx-q-hint:text("6 letters or numbers")');
+  await page.fill('#tx-q', ref.toLowerCase());
+  await page.waitForFunction(() => document.getElementById('tx-q-hint').textContent === '');
+  await page.waitForFunction((r) => { const c = [...document.querySelectorAll('#tx-rows tr')]; return c.length && c.every((tr) => tr.innerText.includes(r)); }, ref);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -706,6 +726,49 @@ test('claim and invitation: a new owner waits for review, then gets a free profi
   await ctx.close();
 });
 
+test('invite email_mismatch (Hide My Email): both fixes are offered; changing the account email needs verification, then the invite can be accepted', async () => {
+  const { ctx, page, errors } = await open({ width: 390 });
+  await signIn(page, 'owner@example.com');
+  const inv = await S(page, 'inviteByEmail', 'b-cupd', 'alex.real@example.com', 'editor');
+  assert.equal(inv.ok, true);
+  const mail = await page.evaluate((id) => window.CupdBizService.dev.inviteEmail(id), inv.invitation_id);
+  // the invitee's Cupd. account has a different (relay) address
+  await page.evaluate(() => window.CupdBizService.signOut());
+  await signIn(page, 'manager@example.com');
+  const before = (await S(page, 'me')).user;
+  await page.goto(LOCAL + mail.link);
+  await page.waitForSelector('[data-yes]');
+  await page.click('[data-yes]');
+  await page.waitForSelector('[data-ce]');
+  const txt = await page.locator('main').innerText();
+  assert.match(txt, /different email address/);
+  assert.match(txt, /Ask the café to invite the address above/);
+  assert.match(txt, /Change your Cupd\. account email/);
+  // refused inputs change nothing
+  await page.fill('#ce-em', 'not-an-email');
+  await page.click('[data-ce] button[type="submit"]');
+  await page.waitForSelector('[data-ce-msg] .cf-alert');
+  assert.equal((await S(page, 'changeEmail', 'owner@example.com')).code, 'email_in_use', 'cannot take another account\'s address');
+  assert.equal((await S(page, 'me')).user.email, before.email, 'nothing changes before verification');
+  // the second fix: change the email, open the verification link, accept
+  await page.fill('#ce-em', 'alex.real@example.com');
+  await page.click('[data-ce] button[type="submit"]');
+  await page.waitForSelector('[data-ce-msg] a.btn');
+  assert.equal((await S(page, 'me')).user.email, before.email, 'still unchanged until the link is opened');
+  await page.click('[data-ce-msg] a.btn');
+  await page.waitForURL(/\/cafes\/invite\//, { timeout: 8000 });
+  await page.waitForSelector('[data-yes]');
+  await page.click('[data-yes]');
+  await page.waitForSelector('main .cf-alert:has-text("on the team at Cupd Café")');
+  const me = await S(page, 'me');
+  assert.equal(me.user.email, 'alex.real@example.com');
+  assert.equal(me.businesses.find((x) => x.id === 'b-cupd').role, 'editor');
+  await page.evaluate(() => window.CupdBizService.signOut());
+  assert.equal((await S(page, 'changeEmail', 'x@example.com')).code, 'not_signed_in', 'signed-out callers are refused');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('invite link: the token leaves the URL before any request, is never sent anywhere, and needs the invited email', async () => {
   const seen = [];
   const { ctx, page, errors } = await open({ width: 390, onRequest: async (route, url) => { seen.push(url.href); return false; } });
@@ -825,12 +888,12 @@ test('login: wrong password is refused; the return path is an allowlist kept in 
   await ctx.close();
 });
 
-test('adapter: contract v2.3.0, covers every operation the pages use, holds no keys; CSP never uses a wildcard', async () => {
+test('adapter: contract v2.5.0, covers every operation the pages use, holds no keys; CSP never uses a wildcard', async () => {
   const src = await readFile(join(ROOT, 'business/assets/service/supabase-adapter.js'), 'utf8');
   const ctx = { location: { origin: LOCAL }, localStorage: { getItem: () => null, setItem() {} }, console };
   ctx.window = ctx; vm.runInNewContext(src, ctx);
   const A = ctx.CupdBizSupabaseAdapter;
-  assert.equal(A.contract, '2.3.0');
+  assert.equal(A.contract, '2.5.0');
   const api = A.create({});
   const fx = [...(await readFile(join(ROOT, 'business/assets/service/fixtures.js'), 'utf8')).matchAll(/^  api\.([A-Za-z0-9]+) = function/gm)].map((m) => m[1]);
   assert.deepEqual(fx.filter((k) => !(k in api)), [], 'every fixture operation has a real mapping');
@@ -1043,7 +1106,7 @@ test('permissions: owner, editor, Treats staff, outsider and signed-out, on ever
   assert.equal((await S(page, 'cafeInsights', 'cafe-cupd-quay')).ok, true, 'editor sees insights');
   assert.equal((await S(page, 'profileHistory', 'cafe-cupd-quay')).ok, true, 'editor sees history');
   for (const [fn, args] of [['inviteByEmail', ['b-quay', 'x@example.com', 'editor']], ['teamList', ['b-quay']], ['treatsCheckout', ['b-quay']], ['treatsPortal', ['b-quay']],
-    ['treatsSummary', ['b-quay']], ['programme', ['b-quay']], ['saveBrand', ['b-quay', { display_name: 'x', bg: '#000000', fg: '#ffffff', label: '#888888' }]], ['auditEntries', ['b-quay']]]) {
+    ['treatsSummary', ['b-quay']], ['programme', ['b-quay']], ['saveProgramme', ['b-quay', { name: 'x', stamps_required: 8, max_stamps_per_visit: 1, cooldown_minutes: 10, daily_cap: 3, status: 'active', rewards: [{ name: 'x', stamps_cost: 8 }] }]], ['auditEntries', ['b-quay']]]) {
     assert.ok(refused(await S(page, fn, ...args)), 'editor refused: ' + fn);
   }
   assert.equal((await S(page, 'treatsStatus', 'b-quay')).current_period_end ?? null, null, 'editors get the Treats state only');
