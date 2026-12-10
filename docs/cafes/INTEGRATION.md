@@ -1,8 +1,8 @@
-# Café management: website integration with contract v2.5.1
+# Café management: website integration with contract v2.5.2
 
 For: the app agent (contract owner) and whoever connects the website.
-Contract: `/Users/abby/cupd/docs/business-loyalty/api-contract-v2.md`, v2.5.0.
-Website branch: `feature/cafe-management` in `~/cupd-cafes` (not pushed). Everything runs today on fictional fixtures. The website hasn't created or changed any table, function, policy, auth setting or Stripe object.
+Contract: `/Users/abby/cupd-cafe-management/docs/business-loyalty/api-contract-v2.md` on the app repo's `feature/cafe-management` branch (canonical), v2.5.2 at `891efc4`. The copy in `/Users/abby/cupd` is superseded.
+Website branch: `feature/cafe-management` in `~/cupd-cafes`, pushed to GitHub (not merged to main). Everything runs today on fictional fixtures. The website hasn't created or changed any table, function, policy, auth setting or Stripe object.
 
 **Ground rules**
 
@@ -66,7 +66,7 @@ Every private page currently allows `connect-src 'self'` only. There are no `*.s
 
 ## 5. Contract v2.3.0 to v2.5.0: done in the adapter (10 Dec 2026)
 
-All six answers from the app session are implemented in `supabase-adapter.js` (`CONTRACT = '2.5.1'`) and covered by `tests/business/adapter-contract.test.mjs`, which uses a fake supabase-js client.
+All six answers from the app session are implemented in `supabase-adapter.js` (`CONTRACT = '2.5.2'`) and covered by `tests/business/adapter-contract.test.mjs`, which uses a fake supabase-js client.
 
 | # | Change | How |
 |---|---|---|

@@ -1,5 +1,5 @@
 /* Contract tests for business/assets/service/supabase-adapter.js against the
-   app's contract v2.5.1, with a FAKE supabase-js client. Nothing here
+   app's contract v2.5.2, with a FAKE supabase-js client. Nothing here
    touches a network or a real project.
 
    Also writes docs/cafes/rpc-calls.json: every database function, Edge
@@ -61,7 +61,7 @@ const plain = (o) => JSON.parse(JSON.stringify(o));   // cross-realm objects →
 
 test('contract version, no keys, no deprecated or admin calls', () => {
   const { A } = load();
-  assert.equal(A.contract, '2.5.1');
+  assert.equal(A.contract, '2.5.2');
   assert.doesNotMatch(SRC, /service_role|sk_(live|test)_|whsec_|rk_live|eyJ[A-Za-z0-9_-]{20,}/, 'no secrets');
   assert.doesNotMatch(CODE, /get_my_businesses/, 'v1 get_my_businesses is never called (deprecated, removed in v3)');
   assert.doesNotMatch(CODE, /'admin_|'billing_|'commercial_reserve|business_loyalty_members|p_card_id/, '§14 must-nots and removed v1 names');
@@ -325,5 +325,5 @@ test('writes docs/cafes/rpc-calls.json: every call the website makes, with param
   assert.ok(unique.some((l) => l.name === 'business_get_treats_setup'));
   assert.ok(!unique.some((l) => /^admin_|get_my_businesses|business_(get|save)_brand/.test(l.name)));
   assert.ok(!unique.some((l) => l.params.includes('p_search')));
-  await writeFile(join(ROOT, 'docs/cafes/rpc-calls.json'), JSON.stringify({ contract: '2.5.1', generated_by: 'tests/business/adapter-contract.test.mjs', calls: unique }, null, 2) + '\n');
+  await writeFile(join(ROOT, 'docs/cafes/rpc-calls.json'), JSON.stringify({ contract: '2.5.2', generated_by: 'tests/business/adapter-contract.test.mjs', calls: unique }, null, 2) + '\n');
 });

@@ -919,12 +919,12 @@ test('login: wrong password is refused; the return path is an allowlist kept in 
   await ctx.close();
 });
 
-test('adapter: contract v2.5.1, covers every operation the pages use, holds no keys; CSP never uses a wildcard', async () => {
+test('adapter: contract v2.5.2, covers every operation the pages use, holds no keys; CSP never uses a wildcard', async () => {
   const src = await readFile(join(ROOT, 'business/assets/service/supabase-adapter.js'), 'utf8');
   const ctx = { location: { origin: LOCAL }, localStorage: { getItem: () => null, setItem() {} }, console };
   ctx.window = ctx; vm.runInNewContext(src, ctx);
   const A = ctx.CupdBizSupabaseAdapter;
-  assert.equal(A.contract, '2.5.1');
+  assert.equal(A.contract, '2.5.2');
   const api = A.create({});
   const fx = [...(await readFile(join(ROOT, 'business/assets/service/fixtures.js'), 'utf8')).matchAll(/^  api\.([A-Za-z0-9]+) = function/gm)].map((m) => m[1]);
   assert.deepEqual(fx.filter((k) => !(k in api)), [], 'every fixture operation has a real mapping');

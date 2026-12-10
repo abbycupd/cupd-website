@@ -7,8 +7,8 @@
    Postgres functions and Edge Functions, and turns the responses into the
    shapes the pages use (the same shapes the development fixtures return).
 
-   Contract: /Users/abby/cupd/docs/business-loyalty/api-contract-v2.md,
-   v2.5.1. A major version change means a new contract file: update this
+   Contract: /Users/abby/cupd-cafe-management/docs/business-loyalty/api-contract-v2.md (canonical),
+   v2.5.2. A major version change means a new contract file: update this
    file to match.
 
    Not used until config.service.backend === 'supabase', supabase-js is
@@ -22,7 +22,7 @@
 (function () {
   'use strict';
 
-  var CONTRACT = '2.5.1';
+  var CONTRACT = '2.5.2';
   var FIELDS = ['description', 'story', 'website_url', 'socials', 'contact_email', 'contact_phone', 'coffee', 'dietary_options', 'amenities', 'opening_hours'];
   var TYPE_OUT = { redemption: 'redeem' };   // backend → website
   var TYPE_IN = { redeem: 'redemption' };    // website → backend
