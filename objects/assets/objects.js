@@ -1,7 +1,9 @@
-/* Cupd. Objects — shared storefront script.
- * Collection state, simulated bag, header/footer, dialogs, early-access form.
- * Private prototype: no network requests, no payments, nothing stored except
- * the bag contents (product ids, sizes, quantities) in this browser. */
+/* Cupd. Objects: shared script.
+ * Collection state, the simulated bag, the Objects bar under the site header,
+ * the early-access form (interface only) and the preview state switcher.
+ * The site header, footer and mobile menu are the shared ones (site.js).
+ * Preview only: no network requests, no payments, nothing stored except the
+ * bag contents (product ids, colours, sizes, quantities) in this browser. */
 (function () {
   'use strict';
 
@@ -25,7 +27,7 @@
 
   CO.bundle = cfg.products.find(function (p) { return p.includes && p.collection === cfg.currentCollection; }) || null;
 
-  /* A bundle takes its colour and size options from one of its products. */
+  /* A set takes its colour and size options from one of its products. */
   CO.optionSource = function (p) { return CO.products[p.optionsFrom] || p; };
   CO.sizesFor = function (p) { return CO.optionSource(p).sizes || null; };
   CO.colourwaysFor = function (p) { return CO.optionSource(p).colourways || null; };
@@ -34,7 +36,7 @@
     if (!list) return null;
     return list.find(function (c) { return c.id === id; }) || list[0];
   };
-  /* Images for a product in a colourway (bundles keep their own images). */
+  /* Images for a product in a colourway (a set keeps its own images). */
   CO.imagesFor = function (p, colourId) {
     if (p.colourways) return CO.colourway(p, colourId).images;
     return p.images;
@@ -79,12 +81,7 @@
     var pad = function (n) { return (n < 10 ? '0' : '') + n; };
     return d + 'd ' + pad(h) + 'h ' + pad(m) + 'm';
   };
-  /* Page titles carry the preview label, e.g. "Preview · Archive — Cupd. Objects". */
-  CO.title = function (t) {
-    var l = cfg.preview && cfg.preview.label;
-    document.title = (l ? l + ' · ' : '') + t;
-  };
-  CO.lowerFirst = function (s) { return s ? s.charAt(0).toLowerCase() + s.slice(1) : s; };
+  CO.title = function (t) { document.title = t; };
 
   /* ---------- Collection state ---------- */
 
@@ -129,9 +126,20 @@
     return { state: state, opens: opens, closes: closes, simulated: simulated };
   };
 
+  /* One short line for a collection's state, used across the pages. */
+  CO.stateLine = function (col, st) {
+    if (st.state === 'open') {
+      return 'Pre-orders open. Closes in <span class="ob-count" data-countdown="' + st.closes.toISOString() + '">' + CO.countdown(st.closes - Date.now()) + '</span>.';
+    }
+    if (st.state === 'coming_soon') {
+      return st.opens ? 'Opens ' + CO.esc(CO.date(st.opens)) + ' at ' + CO.esc(CO.time(st.opens)) + '.' : 'Coming soon. No date yet.';
+    }
+    return 'Closed' + (st.closes ? ' ' + CO.esc(CO.shortDate(st.closes)) : '') + '. Made once, not made again.';
+  };
+
   CO.fill = function (text, col, st) {
     return text
-      .replace('{opens}', st.opens ? CO.date(st.opens) + ' at ' + CO.time(st.opens) : 'soon')
+      .replace('{opens}', st.opens ? CO.date(st.opens) + ' at ' + CO.time(st.opens) : 'on a date we’ll announce')
       .replace('{closes}', st.closes ? CO.date(st.closes) + ' at ' + CO.time(st.closes) : 'seven days later')
       .replace('{dispatch}', col.dispatch || 'shortly after')
       .replace('{production}', col.productionWeeks || 'a few weeks');
@@ -182,35 +190,18 @@
   })();
   CO.bag = bag;
 
-  /* ---------- Reveal + image fade ---------- */
-
-  var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (entries) {
-    entries.forEach(function (e) {
-      if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
-    });
-  }, { rootMargin: '0px 0px -8% 0px' }) : null;
-
-  CO.enhance = function (root) {
-    (root || document).querySelectorAll('.reveal:not(.is-in)').forEach(function (el) {
-      if (io) io.observe(el); else el.classList.add('is-in');
-    });
-    (root || document).querySelectorAll('.frame img:not(.is-loaded)').forEach(function (img) {
-      var done = function () { img.classList.add('is-loaded'); };
-      if (img.complete && img.naturalWidth) done();
-      else { img.addEventListener('load', done, { once: true }); img.addEventListener('error', done, { once: true }); }
-    });
-  };
+  /* ---------- Images ---------- */
 
   CO.img = function (im, opts) {
     opts = opts || {};
     return '<img src="' + CO.esc(im.src) + '" alt="' + (opts.decorative ? '' : CO.esc(im.alt)) + '"' +
-      (opts.decorative ? ' aria-hidden="true"' : '') +
+      ' width="800" height="1000"' +
       (opts.eager ? ' fetchpriority="high"' : ' loading="lazy"') + ' decoding="async">';
   };
 
-  /* ---------- Dialogs ---------- */
+  /* ---------- Dialog (the bag) ---------- */
 
-  function lock() { document.documentElement.classList.toggle('is-locked', !!document.querySelector('dialog[open]')); }
+  function lock() { document.documentElement.classList.toggle('ob-locked', !!document.querySelector('dialog[open]')); }
   CO.open = function (d) {
     if (d.open) return;
     d.classList.remove('is-closing');
@@ -227,7 +218,7 @@
       lock();
     };
     d.addEventListener('animationend', finish, { once: true });
-    setTimeout(finish, 600);
+    setTimeout(finish, 400);
   };
   function wireDialog(d) {
     d.addEventListener('cancel', function (e) { e.preventDefault(); CO.close(d); });
@@ -236,77 +227,31 @@
     });
   }
 
-  /* ---------- Chrome: status bar, header, footer ---------- */
+  /* ---------- The Objects bar, under the site header ---------- */
 
-  function previewTag() {
-    return cfg.preview && cfg.preview.label ? '<span class="tag">' + CO.esc(cfg.preview.label) + '</span>' : '';
-  }
-
-  function statusBar() {
-    var col = CO.current, st = CO.status(col);
-    var lead = previewTag() + '<strong>' + CO.esc(col.label) + '</strong><span class="dot" aria-hidden="true"></span>';
-    if (st.state === 'open') {
-      return lead + '<span class="hide-xs">Pre-orders open<span class="dot" aria-hidden="true"></span></span>Closes in <span class="count" data-countdown="' + st.closes.toISOString() + '">' + CO.countdown(st.closes - Date.now()) + '</span>';
-    }
-    if (st.state === 'coming_soon') {
-      return lead + (st.opens ? 'Pre-orders open ' + CO.esc(CO.date(st.opens)) : 'Coming soon');
-    }
-    return lead + 'Closed and archived<span class="dot" aria-hidden="true"></span>Thank you';
-  }
-
-  function header(active) {
+  function bar(active) {
     var cur = function (k) { return active === k ? ' aria-current="page"' : ''; };
-    return '' +
-      '<a class="skip" href="#main">Skip to content</a>' +
-      '<div class="statusbar" role="status">' + statusBar() + '</div>' +
-      '<header class="header"><div class="wrap header__in">' +
-        '<nav class="nav" aria-label="Storefront">' +
-          '<button class="menu-btn" type="button" data-open="menu" aria-haspopup="dialog">Menu</button>' +
-          '<a class="hide-sm" href="/objects/"' + cur('collection') + '>Collection</a>' +
-          '<a class="hide-sm" href="/objects/archive/"' + cur('archive') + '>Archive</a>' +
-          '<a class="hide-sm" href="/objects/#release">Pre-orders</a>' +
-        '</nav>' +
-        '<a class="wordmark" href="/objects/" aria-label="Cupd. Objects, home">Cupd. <em>Objects</em></a>' +
-        '<nav class="nav nav--right" aria-label="Account">' +
-          '<button class="hide-sm" type="button" data-open="signup" aria-haspopup="dialog">Early access</button>' +
-          '<button type="button" data-open="bag" aria-haspopup="dialog">Bag (<span class="bag-count">' + bag.count() + '</span>)</button>' +
-        '</nav>' +
-      '</div></header>';
+    return '<div class="wrap ob-bar-inner">' +
+      '<a class="ob-bar-name" href="/objects/"' + cur('collection') + '>Objects</a>' +
+      (cfg.preview && cfg.preview.label ? '<span class="ob-tag">' + CO.esc(cfg.preview.label) + '</span>' : '') +
+      '<span class="ob-bar-links">' +
+        '<a href="/objects/archive/"' + cur('archive') + '>Archive</a>' +
+        '<button type="button" data-open-bag aria-haspopup="dialog">Bag (<span class="ob-bag-count">' + bag.count() + '</span>)</button>' +
+      '</span></div>';
   }
 
-  function footer() {
-    return '' +
-      '<footer class="footer"><div class="wrap">' +
-        '<div class="footer__in">' +
-          '<div><div class="footer__mark">Cupd. <em>Objects</em></div>' +
-            '<p class="muted">Everyday objects, made to order in small collections.</p></div>' +
-          '<div><p class="label">Shop</p><ul>' +
-            '<li><a class="link" href="/objects/">' + CO.esc(CO.current.label) + '</a></li>' +
-            '<li><a class="link" href="/objects/archive/">Archive</a></li></ul></div>' +
-          '<div><p class="label">Information</p><ul>' +
-            '<li><a class="link" href="/objects/#release">Pre-orders</a></li>' +
-            '<li><button class="link" type="button" data-open="signup">Early access</button></li></ul></div>' +
-          '<div><p class="label">Cupd.</p><ul>' +
-            '<li><a class="link" href="' + CO.esc(cfg.brand.mainSiteUrl) + '">The app</a></li>' +
-            '<li><span class="muted">' + CO.esc(cfg.brand.contactLine) + '</span></li></ul></div>' +
-        '</div>' +
-        '<div class="footer__base"><span>© ' + new Date().getFullYear() + ' Cupd.</span>' +
-          '<span>Private prototype. Not for public release. No orders are taken.</span></div>' +
-      '</div></footer>';
-  }
-
-  /* ---------- Early access form (interface only) ---------- */
+  /* ---------- Early access (interface only: nothing is sent or kept) ---------- */
 
   CO.signupForm = function (idSuffix) {
     var id = 'ea-' + idSuffix;
     return '' +
-      '<form class="signup__form" data-signup novalidate>' +
-        '<label class="sr-only" for="' + id + '">Email address</label>' +
-        '<div class="field"><input id="' + id + '" type="email" name="email" placeholder="Email address" autocomplete="off" required>' +
-          '<button type="submit">Sign up</button></div>' +
-        '<label class="check"><input type="checkbox" name="consent" required> <span>Email me when a collection opens and before it closes. Unsubscribe at any time.</span></label>' +
-        '<p class="form-msg" role="status" aria-live="polite"></p>' +
-        '<p class="fineprint muted">Preview only: nothing you enter here is sent or stored.</p>' +
+      '<form class="ob-signup" data-signup novalidate>' +
+        '<label class="visually-hidden" for="' + id + '">Email address</label>' +
+        '<div class="ob-field"><input id="' + id + '" type="email" name="email" placeholder="Email address" autocomplete="off" required>' +
+          '<button class="btn" type="submit">Sign up</button></div>' +
+        '<label class="ob-check"><input type="checkbox" name="consent" required> <span>Email me when a collection opens and before it closes. Unsubscribe at any time.</span></label>' +
+        '<p class="ob-msg" role="status" aria-live="polite"></p>' +
+        '<p class="ob-fine">Preview: nothing you enter here is sent or kept.</p>' +
       '</form>';
   };
 
@@ -314,7 +259,7 @@
     var f = e.target.closest('[data-signup]');
     if (!f) return;
     e.preventDefault();
-    var msg = f.querySelector('.form-msg');
+    var msg = f.querySelector('.ob-msg');
     var email = f.email.value.trim();
     msg.classList.remove('is-ok');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { msg.textContent = 'Please enter a valid email address.'; f.email.focus(); return; }
@@ -331,23 +276,22 @@
   function bagLine(i) {
     var p = CO.products[i.id], k = bag.key(i);
     var cw = CO.colourway(p, i.colour);
-    var meta = [p.kind];
+    var meta = [];
     if (cw) meta.push(p.optionsFrom ? cw.name + ' tee' : cw.name);
     meta.push(i.size ? 'Size ' + i.size : 'One size');
-    meta = meta.join(' · ');
     var href = '/objects/product/?id=' + encodeURIComponent(p.id) + (cw ? '&colour=' + encodeURIComponent(cw.id) : '');
     return '' +
-      '<div class="line' + (bagState.highlight === k ? ' is-new' : '') + '">' +
-        '<a class="frame r45" href="' + href + '" tabindex="-1">' + CO.img(CO.imagesFor(p, i.colour)[0], { decorative: true }) + '</a>' +
-        '<div><a class="line__name" href="' + href + '">' + CO.esc(p.name) + '</a>' +
-          '<div class="line__meta">' + CO.esc(meta) + '</div>' +
-          '<div class="line__ctrl">' +
-            '<span class="qty"><button type="button" data-qty="' + CO.esc(k) + '" data-d="-1" aria-label="Decrease quantity">−</button>' +
-            '<span aria-label="Quantity">' + i.qty + '</span>' +
-            '<button type="button" data-qty="' + CO.esc(k) + '" data-d="1" aria-label="Increase quantity">+</button></span>' +
-            '<button class="line__remove" type="button" data-remove="' + CO.esc(k) + '">Remove</button>' +
+      '<div class="ob-line' + (bagState.highlight === k ? ' is-new' : '') + '">' +
+        '<a class="ob-ph" href="' + href + '" tabindex="-1">' + CO.img(CO.imagesFor(p, i.colour)[0], { decorative: true }) + '</a>' +
+        '<div><a class="ob-line-name" href="' + href + '">' + CO.esc(p.name) + '</a>' +
+          '<div class="ob-line-meta">' + CO.esc(meta.join(' · ')) + '</div>' +
+          '<div class="ob-line-ctrl">' +
+            '<span class="ob-qty"><button type="button" data-qty="' + CO.esc(k) + '" data-d="-1" aria-label="One fewer ' + CO.esc(p.name) + '">−</button>' +
+            '<span>' + i.qty + '</span>' +
+            '<button type="button" data-qty="' + CO.esc(k) + '" data-d="1" aria-label="One more ' + CO.esc(p.name) + '">+</button></span>' +
+            '<button class="ob-link" type="button" data-remove="' + CO.esc(k) + '">Remove</button>' +
           '</div></div>' +
-        '<div class="line__price">' + CO.money(p.price * i.qty) + '</div>' +
+        '<div class="ob-line-price">' + CO.money(p.price * i.qty) + '</div>' +
       '</div>';
   }
 
@@ -358,9 +302,9 @@
     if (!set.includes.every(has)) return '';
     var saving = CO.listPrice(set) - set.price;
     if (saving <= 0) return '';
-    return '<div class="upsell"><p class="muted">You have all three. <span class="it">' + CO.esc(set.name) + '</span> is ' +
+    return '<div class="ob-upsell"><p>You have all three. ' + CO.esc(set.name) + ' is ' +
       CO.money(set.price) + ', ' + CO.money(saving) + ' less.</p>' +
-      '<button class="link" type="button" data-swap>Switch to ' + CO.esc(set.name) + '</button></div>';
+      '<button class="ob-link" type="button" data-swap>Switch to ' + CO.esc(set.name) + '</button></div>';
   }
 
   function swapToSet() {
@@ -379,45 +323,42 @@
     if (!d) return;
     var items = bag.items();
     var col = CO.current, st = CO.status(col);
-    document.querySelectorAll('.bag-count').forEach(function (n) { n.textContent = bag.count(); });
+    document.querySelectorAll('.ob-bag-count').forEach(function (n) { n.textContent = bag.count(); });
     var body, foot = '';
 
     if (bagState.view === 'confirm') {
-      body = '<div class="confirm"><p class="label muted">Simulated pre-order</p>' +
-        '<p class="h3">Thank you. Your order is in.</p>' +
-        '<p class="muted">Reference ' + CO.esc(bagState.ref) + '. In the live shop, a confirmation email would follow. Production begins when the window closes on ' +
+      body = '<div class="ob-empty"><p class="ob-h">Thanks. Your order is in.</p>' +
+        '<p>Reference ' + CO.esc(bagState.ref) + '. Making starts when the window closes on ' +
         CO.esc(CO.date(st.closes)) + ', and orders are dispatched ' + CO.esc(col.dispatch) + '.</p>' +
-        '<p class="muted">Nothing was charged and no details were taken. This is a prototype.</p>' +
-        '<button class="btn btn--ghost" type="button" data-close>Continue browsing</button></div>';
+        '<p class="ob-fine">Simulated. Nothing was charged and no details were taken.</p>' +
+        '<button class="btn btn-ghost" type="button" data-close>Keep looking</button></div>';
     } else if (!items.length) {
-      body = '<div class="empty"><p class="h3">Your bag is empty.</p>' +
-        '<p class="muted">' + CO.esc(col.label) + ', <span class="it">' + CO.esc(col.title) + '</span></p>' +
-        '<a class="btn btn--ghost" href="/objects/#objects" data-close>View the collection</a></div>';
+      body = '<div class="ob-empty"><p class="ob-h">Your bag is empty.</p>' +
+        '<a class="btn btn-ghost" href="/objects/#objects" data-close>See ' + CO.esc(col.title) + '</a></div>';
     } else {
       body = items.map(bagLine).join('') + upsell(items);
       var gate = '';
       if (st.state === 'open') {
         gate = bagState.view === 'checkout'
-          ? '<div class="notice" role="alert"><p><strong>Checkout is not enabled.</strong> This is a private prototype: no payment can be taken and no details are collected.</p>' +
-            '<button class="btn btn--block" type="button" data-simulate>Simulate a pre-order</button>' +
-            '<button class="link" type="button" data-back>Back to bag</button></div>'
-          : '<button class="btn btn--block" type="button" data-checkout>Continue to checkout</button>';
+          ? '<div class="ob-notice" role="alert"><p>Checkout isn’t switched on. This is a preview: no payment can be taken and no details are collected.</p>' +
+            '<button class="btn ob-block" type="button" data-simulate>Simulate a pre-order</button>' +
+            '<button class="ob-link" type="button" data-back>Back to bag</button></div>'
+          : '<button class="btn ob-block" type="button" data-checkout>Checkout <span class="arrow" aria-hidden="true">→</span></button>';
       } else if (st.state === 'coming_soon') {
-        gate = '<button class="btn btn--block" type="button" disabled>' + (st.opens ? 'Opens ' + CO.esc(CO.date(st.opens)) : 'Coming soon') + '</button>';
+        gate = '<button class="btn ob-block" type="button" disabled>' + (st.opens ? 'Opens ' + CO.esc(CO.date(st.opens)) : 'Not open yet') + '</button>';
       } else {
-        gate = '<button class="btn btn--block" type="button" disabled>' + CO.esc(col.label) + ' has closed</button>';
+        gate = '<button class="btn ob-block" type="button" disabled>' + CO.esc(col.title) + ' has closed</button>';
       }
-      foot = '<div class="totals"><div><span>Subtotal</span><span>' + CO.money(bag.subtotal()) + '</span></div>' +
-        '<div class="muted"><span>Delivery</span><span>Calculated at checkout</span></div></div>' +
-        '<p class="fineprint muted">Pre-order. Made after the window closes and dispatched ' + CO.esc(col.dispatch) + '.</p>' + gate;
+      foot = '<div class="ob-totals"><div><span>Subtotal</span><span>' + CO.money(bag.subtotal()) + '</span></div>' +
+        '<div class="ob-muted"><span>Delivery</span><span>At checkout</span></div></div>' +
+        '<p class="ob-fine">Pre-order. Made to order and dispatched ' + CO.esc(col.dispatch) + '.</p>' + gate;
     }
 
-    d.querySelector('.drawer__title').textContent = 'Bag (' + bag.count() + ')';
-    d.querySelector('.drawer__body').innerHTML = body;
-    var f = d.querySelector('.drawer__foot');
+    d.querySelector('.ob-drawer-title').textContent = 'Bag (' + bag.count() + ')';
+    d.querySelector('.ob-drawer-body').innerHTML = body;
+    var f = d.querySelector('.ob-drawer-foot');
     f.innerHTML = foot;
     f.hidden = !foot;
-    CO.enhance(d);
   }
 
   CO.openBag = function (highlightKey) {
@@ -427,27 +368,10 @@
     CO.open(document.getElementById('co-bag'));
   };
 
-  function dialogs() {
-    return '' +
-      '<dialog class="drawer" id="co-bag" aria-labelledby="co-bag-title"><div class="drawer__in">' +
-        '<div class="drawer__head"><h2 class="label drawer__title" id="co-bag-title">Bag</h2><button class="close" type="button" data-close>Close</button></div>' +
-        '<div class="drawer__body"></div><div class="drawer__foot"></div>' +
-      '</div></dialog>' +
-      '<dialog class="drawer drawer--left" id="co-menu" aria-label="Menu"><div class="drawer__in">' +
-        '<div class="drawer__head"><span class="wordmark">Cupd. <em>Objects</em></span><button class="close" type="button" data-close>Close</button></div>' +
-        '<ul class="menu-list">' +
-          '<li><a href="/objects/">Collection</a></li>' +
-          '<li><a href="/objects/archive/">Archive</a></li>' +
-          '<li><a href="/objects/#release" data-close>Pre-orders</a></li>' +
-          '<li><button type="button" data-open="signup">Early access</button></li>' +
-        '</ul>' +
-        '<div class="drawer__foot"><a class="label link" href="' + CO.esc(cfg.brand.mainSiteUrl) + '">Cupd. — the app</a></div>' +
-      '</div></dialog>' +
-      '<dialog class="modal" id="co-signup" aria-labelledby="co-signup-title"><div class="modal__in">' +
-        '<div class="modal__head"><span class="label">' + CO.esc(CO.current.label) + '</span><button class="close" type="button" data-close>Close</button></div>' +
-        '<h2 class="h2" id="co-signup-title">' + CO.esc(cfg.earlyAccess.heading) + '</h2>' +
-        '<p class="muted">' + CO.esc(cfg.earlyAccess.text) + '</p>' +
-        CO.signupForm('modal') +
+  function drawer() {
+    return '<dialog class="ob-drawer" id="co-bag" aria-labelledby="co-bag-title"><div class="ob-drawer-in">' +
+      '<div class="ob-drawer-head"><h2 class="ob-drawer-title" id="co-bag-title">Bag</h2><button class="ob-link" type="button" data-close>Close</button></div>' +
+      '<div class="ob-drawer-body"></div><div class="ob-drawer-foot"></div>' +
       '</div></dialog>';
   }
 
@@ -455,7 +379,7 @@
     if (!cfg.preview || !cfg.preview.showStateSwitcher) return '';
     var cur = CO.previewState();
     var opts = [['auto', 'Default'], ['coming_soon', 'Soon'], ['open', 'Open'], ['closed', 'Closed']];
-    return '<div class="preview" role="group" aria-label="Prototype: preview collection state"><span>Preview state</span>' +
+    return '<div class="ob-switch" role="group" aria-label="Preview: collection state"><span>Preview state</span>' +
       opts.map(function (o) {
         return '<button type="button" data-preview="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + o[1] + '</button>';
       }).join('') + '</div>';
@@ -464,29 +388,18 @@
   /* ---------- Boot ---------- */
 
   CO.mount = function (active) {
-    var h = document.getElementById('co-header');
-    var f = document.getElementById('co-footer');
-    if (h) h.innerHTML = header(active);
-
-    if (f) f.innerHTML = footer();
-    document.body.insertAdjacentHTML('beforeend', dialogs() + previewSwitcher());
-    ['co-bag', 'co-menu', 'co-signup'].forEach(function (id) { wireDialog(document.getElementById(id)); });
+    var b = document.getElementById('co-bar');
+    if (b) b.innerHTML = bar(active);
+    document.body.insertAdjacentHTML('beforeend', drawer() + previewSwitcher());
+    wireDialog(document.getElementById('co-bag'));
     bag.subscribe(renderBag);
     renderBag();
-    CO.enhance();
   };
 
   document.addEventListener('click', function (e) {
     var t = e.target.closest('button, a');
     if (!t) return;
-    var openWhat = t.getAttribute('data-open');
-    if (openWhat) {
-      var menu = document.getElementById('co-menu');
-      if (menu && menu.open && openWhat !== 'menu') { menu.close(); menu.classList.remove('is-closing'); }
-      if (openWhat === 'bag') CO.openBag();
-      else CO.open(document.getElementById('co-' + openWhat));
-      return;
-    }
+    if (t.hasAttribute('data-open-bag')) { CO.openBag(); return; }
     if (t.hasAttribute('data-qty')) {
       var k = t.getAttribute('data-qty');
       var line = bag.items().find(function (i) { return bag.key(i) === k; });
@@ -514,13 +427,13 @@
     }
   });
 
-  // The bag drawer's "data-close" should still let a link navigate.
+  // A link inside the bag still navigates; the drawer closes first.
   document.addEventListener('click', function (e) {
     var a = e.target.closest('a[data-close]');
     if (a) { var d = a.closest('dialog'); if (d) CO.close(d); }
   }, true);
 
-  // Discreet countdowns; reload when a window opens or closes.
+  // Countdowns tick quietly; reload when a window opens or closes.
   setInterval(function () {
     document.querySelectorAll('[data-countdown]').forEach(function (el) {
       var left = new Date(el.getAttribute('data-countdown')) - Date.now();
@@ -529,6 +442,6 @@
     });
   }, 15000);
 
-  // Keep bag count in step across tabs.
+  // Keep the bag in step across tabs.
   window.addEventListener('storage', function (e) { if (e.key === BAG_KEY) location.reload(); });
 })();
