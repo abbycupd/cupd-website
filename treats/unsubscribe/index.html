@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Unsubscribe | Cupd. Treats</title>
+  <meta name="theme-color" content="#F5F1E8">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/cafes/assets/footer.css">
+  <link rel="stylesheet" href="/treats/treats.css">
+  <link rel="stylesheet" href="/treats/early-access.css">
+  <script src="/treats/waitlist-config.js" defer></script>
+  <script src="/treats/early-access-config.js" defer></script>
+  <script src="/treats/unsubscribe.js" defer></script>
+  <script src="/site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap site-header-inner">
+      <a class="brand" href="/" aria-label="Cupd. home">Cupd.</a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="/#how">The app</a>
+        <a href="/#map">Coffee map</a>
+        <a href="/treats/">Treats</a>
+        <a href="/cafes/">For cafés</a>
+        <a href="/journal/">Journal</a>
+      </nav>
+      <a class="btn btn-small header-cta" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download <span class="arrow" aria-hidden="true">↗</span></a>
+      <details class="menu">
+        <summary><span class="menu-icon" aria-hidden="true"></span> Menu</summary>
+        <nav class="menu-panel" aria-label="Mobile navigation">
+          <a href="/#how">The app</a>
+          <a href="/#map">Coffee map</a>
+          <a href="/treats/">Treats</a>
+          <a href="/cafes/">For cafés</a>
+          <a href="/journal/">Journal</a>
+          <a class="btn" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download on the App Store</a>
+        </nav>
+      </details>
+    </div>
+  </header>
+  <main class="wrap ea-unsub" id="main">
+    <p class="eyebrow">Cupd. Treats · early access</p>
+    <h1 class="ea-unsub-title">Unsubscribe</h1>
+
+    <div data-un-state="ask" hidden>
+      <p class="lead">Stop Cupd. Treats early-access emails? We’ll delete your registration straight away.</p>
+      <button class="btn" type="button" id="un-go">Unsubscribe</button>
+    </div>
+    <div data-un-state="busy" hidden><p class="lead" aria-live="polite">Unsubscribing…</p></div>
+    <div data-un-state="done" tabindex="-1" hidden>
+      <p class="lead">You’re unsubscribed. We’ve deleted your early-access registration, and we won’t email you about it again.</p>
+      <p class="ea-unsub-note">Changed your mind? You can register again at any time on the <a href="/treats/#early-access">Treats page</a>.</p>
+    </div>
+    <div data-un-state="error" role="alert" hidden>
+      <p class="lead" data-un-msg></p>
+      <button class="btn btn-ghost" type="button" id="un-retry">Try again</button>
+    </div>
+    <div data-un-state="nolink">
+      <p class="lead">To stop early-access emails, use the unsubscribe link at the bottom of any of our emails, or email <a href="mailto:support@cupd.co.uk?subject=Unsubscribe%20from%20Cupd.%20Treats%20early%20access">support@cupd.co.uk</a> from the address you registered with, and we’ll remove you.</p>
+    </div>
+  </main>
+    <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-top">
+        <div>
+          <a class="footer-brand" href="/">Cupd.</a>
+          <p class="footer-tagline">Coffee, captured.</p>
+          <a class="btn btn-small" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download Cupd. <span class="arrow" aria-hidden="true">↗</span></a>
+        </div>
+        <div class="footer-cols">
+          <div><h2 class="footer-h">Explore</h2><a href="/#how">The app</a><a href="/journal/">Journal</a><a href="/treats/">Treats</a><a href="/objects/">Objects preview</a></div>
+          <div><h2 class="footer-h">For cafés</h2><a href="/cafes/">Overview</a><a href="/cafes/#claim">Claim your café</a><a href="/cafes/demo/">Demo</a><a href="/cafes/pricing/">Pricing</a><a href="/cafes/faq/">Café FAQ</a></div>
+          <div><h2 class="footer-h">Help</h2><a href="/support.html">Support</a><a href="/community-guidelines.html">Community guidelines</a><a href="/delete-account.html">Delete account</a></div>
+          <div><h2 class="footer-h">Legal</h2><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></div>
+        </div>
+      </div>
+      <div class="footer-bottom">© 2026 Cupd.</div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -85,12 +85,6 @@
 .dm-tool h3 { font-size: 22px; letter-spacing: -.05em; }
 .dm-tool .dm-soon { margin-top: 0 !important; justify-self: start; }
 .dm-range { width: 100%; accent-color: var(--ink); min-height: 32px; }
-.dm-swatches { display: flex; flex-wrap: wrap; gap: 10px; }
-.dm-swatch { display: grid; justify-items: center; gap: 4px; font-size: 11px; cursor: pointer; position: relative; }
-.dm-swatch input { position: absolute; opacity: 0; }
-.dm-swatch span { width: 52px; height: 36px; display: grid; place-items: center; border: 1px solid var(--line); font-weight: 700; }
-.dm-swatch input:checked + span { outline: 2px solid var(--ink); outline-offset: 2px; }
-.dm-swatch input:focus-visible + span { outline: 2px dashed var(--ink); outline-offset: 2px; }
 .dm-pass .wp { margin: 0; }
 .dm-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--line); }
 .dm-kpis div { padding: 12px 12px 12px 0; }

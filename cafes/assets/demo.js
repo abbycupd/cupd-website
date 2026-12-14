@@ -96,15 +96,11 @@
 
   /* ====================================================== 02 TREATS */
   var T = {
-    joined: false, stamps: 0, required: 8, reward: 'Any drink', colours: 0,
+    joined: false, stamps: 0, required: 8, reward: 'Any drink',
     code: null, codeExp: 0, scanned: false, stage: 'join', redeemed: 0, lastNew: false, staffMsg: '',
   };
-  var SWATCHES = [
-    { name: 'Forest', bg: '#1F2A24', fg: '#F5F1E8' },
-    { name: 'Cream', bg: '#F5F1E8', fg: '#111111' },
-    { name: 'Espresso', bg: '#3B2A20', fg: '#F2E6D2' },
-    { name: 'Ink', bg: '#111111', fg: '#D9C7A8' },
-  ];
+  /* One card look for every café (decision D8): name and profile logo on Cupd. ink. */
+  var CARD = { bg: '#111111', fg: '#F5F1E8' };
   var custEl = $('[data-customer]'), staffEl = $('[data-staff]'), tipEl = $('[data-tip]');
   var timer = null;
 
@@ -113,7 +109,7 @@
     T.code = d; T.codeExp = Date.now() + 60000;
   }
   function cardHtml() {
-    var sw = SWATCHES[T.colours];
+    var sw = CARD;
     return P.card({ cafe: 'Cupd Café', stamps: T.stamps, required: T.required, reward: T.reward, bg: sw.bg, fg: sw.fg, justStamped: T.lastNew && !still });
   }
   function setStage(s) {
@@ -226,15 +222,10 @@
   var reqIn = $('#t-req'), rewardIn = $('#t-reward');
   reqIn.addEventListener('input', function () { T.required = +reqIn.value; $('[data-req-out]').textContent = T.required; if (T.joined) setStage(ready() ? 'redeem' : T.stage === 'redeem' ? 'show' : T.stage); draw(); });
   rewardIn.addEventListener('input', function () { T.reward = rewardIn.value.trim() || 'Any drink'; draw(); });
-  $('[data-swatches]').innerHTML = SWATCHES.map(function (s, i) {
-    return '<label class="dm-swatch"><input type="radio" name="sw" value="' + i + '"' + (i === 0 ? ' checked' : '') + '><span data-bg="' + s.bg + '" data-fg="' + s.fg + '">Aa</span>' + s.name + '</label>';
-  }).join('');
-  P.paint($('[data-swatches]'));
-  $('[data-swatches]').addEventListener('change', function (e) { T.colours = +e.target.value; draw(); });
 
   /* wallet pass */
   function drawPass() {
-    var el = $('[data-pass]'), sw = SWATCHES[T.colours];
+    var el = $('[data-pass]'), sw = CARD;
     if (!el) return;
     el.innerHTML = P.pass({ cafe: 'Cupd Café', stamps: T.stamps, required: T.required, reward: T.reward, bg: sw.bg, fg: sw.fg, member: 'Jamie R.' });
     P.paint(el);
