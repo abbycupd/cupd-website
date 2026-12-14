@@ -31,13 +31,14 @@
   /* A sign-in / create-account form, for the invite page. */
   function accountForms(intro, onIn) {
     box.innerHTML = intro +
-      '<div class="cl-switch" role="tablist" aria-label="Account"><button type="button" role="tab" aria-selected="true" data-acc="in">I have an account</button><button type="button" role="tab" aria-selected="false" data-acc="up">Create an account</button></div>' +
+      '<div data-oauth></div><div class="cl-switch" role="tablist" aria-label="Account"><button type="button" role="tab" aria-selected="true" data-acc="in">I have an account</button><button type="button" role="tab" aria-selected="false" data-acc="up">Create an account</button></div>' +
       '<form data-in novalidate><div class="field"><label for="a-em">Email</label><input type="email" id="a-em" autocomplete="email"></div><div class="field"><label for="a-pw">Password</label><input type="password" id="a-pw" autocomplete="current-password"></div><div data-err></div>' +
         '<button class="btn" type="submit">Sign in <span class="arrow" aria-hidden="true">→</span></button><p class="cl-small"><a href="/cafes/reset/">Forgotten your password?</a></p></form>' +
       '<form data-up novalidate hidden><div class="field"><label for="u-nm">Your name</label><input type="text" id="u-nm" autocomplete="name" maxlength="60"></div>' +
         '<div class="field"><label for="u-un">Username</label><input type="text" id="u-un" autocomplete="username" maxlength="20" autocapitalize="none" spellcheck="false"><span class="hint">3 to 20 characters: lowercase letters, numbers, dots and underscores. Your team sees you by this name.</span></div><div class="field"><label for="u-em">Email</label><input type="email" id="u-em" autocomplete="email"><span class="hint">Use the address the invitation was sent to.</span></div>' +
         '<div class="field"><label for="u-pw">Password</label><input type="password" id="u-pw" autocomplete="new-password"><span class="hint">At least 8 characters.</span></div><div data-err></div>' +
         '<button class="btn" type="submit">Create my Cupd. account <span class="arrow" aria-hidden="true">→</span></button><p class="cl-small">By creating an account you agree to the <a href="/terms.html">terms</a> and <a href="/privacy.html">privacy notice</a>.</p></form>';
+    if (window.CupdOAuth) window.CupdOAuth.render($('[data-oauth]'), '/cafes/invite/');
     Array.prototype.forEach.call(box.querySelectorAll('[data-acc]'), function (b) {
       b.addEventListener('click', function () {
         Array.prototype.forEach.call(box.querySelectorAll('[data-acc]'), function (x) { x.setAttribute('aria-selected', String(x === b)); });

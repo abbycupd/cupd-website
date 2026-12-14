@@ -1,5 +1,5 @@
 /* Contract tests for business/assets/service/supabase-adapter.js against the
-   app's contract v2.5.2, with a FAKE supabase-js client. Nothing here
+   app's contract v2.6.0, with a FAKE supabase-js client. Nothing here
    touches a network or a real project.
 
    Also writes docs/cafes/rpc-calls.json: every database function, Edge
@@ -41,6 +41,7 @@ function load(responses = {}, { user = USER, configured = true, edge, upload } =
       signUp: (o) => { calls.push({ kind: 'auth', fn: 'signUp', args: o }); return Promise.resolve(responses['auth.signUp'] || { data: { session: null, user: {} }, error: null }); },
       resetPasswordForEmail: (e, o) => { calls.push({ kind: 'auth', fn: 'resetPasswordForEmail', args: o }); return Promise.resolve({ error: null }); },
       updateUser: (a, o) => { calls.push({ kind: 'auth', fn: 'updateUser', args: Object.assign({}, a, o || {}) }); return Promise.resolve(responses['auth.updateUser'] || { error: null }); },
+      signInWithOAuth: (o) => { calls.push({ kind: 'auth', fn: 'signInWithOAuth', args: Object.assign({ provider: o.provider }, o.options) }); return Promise.resolve(responses['auth.oauth'] || { data: { url: 'https://x' }, error: null }); },
       signOut: () => Promise.resolve({}),
     },
     storage: { from: (bucket) => ({ upload: (path, file, opt) => { calls.push({ kind: 'storage', fn: 'upload', args: { bucket, path, contentType: opt.contentType, upsert: opt.upsert } }); return Promise.resolve(upload || { error: null }); } }) },
@@ -61,7 +62,7 @@ const plain = (o) => JSON.parse(JSON.stringify(o));   // cross-realm objects →
 
 test('contract version, no keys, no deprecated or admin calls', () => {
   const { A } = load();
-  assert.equal(A.contract, '2.5.2');
+  assert.equal(A.contract, '2.6.0');
   assert.doesNotMatch(SRC, /service_role|sk_(live|test)_|whsec_|rk_live|eyJ[A-Za-z0-9_-]{20,}/, 'no secrets');
   assert.doesNotMatch(CODE, /get_my_businesses/, 'v1 get_my_businesses is never called (deprecated, removed in v3)');
   assert.doesNotMatch(CODE, /'admin_|'billing_|'commercial_reserve|business_loyalty_members|p_card_id/, '§14 must-nots and removed v1 names');
@@ -291,6 +292,31 @@ test('changeEmail: Supabase updateUser with the confirm redirect; refusals mappe
   assert.equal((await t.api.changeEmail('a@b.co')).code, 'rate_limited');
 });
 
+/* ------------------------------------------- v2.6.0 notices, Apple and Google */
+
+test('notices: me lists them; dismissNotice calls business_notice_dismiss with p_notice_id', async () => {
+  const { api, calls } = load({ get_my_cafe_memberships: ok({ ok: true, memberships: [], invitations: [],
+    notices: [{ notice_id: 'n1', kind: 'claim_approved', cafe_id: 'c1', cafe_name: 'Fern', created_at: 't' }, null, { kind: 'no id' }] }) });
+  const me = plain(await api.me());
+  assert.deepEqual(me.notices.map((n) => n.notice_id), ['n1'], 'malformed notices are dropped');
+  assert.equal((await api.dismissNotice('n1')).ok, true);
+  assert.deepEqual(plain(calls.pop()), { kind: 'rpc', fn: 'business_notice_dismiss', args: { p_notice_id: 'n1' } });
+  const t = load({ business_notice_dismiss: raise('not_found') });
+  assert.equal((await t.api.dismissNotice('nx')).code, 'not_found');
+});
+
+test('signInWithProvider: Apple and Google only, always back to /business/login/', async () => {
+  const { api, calls } = load({});
+  for (const p of ['apple', 'google']) {
+    assert.equal((await api.signInWithProvider(p)).ok, true);
+    assert.deepEqual(plain(calls.pop()), { kind: 'auth', fn: 'signInWithOAuth', args: { provider: p, redirectTo: 'https://cupd.co.uk/business/login/' } });
+  }
+  assert.equal((await api.signInWithProvider('github')).ok, false);
+  assert.equal(calls.length, 0, 'other providers are never sent');
+  const t = load({ 'auth.oauth': { data: null, error: { message: 'Unsupported provider: provider is not enabled' } } });
+  assert.equal((await t.api.signInWithProvider('apple')).code, 'server_error');
+});
+
 /* --------------------------------------------- the call log for the app session */
 
 test('writes docs/cafes/rpc-calls.json: every call the website makes, with parameter names', async () => {
@@ -308,6 +334,7 @@ test('writes docs/cafes/rpc-calls.json: every call the website makes, with param
     profileGet: ['c'], profileSave: ['c', { description: 'x' }, 1], profileHistory: ['c'], mediaBegin: ['c', 'gallery', 'image/jpeg', 10], mediaUpload: ['c/m', 'data:image/jpeg;base64,AA=='],
     mediaFinish: ['m', 100, 100], mediaUpdate: ['m', 'cap', 1], mediaRemove: ['m'], cafePublicProfile: ['c'], cafeInsights: ['c', '2026-11-01', '2026-11-28'],
     teamList: ['b'], inviteByEmail: ['b', 'a@b.co', 'editor'], resendInvitation: ['i'], revokeInvitation: ['i'], setMemberRole: ['m', 'editor'], removeMember: ['m'],
+    dismissNotice: ['n'], signInWithProvider: ['apple'],
     invitationPreview: ['t'], invitationAccept: ['t'], invitationDecline: ['t'], invitationAcceptMine: ['i'], invitationDeclineMine: ['i'],
     treatsStatus: ['b'], treatsPlan: [], treatsCheckout: ['b'], treatsPortal: ['b'], treatsSummary: ['b', '2026-11-01', '2026-11-28'],
     programme: ['b'], saveProgramme: ['b', { name: 'x', stamps_required: 8, max_stamps_per_visit: 1, cooldown_minutes: 10, daily_cap: 3, status: 'active', rewards: [] }], joinCode: ['l'],
@@ -325,5 +352,5 @@ test('writes docs/cafes/rpc-calls.json: every call the website makes, with param
   assert.ok(unique.some((l) => l.name === 'business_get_treats_setup'));
   assert.ok(!unique.some((l) => /^admin_|get_my_businesses|business_(get|save)_brand/.test(l.name)));
   assert.ok(!unique.some((l) => l.params.includes('p_search')));
-  await writeFile(join(ROOT, 'docs/cafes/rpc-calls.json'), JSON.stringify({ contract: '2.5.2', generated_by: 'tests/business/adapter-contract.test.mjs', calls: unique }, null, 2) + '\n');
+  await writeFile(join(ROOT, 'docs/cafes/rpc-calls.json'), JSON.stringify({ contract: '2.6.0', generated_by: 'tests/business/adapter-contract.test.mjs', calls: unique }, null, 2) + '\n');
 });

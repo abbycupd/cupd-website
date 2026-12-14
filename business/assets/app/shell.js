@@ -29,6 +29,11 @@
     { id: 'cafes', label: 'My cafés', href: '/business/app/cafes/', perm: null, group: 'Account' },
   ];
   var STAFF_PAGES = ['loyalty.scan', 'activity.view_own'];
+  /* Pages that only make sense with Cupd. Treats. While the server's
+     business_loyalty feature is off (the café-only launch) they're hidden
+     from the navigation and, if opened directly, explain that Treats is
+     coming later, without calling any Treats or billing function. */
+  var TREATS_ONLY = ['programme', 'customers', 'transactions', 'analytics', 'billing'];
   var ROLE = { owner: 'Owner', editor: 'Editor', barista: 'Treats Staff' };
 
 
@@ -158,7 +163,9 @@
     if (S.mode === 'unavailable') { document.body.innerHTML = '<main class="lg"><p>Cupd. Business isn’t open yet.</p></main>'; return; }
     S.ready().then(function () { return S.session(); }).then(function (s) {
       if (!s.ok || !s.user) { location.replace(window.CupdNext ? window.CupdNext.loginUrl(location.pathname + location.search) : '/business/login/'); return; }
-      return S.me().then(function (me) {
+      return Promise.all([S.me(), S.features()]).then(function (x) {
+        var me = x[0], f = x[1];
+        ctx.treatsOn = !!(f && f.ok && f.business_loyalty === true);
         if (!me.ok) { chrome(null); var c = U.$('#ap-content'); U.error(c, me); return; }
         ctx.me = me;
         var withDash = me.businesses.filter(function (b) { return b.permissions.indexOf(DASH) !== -1; });
@@ -168,10 +175,15 @@
         }
         var staffPage = STAFF_PAGES.indexOf(def.perm) !== -1;
         // Treats Staff only: the scanner and their own recent stamps
-        if (!withDash.length && !staffPage) { location.replace('/business/scan/'); return; }
+        if (!withDash.length && !staffPage) {
+          if (!ctx.treatsOn) { chrome(null); U.$('#ap-content').innerHTML = '<div class="empty">Your role doesn’t include the café dashboard. An owner of the café can change your role.</div>'; return; }
+          location.replace('/business/scan/'); return;
+        }
         var pool = staffPage ? me.businesses : withDash;
         var saved = localStorage.getItem(BIZ_KEY);
         ctx.business = pool.filter(function (b) { return b.id === saved; })[0] || pool[0];
+        // Treats off: its pages say so before any role check (owners have no loyalty permissions yet).
+        if (!ctx.treatsOn && TREATS_ONLY.indexOf(def.id) !== -1) { ctx.locationId = ctx.business.location_id; chrome(ctx.business); return treatsLater(); }
         if (def.perm && ctx.business.permissions.indexOf(def.perm) === -1) {
           var alt = pool.filter(function (b) { return b.permissions.indexOf(def.perm) !== -1; })[0];
           if (!alt) { chrome(ctx.business); U.$('#ap-content').innerHTML = '<div class="empty">Your role at ' + U.esc(ctx.business.name) + ' doesn’t include ' + U.esc(def.title) + '. An owner of the café can change your role.</div>'; return; }
@@ -189,6 +201,12 @@
      café that has never had Treats sees what it is instead. */
   function treatsState() { return ctx.business && ctx.business.treats ? ctx.business.treats.state : 'none'; }
   ctx.treatsState = treatsState;
+  /* Café-only launch: no price, no checkout, no Treats calls. */
+  function treatsLater() {
+    U.$('#ap-content').innerHTML = '<section class="lock"><p class="lock-k">Cupd. Treats</p><h2>Treats is coming later.</h2>' +
+      '<p>Your café profile and team are free, and that’s everything you need for now. We’ll let you know when Treats, the digital stamp card for your regulars, is ready.</p>' +
+      '<p class="lock-actions"><a class="btn" href="/business/app/">Back to your café</a></p></section>';
+  }
   function treatsLocked() {
     var owner = can('billing.manage');
     U.$('#ap-content').innerHTML = '<section class="lock"><p class="lock-k">Cupd. Treats · optional</p><h2>Treats isn’t on for ' + U.esc(ctx.business.name) + ' yet.</h2>' +
@@ -201,7 +219,10 @@
   ctx.can = can;
 
   function chrome(b) {
-    var navItems = NAV.filter(function (n) { return n.perm === null || (b && b.permissions.indexOf(n.perm) !== -1); });
+    var navItems = NAV.filter(function (n) {
+      if (!ctx.treatsOn && TREATS_ONLY.indexOf(n.id) !== -1) return false;
+      return n.perm === null || (b && b.permissions.indexOf(n.perm) !== -1);
+    });
     var st = b && b.treats ? b.treats.state : 'none';
     var anyTreats = st === 'active' || st === 'past_due' || st === 'honour';
     var dash = b && b.permissions.indexOf(DASH) !== -1;
@@ -302,7 +323,10 @@
         details: !!(f.dietary_options || f.amenities), links: !!(f.website_url || f.socials || f.contact_email || f.contact_phone),
         team: !!team && (team.members.length > 1 || team.invitations.length > 0), preview: seen,
       };
-      return { ok: true, profile: r[0], items: STEPS.filter(function (s) { return !s.owner || owner; }).map(function (s) { return { id: s.id, t: s.t, d: s.d, href: s.href, done: done[s.id] }; }) };
+      return { ok: true, profile: r[0], items: STEPS.filter(function (s) { return !s.owner || owner; }).map(function (s) {
+        var d = s.id === 'team' && !c.treatsOn ? 'Editors help with the profile, and you can add another Owner. Team access is free.' : s.d;
+        return { id: s.id, t: s.t, d: d, href: s.href, done: done[s.id] };
+      }) };
     });
   }
 

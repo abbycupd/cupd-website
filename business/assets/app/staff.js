@@ -10,15 +10,24 @@
     editor: 'Edits the café profile, photos and menu, and sees insights. No team, Treats or billing.',
     barista: 'For the counter: scans Treats Cards, adds stamps, redeems rewards and sees their own recent stamps. Only useful with Cupd. Treats.',
   };
+  /* Café-only launch (business_loyalty off): no Treats wording or column. */
+  var ROLES_FREE = {
+    owner: 'Everything: the profile, photos, menu and the team. A café can have more than one owner.',
+    editor: 'Edits the café profile, photos and menu, and sees insights. Can’t manage the team.',
+  };
+  var MATRIX_FREE = [
+    ['Edit the profile, photos and menu', 1, 1], ['See insights and profile history', 1, 1],
+    ['Invite and remove people', 1, 0], ['See the activity log', 1, 0],
+  ];
   var MATRIX = [
     ['Edit the profile, photos and menu', 1, 1, 0], ['See insights and profile history', 1, 1, 0],
     ['Scan, stamp and redeem (Treats)', 1, 0, 1], ['Undo their own stamp', 1, 0, 1], ['See their own recent stamps', 1, 0, 1],
     ['Set up the Treats card', 1, 0, 0], ['See all Treats activity and reverse any stamp', 1, 0, 0],
     ['Invite and remove people', 1, 0, 0], ['Manage Treats billing', 1, 0, 0], ['See the activity log', 1, 0, 0],
   ];
-  function roleOptions(sel) {
-    return ['owner', 'editor', 'barista'].map(function (r) {
-      return '<label class="role-opt"><input type="radio" name="role" value="' + r + '"' + (r === sel ? ' checked' : '') + '><span><b>' + U.esc(U.role(r)) + '</b><small>' + U.esc(ROLES[r]) + '</small></span></label>';
+  function roleOptions(sel, treatsOn) {
+    return (treatsOn ? ['owner', 'editor', 'barista'] : ['owner', 'editor']).map(function (r) {
+      return '<label class="role-opt"><input type="radio" name="role" value="' + r + '"' + (r === sel ? ' checked' : '') + '><span><b>' + U.esc(U.role(r)) + '</b><small>' + U.esc((treatsOn ? ROLES : ROLES_FREE)[r]) + '</small></span></label>';
     }).join('');
   }
 
@@ -35,7 +44,7 @@
         el.innerHTML =
           '<section class="blk"><div class="blk-head"><h2>' + U.esc(b.name) + ' team</h2><p>' + U.plural(r.members.length, 'person', 'people') + (r.invitations.length ? ' · ' + r.invitations.length + ' invited' : '') + '</p></div>' +
           '<div class="toolbar"><button type="button" class="btn" id="st-add">Invite by email</button><span class="muted">They sign in with their own Cupd. account, or create one with the same email. No shared passwords.</span></div>' +
-          '<p class="muted" id="st-seats">Owners ' + seats.owner + ' of 3 · Editors ' + seats.editor + ' of 2, free. Open invitations count; expired or cancelled ones don’t. Treats Staff aren’t limited.</p>' +
+          '<p class="muted" id="st-seats">Owners ' + seats.owner + ' of 3 · Editors ' + seats.editor + ' of 2, free. Open invitations count; expired or cancelled ones don’t.' + (ctx.treatsOn ? ' Treats Staff aren’t limited.' : '') + '</p>' +
           '<div class="tbl-wrap"><table class="tbl tbl-stack"><caption class="sr">Team members</caption><thead><tr><th>Person</th><th>Role</th><th>Joined</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' +
           r.members.map(function (m) {
             var me = m.member_id === r.me, lastOwner = m.role === 'owner' && owners < 2;
@@ -50,10 +59,10 @@
               '<td><button type="button" class="link-btn" data-resend="' + U.esc(i.invitation_id) + '">Resend</button> · <button type="button" class="link-btn" data-revoke="' + U.esc(i.invitation_id) + '">Cancel</button>' +
               (S.dev ? ' · <button type="button" class="link-btn dev-only" data-mail="' + U.esc(i.invitation_id) + '">Open email (preview)</button>' : '') + '</td></tr>';
           }).join('') + '</tbody></table></div>' +
-          (owners < 2 ? '<p class="note">You’re the only owner. Consider making a trusted partner an owner too, so someone can always manage billing and the team.</p>' : '') + '</section>' +
+          (owners < 2 ? '<p class="note">You’re the only owner. Consider making a trusted partner an owner too, so someone can always manage ' + (ctx.treatsOn ? 'billing and ' : '') + 'the team.</p>' : '') + '</section>' +
           '<section class="blk"><div class="blk-head"><h2>What each role can do</h2><p>Checked by the server on every action, not just hidden on screen.</p></div>' +
-          '<div class="tbl-wrap"><table class="tbl tbl-matrix"><thead><tr><th>Permission</th><th>Owner</th><th>Editor</th><th>Treats Staff</th></tr></thead><tbody>' +
-          MATRIX.map(function (x) { return '<tr><td>' + U.esc(x[0]) + '</td>' + [1, 2, 3].map(function (i) { return '<td class="c">' + (x[i] ? '<span aria-label="yes">✓</span>' : '<span class="muted" aria-label="no">–</span>') + '</td>'; }).join('') + '</tr>'; }).join('') +
+          '<div class="tbl-wrap"><table class="tbl tbl-matrix"><thead><tr><th>Permission</th><th>Owner</th><th>Editor</th>' + (ctx.treatsOn ? '<th>Treats Staff</th>' : '') + '</tr></thead><tbody>' +
+          (ctx.treatsOn ? MATRIX : MATRIX_FREE).map(function (x) { return '<tr><td>' + U.esc(x[0]) + '</td>' + (ctx.treatsOn ? [1, 2, 3] : [1, 2]).map(function (i) { return '<td class="c">' + (x[i] ? '<span aria-label="yes">✓</span>' : '<span class="muted" aria-label="no">–</span>') + '</td>'; }).join('') + '</tr>'; }).join('') +
           '</tbody></table></div></section>';
 
         function done(x, msg) { if (!x.ok) { U.toast(S.message(x.code)); return; } U.toast(msg); ctx.render(); }
@@ -63,9 +72,9 @@
             U.dialog({ title: 'Invite someone to ' + b.name,
               html: (err ? '<div class="error-box" role="alert">' + U.esc(err) + '</div>' : '') +
                 '<div class="fld"><label for="inv-em">Their email address</label><input type="email" id="inv-em" autocomplete="off" value="' + U.esc(email || '') + '" required><span class="hint">We email them a link that works for 7 days. They need a Cupd. account with this email to accept.</span></div>' +
-                '<fieldset class="fld role-set"><legend class="lbl">Role</legend>' + roleOptions(role || 'barista') + '</fieldset>',
+                '<fieldset class="fld role-set"><legend class="lbl">Role</legend>' + roleOptions(role || (ctx.treatsOn ? 'barista' : 'editor'), ctx.treatsOn) + '</fieldset>',
               buttons: [{ label: 'Cancel', value: '', ghost: true }, { label: 'Send invitation', value: 'go' }],
-              read: function (d) { var c = d.querySelector('input[name="role"]:checked'); return { email: d.querySelector('#inv-em').value.trim(), role: c ? c.value : 'barista' }; },
+              read: function (d) { var c = d.querySelector('input[name="role"]:checked'); return { email: d.querySelector('#inv-em').value.trim(), role: c ? c.value : (ctx.treatsOn ? 'barista' : 'editor') }; },
               onOpen: function (d) { setTimeout(function () { d.querySelector('#inv-em').focus(); }, 30); },
             }).then(function (res) {
               if (res.value !== 'go') return;
@@ -79,7 +88,7 @@
         U.$$('[data-role]', el).forEach(function (btn) {
           btn.addEventListener('click', function () {
             var m = r.members.filter(function (x) { return x.member_id === btn.getAttribute('data-role'); })[0];
-            U.dialog({ title: 'Change ' + m.display_name + '’s role', html: '<fieldset class="fld role-set"><legend class="lbl">Role</legend>' + roleOptions(m.role) + '</fieldset>',
+            U.dialog({ title: 'Change ' + m.display_name + '’s role', html: '<fieldset class="fld role-set"><legend class="lbl">Role</legend>' + roleOptions(m.role, ctx.treatsOn) + '</fieldset>',
               buttons: [{ label: 'Cancel', value: '', ghost: true }, { label: 'Save', value: 'go' }],
               read: function (d) { return d.querySelector('input[name="role"]:checked').value; } }).then(function (res) {
               if (res.value !== 'go' || res.data === m.role) return;

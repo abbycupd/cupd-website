@@ -29,7 +29,8 @@
 
   /* demo: the public demo, in this tab only (see fixtures.js). It never
      loads Supabase, so nothing can reach the real backend. */
-  var mode = window.CupdBizDemo ? 'demo' : cfg.backend === 'supabase' ? 'supabase' : (isDevHost() ? 'fixtures' : 'unavailable');
+  var wantSupabase = cfg.backend === 'supabase' && (!isDevHost() || cfg.devHosts === 'supabase');
+  var mode = window.CupdBizDemo ? 'demo' : wantSupabase ? 'supabase' : (isDevHost() ? 'fixtures' : 'unavailable');
   var backend = null, readyPromise;
   if (mode === 'fixtures' || mode === 'demo') {
     backend = window.CupdBizFixtures.api;
@@ -48,9 +49,11 @@
     email_not_confirmed: 'Confirm your email first. We sent a link when you signed up.',
     feature_unavailable: 'Café management isn’t switched on for this account yet.',
     not_configured: 'Café management isn’t open yet.',
+    oauth_failed: 'Sign in with Apple or Google didn’t finish. Try again, or use your email and password.',
     editor_limit: 'A café can have two Editors, counting open invitations. Remove an Editor or cancel an invitation first.',
     owner_limit: 'A café can have up to three Owners, counting open invitations. Remove an Owner or cancel an invitation first.',
     network: 'You’re offline or the connection dropped. Nothing was saved. Try again.',
+    network_error: 'You’re offline or the connection dropped. Nothing was saved. Try again.',
     server_error: 'Something went wrong on our side. Nothing was saved. Try again.',
     forbidden: 'Your role doesn’t include this. An owner of the café can help.',
     not_found: 'We couldn’t find that.',
@@ -198,7 +201,7 @@
   var S = { mode: mode, isDevHost: isDevHost, message: function (code) { return MESSAGES[code] || MESSAGES.server_error; },
     /* a card reference as business_ledger takes it (v2.5.0), or null */
     cardRef: function (v) { var s = String(v == null ? '' : v).trim().toUpperCase().replace(/^#/, ''); return /^[A-Z0-9]{6}$/.test(s) ? s : null; } };
-  ['signIn', 'signOut', 'session', 'me', 'features', 'scan', 'addStamps', 'redeem', 'reverse', 'ledger', 'recentActivity', 'auditEntries',
+  ['signIn', 'signInWithProvider', 'signOut', 'session', 'me', 'features', 'dismissNotice', 'scan', 'addStamps', 'redeem', 'reverse', 'ledger', 'recentActivity', 'auditEntries',
     'stats', 'treatsSummary', 'customerHistory', 'programme', 'saveProgramme', 'joinCode', 'issuePracticeCode',
     'resetPracticeCard', 'regenerateJoinCode', 'requestApproval', 'approvalStatus', 'completeApproval', 'setWalletApproval',
     'redemptionReports', 'teamList', 'inviteByEmail', 'resendInvitation', 'revokeInvitation', 'setMemberRole', 'removeMember',

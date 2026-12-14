@@ -263,7 +263,19 @@
     var u = user(u0);
     var list = db.members.filter(function (m) { return m.user_id === u0 && m.status === 'active'; }).map(membershipJson);
     var invites = openInvitesFor(u.email).map(function (i) { return { invitation_id: i.id, cafe_name: find(db.businesses, i.business_id).name, role: i.role, expires_at: iso(i.expires_at) }; });
-    return ok({ user: { id: u.id, email: u.email, name: u.name, username: u.username, email_confirmed: u.email_confirmed !== false }, businesses: list, memberships: list, invitations: invites, invites: invites.length });
+    var notices = (db.notices || []).filter(function (n) { return n.user_id === u0 && !n.dismissed; }).map(function (n) {
+      return { notice_id: n.id, kind: n.kind, cafe_id: n.cafe_id, cafe_name: n.cafe_name, created_at: iso(n.created_at) };
+    });
+    return ok({ user: { id: u.id, email: u.email, name: u.name, username: u.username, email_confirmed: u.email_confirmed !== false }, businesses: list, memberships: list, invitations: invites, invites: invites.length, notices: notices });
+  };
+  /* business_notice_dismiss(p_notice_id): only your own notice; repeat is fine. */
+  api.dismissNotice = function (id) {
+    var u0 = currentUserId();
+    if (!u0) return fail('not_signed_in');
+    var n = (db.notices || []).filter(function (x) { return x.id === id && x.user_id === u0; })[0];
+    if (!n) return fail('not_found');
+    n.dismissed = true; save();
+    return ok({});
   };
   api.features = function () {
     var u = currentUserId();

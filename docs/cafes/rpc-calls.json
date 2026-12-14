@@ -1,5 +1,5 @@
 {
-  "contract": "2.5.2",
+  "contract": "2.6.0",
   "generated_by": "tests/business/adapter-contract.test.mjs",
   "calls": [
     {
@@ -254,6 +254,23 @@
       "name": "business_remove_member",
       "params": [
         "p_member_id"
+      ]
+    },
+    {
+      "operation": "dismissNotice",
+      "kind": "rpc",
+      "name": "business_notice_dismiss",
+      "params": [
+        "p_notice_id"
+      ]
+    },
+    {
+      "operation": "signInWithProvider",
+      "kind": "auth",
+      "name": "signInWithOAuth",
+      "params": [
+        "provider",
+        "redirectTo"
       ]
     },
     {

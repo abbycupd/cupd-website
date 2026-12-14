@@ -21,7 +21,7 @@
               '<div class="ck-body"><h3>' + U.esc(i.t) + ' <span class="ck-state">' + (i.done ? 'Done' : 'To do') + '</span></h3><p>' + U.esc(i.d) + '</p></div>' +
               '<a class="btn btn-small' + (isNext ? '' : ' btn-ghost') + '" href="' + i.href + '">' + (i.done ? 'Edit' : 'Start') + '<span class="vh"> – ' + U.esc(i.t) + '</span></a></li>';
           }).join('') + '</ol>' +
-          '<p class="note">' + (done === items.length ? 'All done. Your profile is complete. Keep the hours and menu up to date, and <a href="/business/app/billing/">add Cupd. Treats</a> whenever you’re ready.'
+          '<p class="note">' + (done === items.length ? 'All done. Your profile is complete. Keep the hours and menu up to date' + (ctx.treatsOn ? ', and <a href="/business/app/billing/">add Cupd. Treats</a> whenever you’re ready.' : '.')
             : 'Each step is ticked as soon as it’s saved. Saved changes are live in the Cupd. app straight away.') + '</p></section>';
         U.paint(el);
       });

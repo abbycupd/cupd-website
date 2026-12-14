@@ -38,7 +38,7 @@
           h += '<section class="blk"><div class="blk-head"><h2>Your cafés</h2><p>' + U.plural(cafes.length, 'café') + '</p></div><ul class="my-cafes">' + cafes.map(function (b) {
             var t = TREATS[b.treats.state] || TREATS.none, dash = b.permissions.indexOf('profile.edit') !== -1;
             return '<li><div><b>' + U.esc(b.name) + '</b><span class="muted">' + U.esc(b.cafe_address || '') + '</span><span class="muted">You’re ' + (b.role === 'owner' ? 'an owner' : b.role === 'editor' ? 'an editor' : 'Treats Staff') + '</span></div>' +
-              '<span class="status ' + t[1] + '">' + t[0] + '</span>' +
+              (ctx.treatsOn ? '<span class="status ' + t[1] + '">' + t[0] + '</span>' : '') +
               '<p class="my-act"><button type="button" class="btn btn-sm" data-open="' + U.esc(b.id) + '" data-to="' + (dash ? '/business/app/' : '/business/scan/') + '">' + (dash ? 'Open' : 'Open the scanner') + '</button></p></li>';
           }).join('') + '</ul></section>';
         }

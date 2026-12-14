@@ -6,7 +6,7 @@
   <title>Claim your café | Cupd.</title>
   <meta name="description" content="Sign in, find your café on Cupd. and send your claim. We check every claim by hand. Free.">
   <meta name="robots" content="noindex">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://qptwehtgqjgxpsjtzdhf.supabase.co; connect-src 'self' https://qptwehtgqjgxpsjtzdhf.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <link rel="canonical" href="https://cupd.co.uk/cafes/claim/">
   <meta name="theme-color" content="#F5F1E8">
@@ -32,9 +32,11 @@
   <script src="/business/assets/config.js" defer></script>
   <script src="/business/assets/service/fixtures-seed.js" defer></script>
   <script src="/business/assets/service/fixtures.js" defer></script>
+  <script src="/business/assets/vendor/supabase.js" defer></script>
   <script src="/business/assets/service/supabase-adapter.js" defer></script>
   <script src="/business/assets/next.js" defer></script>
   <script src="/business/assets/service/service.js" defer></script>
+  <script src="/business/assets/oauth-buttons.js" defer></script>
   <script src="/cafes/assets/claim.js" defer></script>
 </head>
 <body>
@@ -86,6 +88,7 @@
             <div data-chosen></div>
             <h2 class="cl-h" id="acc-h">Sign in to Cupd.</h2>
             <p class="cl-p">Use the same account as the Cupd. app, or create one. There’s no separate business account: your claim is linked to you.</p>
+            <div data-oauth></div>
             <div class="cl-switch" role="tablist" aria-label="Account">
               <button type="button" role="tab" aria-selected="true" data-acc="signin">I have an account</button>
               <button type="button" role="tab" aria-selected="false" data-acc="signup">Create an account</button>
@@ -95,7 +98,7 @@
               <div class="field"><label for="si-pw">Password</label><input type="password" id="si-pw" autocomplete="current-password" required></div>
               <div data-err></div>
               <button class="btn" type="submit">Sign in and continue <span class="arrow" aria-hidden="true">→</span></button>
-              <p class="cl-small"><a href="/cafes/reset/">Forgotten your password?</a> · Signed up with Apple or Google in the app? That isn’t available on the web yet: <a href="/support.html">contact us</a> and we’ll help.</p>
+              <p class="cl-small"><a href="/cafes/reset/">Forgotten your password?</a> · Signed up with Apple or Google in the app? Use the button above.</p>
             </form>
             <form data-signup novalidate hidden>
               <div class="field"><label for="su-name">Your name</label><input type="text" id="su-name" autocomplete="name" maxlength="60" required></div>

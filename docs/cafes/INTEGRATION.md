@@ -1,4 +1,4 @@
-# Café management: website integration with contract v2.5.2
+# Café management: website integration with contract v2.6.0
 
 For: the app agent (contract owner) and whoever connects the website.
 Contract: `/Users/abby/cupd-cafe-management/docs/business-loyalty/api-contract-v2.md` on the app repo's `feature/cafe-management` branch (canonical), v2.5.2 at `891efc4`. The copy in `/Users/abby/cupd` is superseded.
@@ -104,6 +104,23 @@ v2.5.1:
 **Still open:** `business_loyalty_stats` stays (Treats bundle, owner only). It doesn't block free management.
 
 The deployment order is in [LAUNCH-PLAN.md](LAUNCH-PLAN.md).
+
+## 5b. Contract v2.6.0 and the production build (W-2, 14 Dec 2026)
+
+- **Backend:** `config.js` `service.backend = 'supabase'` with the production project URL and the **publishable** key (`sb_publishable_…`, the same public key the app ships). No secret or service-role key is anywhere in the website.
+- **Development hosts never reach production:** on localhost and private addresses `service.devHosts` (`'fixtures'`) wins, so previews and the browser tests stay on fictional data. A local test server may serve `devHosts: 'supabase'` with a LOCAL Supabase URL; that is never committed.
+- **supabase-js 2.112.4** is vendored (`business/assets/vendor/supabase.js`) and loaded before the adapter on the 20 account pages. Their CSP names exactly `https://qptwehtgqjgxpsjtzdhf.supabase.co` in `connect-src` and `img-src`, with no wildcard.
+- **Notices (v2.6.0):** `me` returns `notices` from `get_my_cafe_memberships`; the overview shows each one with "got it", which calls `business_notice_dismiss(p_notice_id)`.
+- **Treats stays off:** the dashboard reads `get_my_features`. While `business_loyalty` is false, the Treats pages (programme, customers, transactions, analytics, billing) say "Treats is coming later" and make no Treats calls, the menu hides them, the Treats Staff role isn't offered, and `/business/scan/` goes back to the dashboard.
+- **Apple and Google sign-in:** "Continue with Apple / Google" on `/business/login/`, `/cafes/claim/` and `/cafes/invite/` (`business/assets/oauth-buttons.js`, `signInWithProvider`). They use the same Supabase Auth providers as the app, so people get the same Cupd. account. Every provider sign-in returns to `/business/login/`, which then follows the stored return path (`CupdNext`). The invite page can't be the return address because its first script clears the URL hash. The buttons only show with the real backend and for the providers in `config.js` `service.oauth`.
+
+Supabase Auth settings this needs (production, applied by Abby):
+
+1. **Redirect URLs** (Authentication → URL Configuration → Redirect URLs): `https://cupd.co.uk/cafes/confirm/`, `https://cupd.co.uk/cafes/reset/` and `https://cupd.co.uk/business/login/`.
+2. **Google:** nothing new. The app already signs in with Google through Supabase's web flow, so the provider and its web client already exist; the redirect URL above is all the website needs.
+3. **Apple:** the app signs in natively (bundle ID). The website needs a **Services ID** (Apple Developer → Identifiers → Services IDs, Sign in with Apple, domain `cupd.co.uk`, return URL `https://qptwehtgqjgxpsjtzdhf.supabase.co/auth/v1/callback`), added to the Apple provider's Client IDs in Supabase next to the bundle ID, plus the provider's **secret key** (generated from the Sign in with Apple .p8 key; it expires every 6 months, so put a reminder in the calendar). Same Apple team, so the same person gets the same account as in the app.
+
+Checked against the local test backend (14 Dec 2026, test accounts only, from a scratchpad server that swaps the production URL for the local one): sign-in, both owners' dashboards, Treats pages hidden, profile text and hours saved, cover/logo/gallery/menu photo/menu PDF uploads, team invitation by email → invite link → accept → editor access → removal, a new claim with evidence → approval → emails queued to the login email → café on the dashboard → notice dismissed. No console errors and no requests outside the site and the backend. Not checkable locally: thumbnails (the local backend serves `http`, the website shows only `https` Supabase images), the email-link landings (local Auth doesn't allow the local site's redirect URL) and Apple/Google sign-in. These are on the CM-10 checklist on cupd.co.uk.
 
 ## 6. What the website will do once connected
 

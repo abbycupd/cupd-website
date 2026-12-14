@@ -73,6 +73,7 @@
   function invalid(input, bad) { input.setAttribute('aria-invalid', String(!!bad)); return !!bad; }
   /* Where to come back to after confirming an email (contract §15). */
   function rememberReturn() { N.remember('/cafes/claim/' + (state.cafe || wanted ? '?cafe=' + (state.cafe ? state.cafe.id : wanted) : '')); }
+  if (window.CupdOAuth) window.CupdOAuth.render($('[data-oauth]'), '/cafes/claim/' + (wanted ? '?cafe=' + wanted : ''));
   $('[data-signin]').addEventListener('submit', function (e) {
     e.preventDefault();
     var f = e.currentTarget, em = $('#si-email'), pw = $('#si-pw'), btn = $('button[type="submit"]', f);

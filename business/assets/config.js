@@ -109,13 +109,23 @@ window.CUPD_BUSINESS = {
      Service layer (business/assets/service/). 'fixtures' = fictional
      development data, only on development hosts (localhost, *.local,
      private network addresses); everywhere else it refuses. 'supabase' =
-     the real backend through supabase-adapter.js: not ready, and only after
-     the app's functions are applied (with approval) behind the
-     business_loyalty feature flag. Use the PUBLIC anon key only.
+     the real backend through supabase-adapter.js: the same Supabase project,
+     accounts and permissions as the Cupd. app. Café management is gated on
+     the server by the cafe_management flag; Treats by business_loyalty
+     (off). This is the PUBLIC publishable key, the same one the app ships.
+     Never put a service-role or secret key here.
+     Development hosts (localhost, private addresses) keep using fixtures
+     even when backend is 'supabase', so local previews and tests never
+     reach production. A local test server may set devHosts: 'supabase'
+     with a LOCAL Supabase URL; never commit that.
      ------------------------------------------------------------------------ */
   service: {
-    backend: 'fixtures',
-    supabase: { url: '', anonKey: '' },
+    backend: 'supabase',
+    devHosts: 'fixtures',
+    /* Website buttons for the Supabase Auth providers the app already uses.
+       Each needs its web set-up in Supabase Auth first (see INTEGRATION.md). */
+    oauth: ['apple', 'google'],
+    supabase: { url: 'https://qptwehtgqjgxpsjtzdhf.supabase.co', anonKey: 'sb_publishable_vsaLS-znkTosj4Ze2Cotgw_rFKx7HTu' },
   },
 
   /* Cupd. Treats checkout. With the real backend, the dashboard calls the

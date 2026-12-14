@@ -22,7 +22,7 @@
 (function () {
   'use strict';
 
-  var CONTRACT = '2.5.2';
+  var CONTRACT = '2.6.0';
   var FIELDS = ['description', 'story', 'website_url', 'socials', 'contact_email', 'contact_phone', 'coffee', 'dietary_options', 'amenities', 'opening_hours'];
   var TYPE_OUT = { redemption: 'redeem' };   // backend → website
   var TYPE_IN = { redeem: 'redemption' };    // website → backend
@@ -86,6 +86,8 @@
   /* op → { fn, args(...), out(data) }. `out` adapts the response. */
   var MAP = {
     features: { fn: 'get_my_features', args: function () { return {}; } },
+    /* v2.6.0: "<café> is verified" notices; dismissing hides them in the app too. */
+    dismissNotice: { fn: 'business_notice_dismiss', args: function (id) { return { p_notice_id: id }; } },
 
     /* ---- the counter (§11.4: v1 names and inputs unchanged) ---- */
     scan:      { fn: 'loyalty_scan', args: function (code, loc) { return { p_code: code, p_location_id: loc }; } },
@@ -240,7 +242,8 @@
         });
         var md = u.user_metadata || {};
         return { ok: true, user: { id: u.id, email: u.email, name: md.display_name || md.username || u.email, username: md.username || null, email_confirmed: !!u.email_confirmed_at },
-          businesses: list, memberships: list, invitations: d.invitations || [], invites: (d.invitations || []).length };
+          businesses: list, memberships: list, invitations: d.invitations || [], invites: (d.invitations || []).length,
+          notices: (d.notices || []).filter(function (n) { return n && n.notice_id; }) };
       });
     };
 
@@ -470,6 +473,16 @@
         if (!r.error) return { ok: true, email: email };
         var m = r.error.message || '';
         return { ok: false, code: /rate/i.test(m) ? 'rate_limited' : /registered|exists|already/i.test(m) ? 'email_in_use' : /session|auth/i.test(m) ? 'not_signed_in' : 'invalid_email' };
+      }, function () { return { ok: false, code: 'network_error' }; });
+    };
+    /* Apple and Google, as in the app: the same Supabase Auth providers, so
+       the same Cupd. account. Always returns to /business/login/, which
+       finishes the sign-in and follows CupdNext (see oauth-buttons.js). */
+    api.signInWithProvider = function (provider) {
+      if (!ready()) return off();
+      if (provider !== 'apple' && provider !== 'google') return { ok: false, code: 'server_error' };
+      return client.auth.signInWithOAuth({ provider: provider, options: { redirectTo: origin() + '/business/login/' } }).then(function (r) {
+        return r.error ? { ok: false, code: /rate/i.test(r.error.message || '') ? 'rate_limited' : 'server_error' } : { ok: true };
       }, function () { return { ok: false, code: 'network_error' }; });
     };
     api.signOut = function () { meCache = null; return ready() ? client.auth.signOut().then(function () { return { ok: true }; }) : { ok: true }; };

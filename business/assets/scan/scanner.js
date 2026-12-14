@@ -46,7 +46,10 @@
     }
     S.ready().then(function () { return S.session(); }).then(function (r) {
       if (!r.ok || !r.user) { location.replace('/business/login/'); return; }
-      return S.me().then(function (me) {
+      return Promise.all([S.me(), S.features()]).then(function (x) {
+        var me = x[0], f = x[1];
+        // Café-only launch: no Treats, so no scanner. Never call the Treats functions.
+        if (!(f && f.ok && f.business_loyalty === true)) { location.replace('/business/app/'); return; }
         if (!me.ok) return panel('can’t open the scanner.', S.message(me.code), [btn('sign out', signOut, 'ghost')]);
         st.me = me;
         me.businesses.forEach(function (b) {

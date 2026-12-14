@@ -329,3 +329,9 @@
 .ac-fix-form label { font-size: 13px; color: var(--muted, #6E6A63); }
 .ac-fix-form input { font: inherit; padding: 10px 12px; border: 1px solid var(--line, #D8D2C6); border-radius: 10px; background: #fff; }
 .ac-fix-form .btn { justify-self: start; }
+
+/* Continue with Apple / Google (business/assets/oauth-buttons.js) */
+.oa { display: grid; gap: 10px; margin: 0 0 18px; }
+.oa-btn { width: 100%; justify-content: center; }
+.oa-err { margin: 0; color: var(--bad, #8a1c1c); }
+.oa-or { margin: 4px 0 0; text-align: center; font-size: 13px; opacity: .7; }

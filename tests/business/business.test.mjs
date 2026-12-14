@@ -103,7 +103,7 @@ test('every route loads without errors, has one h1 and fits the screen; private 
       if (APP.includes(r)) await loaded(page);
       if (PRIVATE.includes(r)) {
         const csp = await page.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content');
-        assert.match(csp, /connect-src 'self'(;|$)/, r + ' CSP allows only this site');
+        assert.match(csp, /connect-src 'self'( https:\/\/qptwehtgqjgxpsjtzdhf\.supabase\.co)?(;|$)/, r + ' CSP allows only this site and the one Cupd. project');
         assert.match(csp, /form-action 'none'/, r + ' CSP blocks form posts');
         assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/, r + ' no inline scripts or styles');
         assert.match(await page.getAttribute('meta[name="robots"]', 'content'), /noindex[\s\S]*noarchive/, r + ' private pages are never indexed or archived');
@@ -210,8 +210,25 @@ test('demo: needs no sign-in, never touches the network or the development data,
 
 /* ------------------------------------------------- service layer (fixtures) */
 
-test('service: fixtures run only on development hosts; the live site refuses', async () => {
-  const { ctx, page, errors } = await open();
+test('service: the committed config uses the real backend on the live site and fixtures on development hosts', async () => {
+  const external = [];
+  const { ctx, page } = await open({ onRequest: async (route, url) => { if (/supabase\.co$/.test(url.hostname)) { external.push(url.hostname); await route.abort(); return true; } return false; } });
+  await page.goto(LIVE + '/business/login/');
+  assert.equal(await page.evaluate(() => window.CupdBizService.mode), 'supabase');
+  const cfg = await page.evaluate(() => window.CUPD_BUSINESS.service.supabase);
+  assert.equal(cfg.url, 'https://qptwehtgqjgxpsjtzdhf.supabase.co');
+  assert.match(cfg.anonKey, /^sb_publishable_/, 'only the public publishable key');
+  const csp = await page.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content');
+  assert.match(csp, /connect-src 'self' https:\/\/qptwehtgqjgxpsjtzdhf\.supabase\.co;/);
+  assert.doesNotMatch(csp, /\*/);
+  await page.goto(LOCAL + '/business/login/');
+  assert.equal(await page.evaluate(() => window.CupdBizService.mode), 'fixtures', 'localhost never reaches production');
+  assert.ok(external.every((h) => h === 'qptwehtgqjgxpsjtzdhf.supabase.co'));
+  await ctx.close();
+});
+
+test('service: with fixtures configured, the live site refuses', async () => {
+  const { ctx, page, errors } = await open({ overrides: { '/business/assets/config.js': (t) => t.replace("backend: 'supabase',", "backend: 'fixtures',") } });
   await page.goto(LIVE + '/business/login/');
   assert.equal(await page.evaluate(() => window.CupdBizService.mode), 'unavailable');
   assert.match(await page.locator('#lg-err').innerText(), /isn’t open yet/);
@@ -919,12 +936,12 @@ test('login: wrong password is refused; the return path is an allowlist kept in 
   await ctx.close();
 });
 
-test('adapter: contract v2.5.2, covers every operation the pages use, holds no keys; CSP never uses a wildcard', async () => {
+test('adapter: contract v2.6.0, covers every operation the pages use, holds no keys; CSP never uses a wildcard', async () => {
   const src = await readFile(join(ROOT, 'business/assets/service/supabase-adapter.js'), 'utf8');
   const ctx = { location: { origin: LOCAL }, localStorage: { getItem: () => null, setItem() {} }, console };
   ctx.window = ctx; vm.runInNewContext(src, ctx);
   const A = ctx.CupdBizSupabaseAdapter;
-  assert.equal(A.contract, '2.5.2');
+  assert.equal(A.contract, '2.6.0');
   const api = A.create({});
   const fx = [...(await readFile(join(ROOT, 'business/assets/service/fixtures.js'), 'utf8')).matchAll(/^  api\.([A-Za-z0-9]+) = function/gm)].map((m) => m[1]);
   assert.deepEqual(fx.filter((k) => !(k in api)), [], 'every fixture operation has a real mapping');
@@ -1373,7 +1390,7 @@ test('public profile: only published visible fields, visible media and suppresse
 test('demo isolation: even with the real backend configured, the demo runs on fixtures in the tab and never reaches Supabase', async () => {
   const external = [];
   const { ctx, page, errors } = await open({
-    overrides: { '/business/assets/config.js': (t) => t.replace("backend: 'fixtures',\n    supabase: { url: '', anonKey: '' },", "backend: 'supabase',\n    supabase: { url: 'https://previewref.supabase.co', anonKey: 'anon-test-key' },") },
+    overrides: { '/business/assets/config.js': (t) => t.replace("devHosts: 'fixtures'", "devHosts: 'supabase'").replace(/url: 'https:\/\/[a-z]+\.supabase\.co', anonKey: '[^']+'/, "url: 'https://previewref.supabase.co', anonKey: 'anon-test-key'") },
     onRequest: async (route, url) => { if (/supabase\.co/.test(url.hostname)) { external.push(url.href); await route.abort(); return true; } return false; },
   });
   await page.goto(LIVE + '/business/app/?demo=1&as=owner');
