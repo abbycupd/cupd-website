@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://qptwehtgqjgxpsjtzdhf.supabase.co; connect-src 'self' https://qptwehtgqjgxpsjtzdhf.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<!-- Private: never index sign-in or dashboard pages, now or after launch. -->
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#F5F1E8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cupd. Business">
+<title>Sign in · Cupd. for cafés</title>
+<link rel="manifest" href="/business/manifest.webmanifest">
+<link rel="icon" href="/business/assets/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/business/assets/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/business/assets/app/app.css">
+<script src="/business/assets/config.js" defer></script>
+<script src="/business/assets/service/fixtures-seed.js" defer></script>
+<script src="/business/assets/service/fixtures.js" defer></script>
+<script src="/business/assets/vendor/supabase.js" defer></script>
+<script src="/business/assets/service/supabase-adapter.js" defer></script>
+<script src="/business/assets/next.js" defer></script>
+<script src="/business/assets/service/service.js" defer></script>
+<script src="/business/assets/pwa.js" defer></script>
+<script src="/business/assets/oauth-buttons.js" defer></script>
+<script src="/business/assets/app/login.js" defer></script>
+</head>
+<body class="lg-body">
+<main class="lg" id="main">
+  <div>
+    <a class="lg-brand" href="/cafes/">Cupd.<span class="muted"> for cafés</span></a>
+    <h1>Manage your café.</h1>
+    <p class="lg-lead">Sign in with your Cupd. account, the same one you use in the Cupd. app. Owners, Editors and Treats Staff all sign in here. There’s no separate business account.</p>
+    <p class="lg-lead">Not managing a café on Cupd. yet? <a href="/cafes/claim/">Claim yours</a>: it’s free. Or <a href="/cafes/demo/">try the demo</a> first, no sign-in needed.</p>
+  </div>
+  <form class="lg-form" id="lg-form" novalidate>
+    <h2>Your Cupd. account</h2>
+    <p class="lg-ok" id="lg-out" role="status" hidden>You’ve signed out.</p>
+    <p class="lg-err" id="lg-err" role="alert" hidden></p>
+    <div id="lg-oauth"></div>
+    <div class="fld"><label for="lg-email">Email</label><input type="email" id="lg-email" autocomplete="username" inputmode="email" required></div>
+    <div class="fld"><label for="lg-pw">Password</label><input type="password" id="lg-pw" autocomplete="current-password" required></div>
+    <button class="btn" type="submit" id="lg-go">Sign in</button>
+    <p class="note"><a href="/cafes/reset/">Forgotten your password?</a></p>
+    <p class="note">Signed up with Apple or Google in the app? Use the same button above and you’ll be in the same account.</p>
+    <p class="note">No Cupd. account? <a href="/cafes/claim/">Create one while you claim your café</a>. It’s the same account the Cupd. app uses.</p>
+    <div class="lg-demo" id="lg-demo" hidden></div>
+  </form>
+</main>
+</body>
+</html>

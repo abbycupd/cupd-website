@@ -40,6 +40,10 @@
           '<ul class="bl-locs">' + rows.map(function (x) {
             var c = x.cafe, s = x.st, st = STATE[s.state] || [s.state, ''], detail = '', action = '';
             if (s.confirming) { st = ['Confirming', 'status-warn']; detail = 'Payment received. Waiting for Stripe to confirm it…'; }
+            else if (s.state === 'pilot' || s.source === 'pilot') {
+              // Private pilot entitlement (treats_entitlements, source 'pilot'): no Stripe subscription, nothing to manage or pay.
+              st = ['Pilot', 'status-good']; detail = 'Private pilot. Treats is on for this café and no payment is taken.';
+            }
             else if (s.state === 'active') {
               detail = s.cancel_at_period_end ? 'Ends on ' + U.date(s.current_period_end) + '. It won’t renew. Customers can then redeem rewards they’ve earned for 30 days.' : 'Renews on ' + U.date(s.current_period_end) + ' · ' + price + (s.card ? ' · ' + s.card : '');
               action = '<button type="button" class="btn btn-ghost btn-sm" data-portal="' + U.esc(c.id) + '">Manage in Stripe</button>';

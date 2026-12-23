@@ -32,11 +32,14 @@
 
   function init() {
     if (new URLSearchParams(location.search).get('signed-out')) $('lg-out').hidden = false;
+    var oauthFailed = window.CupdOAuth && window.CupdOAuth.returnedWithError();
     if (S.mode === 'unavailable') {
       err('Cupd. Business isn’t open yet.');
       Array.prototype.forEach.call(document.querySelectorAll('#lg-form input, #lg-form button'), function (x) { x.disabled = true; });
       return;
     }
+    if (oauthFailed) err(S.message('oauth_failed'));
+    if (window.CupdOAuth) window.CupdOAuth.render($('lg-oauth'), null);
     S.ready().then(function () { return S.session(); }).then(function (s) {
       if (s.ok && s.user) S.me().then(function (me) { if (me.ok) land(me); });
     });

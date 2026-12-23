@@ -51,6 +51,11 @@
       { id: 'u-fern', email: 'fern@example.com', name: 'Dara Quinn', username: 'dara.demo', email_confirmed: true },
       { id: 'u-pour', email: 'pour@example.com', name: 'Lee Walsh', username: 'lee.demo', email_confirmed: true },
       { id: 'u-new', email: 'new@example.com', name: 'Robin Hale', username: 'robin.demo', email_confirmed: true },
+      /* Owners whose claims were approved before café management existed
+         (claimed in the app, v1). The backfill gives the clean case a café
+         to manage without claiming again (contract §6). */
+      { id: 'u-legacy', email: 'legacy@example.com', name: 'Morgan Reid', username: 'morgan.demo', email_confirmed: true },
+      { id: 'u-legacy2', email: 'casey@example.com', name: 'Casey Lynn', username: 'casey.demo', email_confirmed: true },
     ];
 
     /* One café = one business (contract v2 §4). Each business has exactly one
@@ -100,12 +105,6 @@
       { id: 'r-fern-coffee', business_id: 'b-fern', name: 'Free coffee', stamps_cost: 10, status: 'active' },
       { id: 'r-pour-pastry', business_id: 'b-pour', name: 'Any pastry', stamps_cost: 6, status: 'active' },
     ];
-    var brand = {
-      'b-cupd': { display_name: 'Cupd Café', logo: null, bg: '#1F2A24', fg: '#F5F1E8', label: '#C9B99A' },
-      'b-fern': { display_name: 'Little Fern', logo: null, bg: '#E7E1D2', fg: '#17261C', label: '#4F6B57' },
-      'b-pour': { display_name: 'North Pour', logo: null, bg: '#111111', fg: '#F5F1E8', label: '#A88A63' },
-    };
-
     /* customers: the shared demo customer plus fictional regulars */
     var customers = [{ id: 'c-jamie', display_name: 'Jamie (demo)', username: 'jamie.demo', member_number: 'CP-DEMO-0001', created_at: now - 300 * DAY }];
     for (var i = 1; i <= 150; i++) {
@@ -213,7 +212,7 @@
     var audit = [
       { id: 1, business_id: 'b-cupd', actor: 'u-owner', action: 'programme.saved', detail: 'Set 8 stamps for any drink; added "Slice of cake" at 6.', created_at: now - 30 * DAY },
       { id: 2, business_id: 'b-cupd', actor: 'u-owner', action: 'team.invited', detail: 'Invited n•••@example.com as Treats staff.', created_at: now - 2 * DAY },
-      { id: 3, business_id: 'b-cupd', actor: 'u-owner', action: 'brand.saved', detail: 'Updated colours.', created_at: now - 25 * DAY },
+      { id: 3, business_id: 'b-cupd', actor: 'u-owner', action: 'programme.saved', detail: 'Coffee card: 8 stamps, 2 rewards, active.', created_at: now - 25 * DAY },
     ];
     var auditId = 4;
     ledger.filter(function (e) { return e.type === 'reversal'; }).forEach(function (e) {
@@ -231,7 +230,7 @@
       testAccounts: users.map(function (u) { return u.id; }),
       password: PASSWORD,
       users: users, customers: customers, businesses: businesses, locations: locations, members: members, invitations: invitations,
-      programmes: programmes, rewards: rewards, brand: brand, cards: cards, ledger: ledger, nextEntry: nextEntry, nextCard: nextCard,
+      programmes: programmes, rewards: rewards, cards: cards, ledger: ledger, nextEntry: nextEntry, nextCard: nextCard,
       sessions: [], tokens: [], idempotency: {}, rate: {},
       audit: audit, nextAudit: auditId,
       subs: subs, checkouts: [],
@@ -240,8 +239,12 @@
         { id: 'claim-1', user_id: 'u-new', cafe_id: 'cafe-corner', cafe_name: 'Corner Cup', cafe_address: '9 Bridge Street, Exampletown', business_name: 'Corner Cup Ltd', business_email: 'hello@cornercup.example', note: '', status: 'pending', review_state: null, review_message: null, created_at: now - 1 * DAY },
         { id: 'claim-2', user_id: 'u-new', cafe_id: 'cafe-kiln', cafe_name: 'Kiln Coffee House', cafe_address: 'Unit 2, Old Pottery Yard, Sampleford', business_name: 'Kiln Coffee House', business_email: 'robin@gmail.example', note: '', status: 'pending', review_state: 'needs_info', review_message: 'Thanks, Robin. We couldn’t match this email to Kiln Coffee House. Could you resend the claim from an address on the café’s own website, or add a note with the café’s phone number so we can call you there?', created_at: now - 4 * DAY },
         { id: 'claim-0', user_id: 'u-owner', cafe_id: 'cafe-cupd', cafe_name: 'Cupd Café', cafe_address: '14 Market Street, Exampletown', business_name: 'Cupd Café', business_email: 'alex@cupdcafe.example', note: '', status: 'approved', review_state: null, review_message: null, created_at: now - 125 * DAY },
+        /* v1 claims made in the app and approved before café management. */
+        { id: 'claim-v1-a', user_id: 'u-legacy', cafe_id: 'cafe-tidewater', cafe_name: 'Tidewater Coffee', cafe_address: '3 Strand Road, Demoport', business_name: 'Tidewater Coffee', business_email: 'morgan@tidewater.example', note: '', status: 'approved', review_state: null, review_message: null, source: 'app_v1', created_at: now - 300 * DAY, reviewed_at: now - 298 * DAY },
+        { id: 'claim-v1-b', user_id: 'u-legacy2', cafe_id: 'cafe-small-hours', cafe_name: 'The Small Hours', cafe_address: '21 Abbey Lane, Sampleford', business_name: 'Small Hours Ltd', business_email: 'casey@smallhours.example', note: '', status: 'approved', review_state: null, review_message: null, source: 'app_v1', created_at: now - 280 * DAY, reviewed_at: now - 279 * DAY },
+        { id: 'claim-v1-c', user_id: 'u-new', cafe_id: 'cafe-small-hours', cafe_name: 'The Small Hours', cafe_address: '21 Abbey Lane, Sampleford', business_name: 'The Small Hours', business_email: 'robin@gmail.example', note: '', status: 'approved', review_state: null, review_message: null, source: 'app_v1', created_at: now - 200 * DAY, reviewed_at: now - 199 * DAY },
       ],
-      onboarding: {},
+      onboarding: {}, evidence: [], backfills: [],
     };
   }
 
@@ -317,8 +320,8 @@
       c('cafe-fern', 'Little Fern', '7 Mill Lane, Sampleford', true, 140, 8.8),
       c('cafe-pour', 'North Pour', '31 Harbour Row, Demoport', true, 37, 7.9),
       c('cafe-corner', 'Corner Cup', '9 Bridge Street, Exampletown', false, 44, 7.8),
-      c('cafe-tidewater', 'Tidewater Coffee', '3 Strand Road, Demoport', false, 88, 8.4),
-      c('cafe-small-hours', 'The Small Hours', '21 Abbey Lane, Sampleford', false, 51, 8.2),
+      Object.assign(c('cafe-tidewater', 'Tidewater Coffee', '3 Strand Road, Demoport', true, 88, 8.4), { owner_user_id: 'u-legacy' }),
+      Object.assign(c('cafe-small-hours', 'The Small Hours', '21 Abbey Lane, Sampleford', true, 51, 8.2), { owner_user_id: 'u-legacy2' }),
       c('cafe-lantern', 'Lantern Lane Café', '5 Lantern Lane, Exampletown', false, 19, 7.6),
       c('cafe-kiln', 'Kiln Coffee House', 'Unit 2, Old Pottery Yard, Sampleford', false, 72, 8.5),
       c('cafe-bramble', 'Bramble & Bean', '40 Main Street, Demoport', false, 33, 8.0),

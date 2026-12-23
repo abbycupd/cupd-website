@@ -19,6 +19,16 @@
         var done = items.filter(function (i) { return i.done; }).length;
         var h = '';
 
+        /* v2.6.0 notices ("<café> is verified" / "manage <café> on Cupd."):
+           "got it" dismisses on the server, so the app hides it too. */
+        var notices = ((ctx.me && ctx.me.notices) || []).filter(function (n) { return n.cafe_id === b.cafe_id; });
+        notices.forEach(function (n) {
+          var text = n.kind === 'management_access'
+            ? 'You can now manage ' + U.esc(b.name) + '’s free profile on Cupd. There’s nothing to claim again.'
+            : U.esc(b.name) + ' is verified. You can now manage its free profile, here and in the Cupd. app.';
+          h += '<div class="banner" data-notice="' + U.esc(n.notice_id) + '"><p><strong>' + text + '</strong></p><button type="button" class="btn btn-small btn-ghost" data-dismiss-notice="' + U.esc(n.notice_id) + '">got it</button></div>';
+        });
+
         if (st === 'past_due' && owner) h += '<div class="banner banner-bad"><p><strong>A Treats payment failed.</strong> Stamps keep working while Stripe retries. Update the card to avoid Treats ending. Your café profile isn’t affected.</p><a class="btn" href="/business/app/billing/">Review billing</a></div>';
         if (st === 'honour') h += '<div class="banner banner-wait"><p><strong>Treats has ended.</strong> Customers can still redeem rewards they’ve earned' + (ts && ts.honour_until ? ' until ' + U.esc(U.date(ts.honour_until)) : '') + ', but no new stamps can be added. Your café profile isn’t affected.</p>' + (owner ? '<a class="btn" href="/business/app/billing/">Restart Treats</a>' : '') + '</div>';
         if (st === 'paused' && owner) h += '<p class="note">Treats has ended at ' + U.esc(b.name) + '. Customers keep their stamps for 24 months if you start it again.</p>';
@@ -41,9 +51,9 @@
         }
         h += '<section class="blk" aria-labelledby="ov-n"><div class="blk-head"><h2 id="ov-n">Next steps</h2></div><div class="ov-cards">';
         h += card('Café profile', 'Story, photos, menu, coffee, hours and links. Saved changes are live straight away.', '/business/app/profile/', 'Edit your profile');
-        if (ctx.can('team.manage')) h += card('Team', 'Invite people by email: Owners, Editors for the profile, or Treats Staff for the scanner. Free.', '/business/app/staff/', 'Manage team');
+        if (ctx.can('team.manage')) h += card('Team', ctx.treatsOn ? 'Invite people by email: Owners, Editors for the profile, or Treats Staff for the scanner. Free.' : 'Invite people by email: another Owner, or Editors to help with the profile. Free.', '/business/app/staff/', 'Manage team');
         if (st === 'active' || st === 'past_due') h += card('Cupd. Treats is on', 'Stamp customers’ Treats Cards from any phone with a camera.', '/business/scan/', 'Open the scanner');
-        else if (ctx.can('billing.manage')) h += card(st === 'none' ? 'Add Cupd. Treats' : 'Restart Cupd. Treats', 'A digital stamp card for ' + U.esc(b.name) + ', ' + U.esc(U.treatsPrice()) + ' a month. Your profile stays free either way.', '/business/app/billing/', 'See Treats');
+        else if (ctx.treatsOn && ctx.can('billing.manage')) h += card(st === 'none' ? 'Add Cupd. Treats' : 'Restart Cupd. Treats', 'A digital stamp card for ' + U.esc(b.name) + ', ' + U.esc(U.treatsPrice()) + ' a month. Your profile stays free either way.', '/business/app/billing/', 'See Treats');
         h += '</div></section></div>';
 
         if (pr) {
@@ -54,6 +64,18 @@
         }
         h += '</div>';
         el.innerHTML = h;
+        U.$$('[data-dismiss-notice]', el).forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var id = btn.getAttribute('data-dismiss-notice');
+            U.busy(btn, true);
+            S.dismissNotice(id).then(function (res) {
+              if (!res.ok && res.code !== 'not_found') { U.busy(btn, false); U.toast(S.message(res.code)); return; }
+              var box = btn.closest('[data-notice]');
+              if (box) box.hidden = true;
+              if (ctx.me && ctx.me.notices) ctx.me.notices = ctx.me.notices.filter(function (x) { return x.notice_id !== id; });
+            });
+          });
+        });
         if (pr) P.paint(U.$('#ov-ph'));
         U.paint(el);
       });

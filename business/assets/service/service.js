@@ -29,7 +29,8 @@
 
   /* demo: the public demo, in this tab only (see fixtures.js). It never
      loads Supabase, so nothing can reach the real backend. */
-  var mode = window.CupdBizDemo ? 'demo' : cfg.backend === 'supabase' ? 'supabase' : (isDevHost() ? 'fixtures' : 'unavailable');
+  var wantSupabase = cfg.backend === 'supabase' && (!isDevHost() || cfg.devHosts === 'supabase');
+  var mode = window.CupdBizDemo ? 'demo' : wantSupabase ? 'supabase' : (isDevHost() ? 'fixtures' : 'unavailable');
   var backend = null, readyPromise;
   if (mode === 'fixtures' || mode === 'demo') {
     backend = window.CupdBizFixtures.api;
@@ -48,8 +49,12 @@
     email_not_confirmed: 'Confirm your email first. We sent a link when you signed up.',
     feature_unavailable: 'Café management isn’t switched on for this account yet.',
     not_configured: 'Café management isn’t open yet.',
+    not_available: 'That isn’t switched on for this café yet.',
+    oauth_failed: 'Sign in with Apple or Google didn’t finish. Try again, or use your email and password.',
     editor_limit: 'A café can have two Editors, counting open invitations. Remove an Editor or cancel an invitation first.',
+    owner_limit: 'A café can have up to three Owners, counting open invitations. Remove an Owner or cancel an invitation first.',
     network: 'You’re offline or the connection dropped. Nothing was saved. Try again.',
+    network_error: 'You’re offline or the connection dropped. Nothing was saved. Try again.',
     server_error: 'Something went wrong on our side. Nothing was saved. Try again.',
     forbidden: 'Your role doesn’t include this. An owner of the café can help.',
     not_found: 'We couldn’t find that.',
@@ -119,7 +124,7 @@
     last_owner: 'Every café needs at least one owner. Make someone else an owner first.',
     cannot_change_self: 'You can’t change your own role. Ask another owner.',
     invalid_or_expired: 'This invitation link has expired or was cancelled. Ask the café to send a new one.',
-    email_mismatch: 'This invitation was sent to a different email address. Sign in with that account, or ask the café to invite this one.',
+    email_mismatch: 'This invitation was sent to a different email address from the one on your Cupd. account.',
     email_unverified: 'Confirm your email address first, then open the invitation again.',
 
     /* Billing */
@@ -162,6 +167,14 @@
     claim_already_pending: 'You’ve already sent a claim for this café. We’ll email you when it’s been checked.',
     claim_already_approved: 'This café is already yours. Open it from My cafés.',
     claim_rate_limited: 'You’ve sent several claims today. Try again tomorrow.',
+    invalid_query: 'Search with 2 to 60 characters.',
+    invalid_username: 'Usernames are 3 to 20 characters: lowercase letters, numbers, dots and underscores.',
+    username_taken: 'That username is taken. Try another.',
+    claim_not_open: 'You can add evidence while a claim is being checked or when we’ve asked for more information.',
+    evidence_limit: 'You can add up to 5 files to a claim.',
+    evidence_invalid_mime: 'Evidence files need to be PDF, JPEG or PNG.',
+    evidence_too_large: 'Each evidence file can be up to 10 MB.',
+    upload_failed: 'The upload didn’t finish. Try again.',
   };
 
   function wrap(fn) {
@@ -186,16 +199,18 @@
     };
   }
 
-  var S = { mode: mode, isDevHost: isDevHost, message: function (code) { return MESSAGES[code] || MESSAGES.server_error; } };
-  ['signIn', 'signOut', 'session', 'me', 'features', 'scan', 'addStamps', 'redeem', 'reverse', 'ledger', 'recentActivity', 'auditEntries',
-    'stats', 'treatsSummary', 'customerHistory', 'programme', 'saveProgramme', 'saveBrand', 'joinCode', 'issuePracticeCode',
+  var S = { mode: mode, isDevHost: isDevHost, message: function (code) { return MESSAGES[code] || MESSAGES.server_error; },
+    /* a card reference as business_ledger takes it (v2.5.0), or null */
+    cardRef: function (v) { var s = String(v == null ? '' : v).trim().toUpperCase().replace(/^#/, ''); return /^[A-Z0-9]{6}$/.test(s) ? s : null; } };
+  ['signIn', 'signInWithProvider', 'signOut', 'session', 'me', 'features', 'dismissNotice', 'scan', 'addStamps', 'redeem', 'reverse', 'ledger', 'recentActivity', 'auditEntries',
+    'stats', 'treatsSummary', 'customerHistory', 'programme', 'saveProgramme', 'joinCode', 'issuePracticeCode',
     'resetPracticeCard', 'regenerateJoinCode', 'requestApproval', 'approvalStatus', 'completeApproval', 'setWalletApproval',
     'redemptionReports', 'teamList', 'inviteByEmail', 'resendInvitation', 'revokeInvitation', 'setMemberRole', 'removeMember',
     'invitationPreview', 'invitationAccept', 'invitationDecline', 'invitationAcceptMine', 'invitationDeclineMine', 'treatsPlan',
     'treatsStatus', 'treatsCheckout', 'checkoutSession', 'payCheckout', 'treatsPortal', 'portalSetCancel', 'portalUpdateCard',
     'profileGet', 'profileSave', 'profileHistory', 'mediaBegin', 'mediaUpload', 'mediaFinish', 'mediaUpdate', 'mediaRemove',
-    'cafePublicProfile', 'cafeInsights', 'cafeSearch', 'signUp', 'requestPasswordReset', 'updatePassword', 'submitClaim', 'myClaims',
-    'onboarding', 'saveOnboarding'].forEach(function (op) {
+    'cafePublicProfile', 'cafeInsights', 'cafeSearch', 'signUp', 'requestPasswordReset', 'updatePassword', 'changeEmail', 'submitClaim', 'myClaims',
+    'onboarding', 'saveOnboarding', 'isUsernameAvailable', 'claimEvidenceBegin', 'claimEvidenceUpload', 'claimEvidenceFinish', 'claimEvidenceList'].forEach(function (op) {
     S[op] = wrap(function () {
       var f = backend[op];
       return f ? f.apply(backend, arguments) : { ok: false, code: 'not_configured' };
@@ -212,7 +227,7 @@
   S.joinUrl = function (code) { return 'https://cupd.co.uk/j/' + code; };
   S.dev = mode === 'fixtures' || mode === 'demo' ? window.CupdBizFixtures.api.dev : null;
   S.demo = mode === 'demo';
-  S.exitDemo = function () { try { sessionStorage.removeItem('cupd-demo'); sessionStorage.removeItem('cupd-demo-db-v5'); sessionStorage.removeItem('cupd-biz-dev-session'); } catch (e) {} location.href = '/cafes/demo/'; };
+  S.exitDemo = function () { try { sessionStorage.removeItem('cupd-demo'); sessionStorage.removeItem('cupd-demo-db-v6'); sessionStorage.removeItem('cupd-biz-dev-session'); } catch (e) {} location.href = '/cafes/demo/'; };
   S.ready = function () { return readyPromise; };
 
   window.CupdBizService = S;

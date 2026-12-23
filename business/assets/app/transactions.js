@@ -15,13 +15,13 @@
       var full = ctx.can('activity.view_all'), auditOk = ctx.can('audit.view');
       var reportsOk = ctx.can('loyalty.reverse_any');
       var TABS = [['ledger', 'ledger']].concat(reportsOk ? [['reports', 'customer reports']] : [], auditOk ? [['audit', 'audit log']] : []);
-      var st = { type: '', period: full ? '7' : '1', search: '', cursor: null, rows: [] };
+      var st = { type: '', period: full ? '7' : '1', card_ref: '', cursor: null, rows: [] };
       var tab = 'ledger';
       el.innerHTML =
         (TABS.length > 1 ? '<div class="chips" role="tablist" aria-label="view">' + TABS.map(function (t, i) { return '<button type="button" class="chip" role="tab" data-tab="' + t[0] + '" aria-pressed="' + (i === 0) + '" aria-selected="' + (i === 0) + '">' + t[1] + (t[0] === 'reports' ? ' <span id="tx-rep-n"></span>' : '') + '</button>'; }).join('') + '</div>' :
           (full ? '' : '<p class="dev-note">Your stamps and rewards from the last 12 hours. You can undo your own entry within 15 minutes, for example a stamp added by mistake.</p>')) +
         '<div id="tx-ledger" class="blk">' +
-        '<div class="toolbar">' + (full ? '<label class="sr" for="tx-q">search</label><input class="search" id="tx-q" type="search" placeholder="card reference or entry #">' : '') +
+        '<div class="toolbar">' + (full ? '<label class="sr" for="tx-q">card reference</label><input class="search" id="tx-q" type="search" maxlength="7" autocomplete="off" spellcheck="false" placeholder="card reference, e.g. K7Q2MX" aria-describedby="tx-q-hint"><span class="hint" id="tx-q-hint" role="status"></span>' : '') +
         '<div class="chips" role="group" aria-label="type">' + TYPES.map(function (x) { return '<button type="button" class="chip" data-type="' + x[0] + '" aria-pressed="' + (x[0] === '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
         (full ? '<div class="chips" role="group" aria-label="period">' + PERIODS.map(function (x) { return '<button type="button" class="chip" data-per="' + x[0] + '" aria-pressed="' + (x[0] === st.period) + '">' + x[1] + '</button>'; }).join('') + '</div>' : '') +
         '</div><p class="muted" id="tx-count" aria-live="polite"></p>' +
@@ -33,7 +33,18 @@
       U.$$('[data-type]', el).forEach(function (c) { c.addEventListener('click', function () { press('[data-type]', c); st.type = c.getAttribute('data-type'); reload(); }); });
       U.$$('[data-per]', el).forEach(function (c) { c.addEventListener('click', function () { press('[data-per]', c); st.period = c.getAttribute('data-per'); reload(); }); });
       var q = U.$('#tx-q'), tm;
-      if (q) q.addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(function () { st.search = q.value.trim(); reload(); }, 220); });
+      /* contract v2.5.0: the ledger filters by card reference only, six
+         letters or digits (a leading # is fine). Anything else is not sent. */
+      if (q) q.addEventListener('input', function () {
+        clearTimeout(tm);
+        tm = setTimeout(function () {
+          var v = q.value.trim(), ref = S.cardRef(v), hint = U.$('#tx-q-hint');
+          if (v && !ref) { hint.textContent = 'A card reference is 6 letters or numbers.'; return; }
+          hint.textContent = '';
+          if (ref === st.card_ref) return;
+          st.card_ref = ref || ''; reload();
+        }, 220);
+      });
       U.$$('[data-tab]', el).forEach(function (c) {
         c.addEventListener('click', function () {
           tab = c.getAttribute('data-tab');
@@ -52,7 +63,7 @@
 
       function press(sel, c) { U.$$(sel, el).forEach(function (x) { x.setAttribute('aria-pressed', String(x === c)); }); }
       function filters() {
-        var f = { location_id: ctx.locationId, search: st.search, cursor: st.cursor, limit: 40 };
+        var f = { location_id: ctx.locationId, card_ref: st.card_ref || null, cursor: st.cursor, limit: 40 };
         if (st.type) f.types = [st.type];
         if (full) { var d = new Date(); d.setHours(0, 0, 0, 0); f.from = d.getTime() - (+st.period - 1) * 86400000; }
         return f;
@@ -82,7 +93,7 @@
       function row(e) {
         var what = e.type === 'reversal' ? 'reversed #' + e.reverses_entry_id + (e.reason ? ' · “' + e.reason + '”' : '') : U.entryText(e);
         return '<tr class="' + (e.reversed ? 'is-reversed' : '') + '"><td data-l="#" class="muted">' + e.id + '</td><td data-l="">' + U.esc(U.when(e.created_at)) + '</td>' +
-          '<td class="pri wide"><span class="ref">' + U.esc(e.card_ref) + '</span></td>' +
+          '<td class="pri wide"><span class="ref">' + U.esc(U.ref(e.card_ref)) + '</span></td>' +
           '<td class="wide"><span class="type type-' + e.type + '">' + U.esc(e.type === 'redeem' ? 'reward' : e.type) + '</span> ' + U.esc(what) + (e.source === 'wallet_pass' ? ' <span class="muted">· Treats Card' + (e.via === 'approval' ? ', approved on phone' : '') + '</span>' : '') + (e.reversed ? ' <span class="muted">(reversed)</span>' : '') + '</td>' +
           '<td class="num" data-l="balance">' + (e.balance_after == null ? '—' : e.balance_after) + '</td>' +
           '<td data-l="by">' + (e.staff ? '@' + U.esc(e.staff.username) : '—') + '</td><td data-l="at">' + U.esc(e.location.name) + '</td>' +
@@ -93,7 +104,7 @@
         var key = S.newKey();
         U.dialog({
           title: 'reverse entry #' + id,
-          html: '<p>Card ' + U.esc(e.card_ref) + ': ' + U.esc(U.entryText(e)) + ', ' + U.esc(U.when(e.created_at)) + '.</p>' +
+          html: '<p>Card ' + U.esc(U.ref(e.card_ref)) + ': ' + U.esc(U.entryText(e)) + ', ' + U.esc(U.when(e.created_at)) + '.</p>' +
             '<p class="muted">' + (e.type === 'stamp' ? 'This takes ' + U.plural(e.stamp_delta, 'stamp') + ' back off their card.' : e.stamp_delta == null ? 'This puts the stamps back on their card.' : 'This puts ' + U.plural(-e.stamp_delta, 'stamp') + ' back on their card.') + ' The original entry stays in the ledger, marked reversed.</p>' +
             '<div class="fld"><label for="rv-why">reason</label><input type="text" id="rv-why" maxlength="200" placeholder="e.g. stamped twice by mistake" autocomplete="off"><span class="err" id="rv-err" role="alert"></span></div>',
           buttons: [{ label: 'cancel', value: '', ghost: true }, { label: 'reverse entry', value: 'go', danger: true, validate: true }],
@@ -115,19 +126,21 @@
           })();
         });
       }
+      function hideReports() { var t = U.$('[data-tab="reports"]'); if (t) t.hidden = true; }
       function countReports() {
-        S.redemptionReports(b.id, 'open').then(function (r) { var n = U.$('#tx-rep-n'); if (n) n.textContent = r.ok && r.reports.length ? '(' + r.reports.length + ')' : ''; });
+        S.redemptionReports(b.id, 'open').then(function (r) { if (!r.ok && r.code === 'not_available') return hideReports(); var n = U.$('#tx-rep-n'); if (n) n.textContent = r.ok && r.reports.length ? '(' + r.reports.length + ')' : ''; });
       }
       function loadReports() {
         var box = U.$('#tx-reports');
         box.innerHTML = '<p class="loading">loading…</p>';
         S.redemptionReports(b.id, 'open').then(function (r) {
+          if (!r.ok && r.code === 'not_available') { hideReports(); box.innerHTML = ''; return; }
           if (!r.ok) return U.error(box, r);
           var n = U.$('#tx-rep-n'); if (n) n.textContent = r.reports.length ? '(' + r.reports.length + ')' : '';
           box.innerHTML = '<div class="blk-head"><h2>customer reports</h2><p>When a customer taps “not me?” on a reward redeemed from their Treats Card. Customers can’t reverse anything themselves: check it, and reverse the redemption here if it was a mistake.</p></div>' +
             '<div class="tbl-wrap"><table class="tbl tbl-stack"><thead><tr><th>reported</th><th>card</th><th>reward</th><th>redeemed</th><th>their note</th><th><span class="sr">actions</span></th></tr></thead><tbody>' +
             (r.reports.length ? r.reports.map(function (x) {
-              return '<tr><td data-l="">' + U.esc(U.when(x.reported_at)) + '</td><td class="pri"><span class="ref">' + U.esc(x.card_ref) + '</span></td><td data-l="reward">' + U.esc(x.reward_name) + ' <span class="muted">#' + x.entry_id + '</span></td>' +
+              return '<tr><td data-l="">' + U.esc(U.when(x.reported_at)) + '</td><td class="pri"><span class="ref">' + U.esc(U.ref(x.card_ref)) + '</span></td><td data-l="reward">' + U.esc(x.reward_name) + ' <span class="muted">#' + x.entry_id + '</span></td>' +
                 '<td data-l="redeemed">' + U.esc(U.when(x.redeemed_at)) + (x.location_name ? ' · ' + U.esc(x.location_name) : '') + (x.staff_username ? ' · ' + U.esc(x.staff_username) : '') + '</td>' +
                 '<td class="wide">' + (x.note ? '“' + U.esc(x.note) + '”' : '<span class="muted">no note</span>') + '</td>' +
                 '<td>' + (x.reversed ? '<span class="muted">reversed</span>' : '<button type="button" class="link-btn" data-rrev="' + x.entry_id + '" data-name="' + U.esc(x.card_ref) + '" data-reward="' + U.esc(x.reward_name) + '" data-at="' + U.esc(x.redeemed_at) + '">reverse redemption</button>') + '</td></tr>';
