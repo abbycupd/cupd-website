@@ -179,7 +179,7 @@
   function drawCardPreview() {
     var el = $('[data-td-cardprev]', td); if (!el) return;
     var p = D.prog;
-    el.innerHTML = P.card({ cafe: 'Cupd Café', stamps: Math.min(3, p.required), required: p.required, reward: p.reward || 'Reward', bg: '#111111', fg: '#F5F1E8' }) +
+    el.innerHTML = P.card({ cafe: 'Cupd Café', stamps: Math.min(3, p.required), required: p.required, reward: p.reward || 'Reward', bg: '#F5F1E8', fg: '#263A4C' }) +
       '<p class="td-cap">' + esc(p.terms || 'Any purchase') + ' · ' + p.perVisit + ' per visit · ' + (p.cooldown ? p.cooldown + ' min between scans · ' : '') + 'up to ' + p.cap + ' a day</p>';
     P.paint(el);
   }
@@ -235,7 +235,7 @@
         : cool && p.cooldown ? 'Stamped a moment ago. Next stamp allowed in ' + p.cooldown + ' minutes.' : '';
       if (!p.cooldown) cool = false;
       h += '<div class="td-who"><span class="td-avatar" aria-hidden="true">' + esc(c.name.charAt(0)) + '</span><div><b>' + esc(c.name) + '</b><small>card #' + c.ref + (c.fresh ? ' · joined today' : '') + '</small></div></div>' +
-        P.card({ cafe: 'Cupd Café', stamps: Math.min(c.stamps, p.required), required: p.required, reward: p.reward, bg: '#111111', fg: '#F5F1E8', justStamped: c.just }) +
+        P.card({ cafe: 'Cupd Café', stamps: Math.min(c.stamps, p.required), required: p.required, reward: p.reward, bg: '#F5F1E8', fg: '#263A4C', justStamped: c.just }) +
         '<div class="td-acts">' +
           (ready ? '<button class="btn" type="button" data-td-act="redeem">Redeem: ' + esc(p.reward) + '</button>'
                  : '<button class="btn" type="button" data-td-act="stamp"' + (limit || cool ? ' disabled' : '') + '>Add a stamp</button>') +

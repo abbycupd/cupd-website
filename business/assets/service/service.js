@@ -50,6 +50,9 @@
     feature_unavailable: 'Café management isn’t switched on for this account yet.',
     not_configured: 'Café management isn’t open yet.',
     not_available: 'That isn’t switched on for this café yet.',
+    invalid_design: 'Check the card design: one of the choices isn’t allowed.',
+    low_contrast: 'Those colours are too close together to read. Choose a lighter or darker colour.',
+    no_active_program: 'Save the programme first, then the card design.',
     oauth_failed: 'Sign in with Apple or Google didn’t finish. Try again, or use your email and password.',
     editor_limit: 'A café can have two Editors, counting open invitations. Remove an Editor or cancel an invitation first.',
     owner_limit: 'A café can have up to three Owners, counting open invitations. Remove an Owner or cancel an invitation first.',
@@ -94,7 +97,9 @@
     not_reversible: 'This entry can’t be reversed.',
     already_reversed: 'This entry has already been reversed.',
     too_old: 'This entry is too old to reverse from your account.',
-    cannot_scan_own_code: 'You can’t stamp your own card. Ask a colleague to scan it.',
+    cannot_scan_own_code: 'That’s your own code. Team members can’t stamp their own card; ask a customer to show theirs.',
+    cannot_scan_team_member: 'That code belongs to someone on this café’s team. Team members can’t collect stamps here; ask a customer to show theirs.',
+    staff_cannot_join: 'That code belongs to someone on this café’s team. Team members can’t collect stamps here; ask a customer to show theirs.',
     customer_not_enabled: 'This customer isn’t in the test group yet.',
     pass_revoked: 'That Wallet pass has been replaced. Ask the customer to open the Cupd. app.',
     pass_wrong_business: 'That pass can’t be used here.',
@@ -128,7 +133,10 @@
     email_unverified: 'Confirm your email address first, then open the invitation again.',
 
     /* Billing */
-    already_subscribed: 'Treats is already on for this café.',
+    already_subscribed: 'Treats is already on for this café. It can take a few minutes to show here; reload shortly.',
+    invalid_request: 'That didn’t go through. Reload the page and try again.',
+    billing_unavailable: 'Billing isn’t available right now. Nothing was charged. Try again later.',
+    no_subscription: 'There’s no subscription to manage for this café yet.',
     checkout_confirming: 'We’re still confirming the last payment for this café. Give it a moment.',
     session_closed: 'This checkout has finished. Start again from Billing.',
     card_declined: 'Your card was declined. Nothing was charged. Try another card.',
@@ -202,7 +210,7 @@
   var S = { mode: mode, isDevHost: isDevHost, message: function (code) { return MESSAGES[code] || MESSAGES.server_error; },
     /* a card reference as business_ledger takes it (v2.5.0), or null */
     cardRef: function (v) { var s = String(v == null ? '' : v).trim().toUpperCase().replace(/^#/, ''); return /^[A-Z0-9]{6}$/.test(s) ? s : null; } };
-  ['signIn', 'signInWithProvider', 'signOut', 'session', 'me', 'features', 'dismissNotice', 'scan', 'addStamps', 'redeem', 'reverse', 'ledger', 'recentActivity', 'auditEntries',
+  ['signIn', 'signInWithProvider', 'signOut', 'session', 'me', 'features', 'dismissNotice', 'scan', 'addStamps', 'redeem', 'reverse', 'ledger', 'recentActivity', 'myRecentActivity', 'saveCardDesign', 'auditEntries',
     'stats', 'treatsSummary', 'customerHistory', 'programme', 'saveProgramme', 'joinCode', 'issuePracticeCode',
     'resetPracticeCard', 'regenerateJoinCode', 'requestApproval', 'approvalStatus', 'completeApproval', 'setWalletApproval',
     'redemptionReports', 'teamList', 'inviteByEmail', 'resendInvitation', 'revokeInvitation', 'setMemberRole', 'removeMember',
@@ -229,6 +237,58 @@
   S.demo = mode === 'demo';
   S.exitDemo = function () { try { sessionStorage.removeItem('cupd-demo'); sessionStorage.removeItem('cupd-demo-db-v6'); sessionStorage.removeItem('cupd-biz-dev-session'); } catch (e) {} location.href = '/cafes/demo/'; };
   S.ready = function () { return readyPromise; };
+
+  /* ------------------------------------------------------------ sign out
+     One sign-out for the dashboard and the scanner. It ends the Supabase
+     session, forgets this account's cached choices in this browser, and
+     leaves with location.replace so the protected page isn't the one Back
+     returns to. Local test data (the fixtures db, the demo flag) and the
+     camera note are not account data and stay. */
+  var KEEP = ['cupd-biz-dev-db-v6', 'cupd-demo', 'cupd-demo-db-v6', 'cupd-biz-camera-ok'];
+  var OUT_KEY = 'cupd-biz-signed-out';
+  function accountKey(k) {
+    if (KEEP.indexOf(k) !== -1 || k === OUT_KEY) return false;
+    return /^cupd-biz-|^cupd-ins-|^cupd-treats-returned:|^cupd-preview-seen:|^cupd\.next$|^sb-/.test(k);
+  }
+  S.clearAccountData = function () {
+    [window.localStorage, window.sessionStorage].forEach(function (st) {
+      try { for (var i = st.length - 1; i >= 0; i--) { var k = st.key(i); if (k && accountKey(k)) st.removeItem(k); } } catch (e) {}
+    });
+  };
+  S.signedOutUrl = function () { return S.demo ? '/cafes/demo/' : '/business/login/?signed-out=1'; };
+  var leaving = false;
+  S.signOutAndLeave = function () {
+    if (leaving) return; leaving = true;
+    var done = false;
+    function leave() {
+      if (done) return; done = true;
+      S.clearAccountData();
+      try { localStorage.setItem(OUT_KEY, String(Date.now())); } catch (e) {}
+      /* blank the page first, so a back/forward cache copy shows nothing */
+      document.documentElement.classList.add('cupd-signed-out');
+      if (document.body) document.body.textContent = '';
+      location.replace(S.signedOutUrl());
+    }
+    /* never strand someone on a page if the network hangs */
+    setTimeout(leave, 5000);
+    Promise.resolve(S.signOut()).then(leave, leave);
+  };
+  /* For protected pages (dashboard, scanner): if Back/Forward restores the
+     page from the browser's cache, or another tab signs out, check the
+     session again and leave if it's gone. The page stays hidden until the
+     check passes. */
+  S.protectPage = function () {
+    function recheck() {
+      document.documentElement.classList.add('cupd-checking');
+      Promise.resolve(S.session()).then(function (s) {
+        if (s && s.ok && s.user) { document.documentElement.classList.remove('cupd-checking'); return; }
+        if (document.body) document.body.textContent = '';
+        location.replace(window.CupdNext ? window.CupdNext.loginUrl(location.pathname + location.search) : '/business/login/');
+      }, function () { document.documentElement.classList.remove('cupd-checking'); });
+    }
+    window.addEventListener('pageshow', function (e) { if (e.persisted) recheck(); });
+    window.addEventListener('storage', function (e) { if (e.key === OUT_KEY || (e.key && /^sb-.*auth-token$/.test(e.key) && !e.newValue) || e.key === 'cupd-biz-dev-session') recheck(); });
+  };
 
   window.CupdBizService = S;
 })();

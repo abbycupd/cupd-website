@@ -5,18 +5,22 @@
    ========================================================================== */
 
 :root {
-  --bg: #F5F1E8; --ink: #111111; --muted: #6E6A63; --line: #CFC9BE; --oat: #E9E3D8; --sand: #DCD3C4;
-  --crema: #A88A63; --cream-dim: #C7C1B7; --bad: #8A2B1E; --good: #3F6B47;
+  /* Dec 2026 palette: navy for actions, headers and contrast; cream page. */
+  --bg: #F5F1E8; --paper: #FBF9F4; --navy: #263A4C; --navy-deep: #1B2B39; --ink: var(--navy);
+  --muted: #5F6368; --line: #D3CDC1; --oat: #ECE6DA; --sand: #DCD3C4;
+  --crema: #A88A63; --cream-dim: #C9CFD6; --bad: #8A2B1E; --good: #3F6B47;
+  --mono: "Courier New", Courier, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --rail: 232px;
   --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Courier New", Courier, monospace; font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
 a { color: inherit; text-underline-offset: 3px; }
 button, input, select, textarea { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--crema); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; box-shadow: 0 0 0 4px var(--bg); }
 h1, h2, h3 { font-weight: 700; letter-spacing: -.05em; line-height: 1.05; margin: 0; }
 .muted { color: var(--muted); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -51,7 +55,7 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.05em; line-height: 1.05; margin
 .ap-tab-scan { background: var(--bg); color: var(--ink); }
 .ap-tab-scan b { color: var(--ink); }
 
-.ap-more { position: fixed; inset: 0; z-index: 30; background: rgba(17,17,17,.45); display: flex; align-items: flex-end; }
+.ap-more { position: fixed; inset: 0; z-index: 30; background: rgba(27,43,57,.5); display: flex; align-items: flex-end; }
 .ap-more-panel { width: 100%; background: var(--bg); border-top: 1px solid var(--ink); padding: 18px 18px calc(var(--bottom) + 18px); display: grid; }
 .ap-more-panel a, .ap-more-panel button { padding: 15px 2px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; text-decoration: none; font-size: 16px; cursor: pointer; }
 
@@ -637,3 +641,135 @@ dialog.drawer { margin: 0 0 0 auto; height: 100vh; max-height: none; width: min(
 .oa-btn { width: 100%; justify-content: center; }
 .oa-err { margin: 0; color: var(--bad, #8a1c1c); }
 .oa-or { margin: 4px 0 0; text-align: center; font-size: 13px; opacity: .7; }
+
+/* Treats card design editor (programme page, t-11) */
+.pg-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.pg-icon { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border: 1px solid var(--line); background: #fff; font-size: 11px; cursor: pointer; text-align: center; }
+.pg-icon input { position: absolute; opacity: 0; pointer-events: none; }
+.pg-icon svg { fill: var(--ink); }
+.pg-icon:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.pg-icon:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pg-col-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pg-col-row input[type="color"] { width: 44px; height: 40px; padding: 2px; border: 1px solid var(--line); background: #fff; }
+.pg-col-row input[type="text"] { width: 110px; font: inherit; font-size: 14px; padding: 9px 10px; border: 1px solid var(--line); background: #fff; text-transform: uppercase; }
+.fld.has-err .pg-col-row input[type="text"] { border-color: var(--bad); }
+.pg-sws { display: flex; flex-wrap: wrap; gap: 6px; }
+.pg-sw { width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(17,17,17,.25); padding: 0; cursor: pointer; }
+.pg-sw:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pg-contrast { margin: -4px 0 0; }
+.pg-pvstate { margin-bottom: 10px; }
+#pv-card { display: flex; justify-content: center; margin: 4px 0 12px; }
+
+/* ==========================================================================
+   Dec 2026 refresh: readability, mobile navigation, loading and empty
+   states, Treats status. Courier stays for titles, the brand and big
+   numbers; text, forms, tables and controls use the sans.
+   ========================================================================== */
+h1, h2, h3, .ap-brand, .ap-title, .kpi-v, .kpi b, .ap-group, .lock-k, .ap-dev, .ap-test, .ov-status-k, .ap-more-head h2, .pv-h, .empty-t { font-family: var(--mono); }
+h2, h3 { font-weight: 700; }
+.blk-head p, .note, .hint, .kpi-k, .kpi-d, .chart-sub, .tbl th { font-size: 13px; }
+.fld > label, .fld > .lbl { font-size: 13px; color: #4B5157; font-weight: 500; }
+.tbl { font-size: 14px; }
+.tbl th { color: #4B5157; }
+.btn { font-family: var(--sans); font-weight: 500; letter-spacing: 0; }
+.btn-small, .btn-sm { font-size: 13px; }
+.radios label { font-size: 14px; }
+
+/* Shell */
+.ap-rail { background: var(--paper); }
+.ap-rail-scan { background: var(--navy); }
+.ap-rail-scan:hover { background: var(--navy-deep); }
+.ap-rail-bill { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); background: var(--bg); text-decoration: none; font-size: 13px; }
+.ap-rail-bill:hover { border-color: var(--navy); }
+.ap-group { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; }
+.ap-tabs { background: var(--navy); }
+.ap-tab { font-size: 12px; min-height: 62px; color: var(--cream-dim); }
+.ap-tab b { display: block; height: 22px; color: currentColor; }
+.ap-tab b svg { display: block; }
+.ap-tab[aria-current="page"] { color: var(--bg); box-shadow: inset 0 3px 0 var(--crema); }
+.ap-tab-scan { background: var(--bg); color: var(--navy); font-weight: 600; }
+.ap-tab-scan b { color: var(--navy); }
+.ap-tab-scan[aria-current="page"] { color: var(--navy); }
+body.ap-locked { overflow: hidden; }
+.ap-more-panel { max-height: 86vh; overflow-y: auto; gap: 0; padding-top: 10px; border-radius: 14px 14px 0 0; box-shadow: 0 -20px 50px -20px rgba(27,43,57,.45); }
+.ap-more-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 0 10px; border-bottom: 1px solid var(--navy); margin-bottom: 6px; }
+.ap-more-head h2 { font-size: 20px; }
+.ap-more-head button { border: 1px solid var(--line) !important; padding: 8px 14px !important; font-size: 14px !important; min-height: 40px; }
+.ap-more-panel .ap-group { margin: 16px 0 0; }
+.ap-more-panel a[aria-current="page"] { font-weight: 700; }
+.ap-more-panel a[aria-current="page"]::after { content: " ●"; color: var(--crema); font-size: 10px; }
+.ap-more-foot { display: grid; margin-top: 14px; }
+@media (max-width: 979px) {
+  .ap-top { gap: 8px; padding-bottom: 10px; }
+  .ap-title { font-size: clamp(26px, 7vw, 38px); }
+  .ap-pick { min-height: 44px; font-size: 14px; }
+  .ap-content { gap: 28px; }
+}
+
+/* Loading: placeholder lines instead of a lone spinner */
+.skel { display: grid; gap: 12px; max-width: 760px; padding: 6px 0; }
+.skel span { display: block; height: 14px; border-radius: 3px; background: var(--oat); }
+.skel .skel-h { height: 26px; width: 45%; }
+.skel span:nth-child(3) { width: 82%; }
+.skel .skel-s { width: 60%; }
+.skel .skel-b { height: 120px; margin-top: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .skel span { background: linear-gradient(90deg, var(--oat) 0%, #F3EEE5 50%, var(--oat) 100%); background-size: 200% 100%; animation: skel 1.4s ease-in-out infinite; }
+}
+@keyframes skel { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.loading { font-size: 14px; }
+
+/* Empty and error states */
+.empty { text-align: left; display: grid; gap: 8px; padding: 24px; background: var(--paper); border: 1px dashed #BDB6A8; color: #4B5157; max-width: 760px; }
+.empty p { margin: 0; max-width: 62ch; }
+.empty-t { font-size: 18px; font-weight: 700; color: var(--ink); letter-spacing: -.03em; }
+.empty-a { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px !important; }
+.error-box { display: grid; gap: 10px; max-width: 760px; }
+.error-box p { margin: 0; }
+
+/* Banners */
+.banner-plain { background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-left: 3px solid var(--navy); }
+.banner-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 0 !important; }
+.banner .spin { width: 18px; height: 18px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; flex: none; }
+.banner-good .link-btn, .banner-wait .link-btn { color: var(--ink); }
+
+/* Overview: Treats and billing at a glance */
+.ov-status { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px 24px; padding: 16px 18px; background: var(--paper); border: 1px solid var(--line); border-left: 3px solid var(--navy); }
+.ov-status-info { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.ov-status-k { font-weight: 700; font-size: 15px; }
+.ov-status .status { font-size: 13px; font-weight: 600; }
+.ov-status-line { font-size: 14px; color: #4B5157; }
+.ov-status-act { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 600px) { .ov-status-act { width: 100%; } .ov-status-act .btn { flex: 1 1 0; } }
+
+/* Card editor: the preview first on phones and tablets, beside the form on laptops */
+@media (max-width: 1099px) {
+  #pg-form { order: 2; }
+  .split > .preview { order: 1; position: static; }
+  .split > .preview .pv-phone { max-width: 320px; }
+}
+/* Crema is an accent only: labels on it sit on a light latte tint with a
+   crema rule, so small text keeps at least 4.5:1. */
+.ap-demo { background: #E8DDCD; border-bottom: 2px solid var(--crema); color: var(--navy-deep); }
+.ap-dev, .ap-test { background: #E8DDCD; color: var(--navy-deep); box-shadow: inset 3px 0 0 var(--crema); font-size: 11px; }
+
+/* Sign out (Dec 2026): a real button in the rail and the phone Menu, and
+   pages stay hidden while a restored page re-checks the session. */
+html.cupd-checking body, html.cupd-signed-out body { visibility: hidden; }
+.ap-rail-foot .ap-signout { display: inline-flex; align-items: center; gap: 8px; justify-self: start; margin-top: 10px; padding: 8px 12px; min-height: 40px; text-decoration: none; font-size: 13px; text-align: left; border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
+.ap-signout:hover, .ap-signout:focus-visible { border-color: var(--navy); }
+.ap-signout:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.ap-signout[disabled] { opacity: .7; cursor: progress; }
+.ap-more-foot { gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ap-more-who { margin: 0; font-size: 14px; color: var(--ink-soft, var(--ink)); }
+.ap-more-foot .ap-signout { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; font-size: 15px; padding: 12px; border: 1px solid var(--navy); background: var(--paper); color: var(--ink); text-align: center; }
+@media (min-width: 980px) {
+  /* the rail scrolls on short screens; who you are and Sign out stay pinned at its foot */
+  .ap-rail { overflow-y: auto; }
+  .ap-rail-foot { position: sticky; bottom: -26px; margin-bottom: -26px; padding: 14px 0 22px; background: var(--paper); border-top: 1px solid var(--line); }
+}
+
+/* Treats card v2: the ready seal breathes gently (spec v2 §11), never under reduced motion. */
+@keyframes tc-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+.tc-seal { animation: tc-breathe 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .tc-seal { animation: none; } }

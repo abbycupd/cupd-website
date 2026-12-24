@@ -140,9 +140,19 @@
     return h;
   }
 
-  /* A Cupd. Treats card in the app. */
+  /* A Cupd. Treats card in the app. Where the page loads the card renderer
+     (business/assets/app/treats-card.js + vendor/mdi-card-icons.js), paint()
+     swaps this for the card drawn to card-design-spec v1, exactly as the app
+     and the dashboard preview draw it. The markup below is the fallback.
+     c.bg / c.fg are the card and stamp (accent) colours. */
   function card(c) {
     var req = c.required || 8, n = Math.min(c.stamps || 0, req);
+    var spec = { cafeName: c.cafe, programmeName: c.programme || 'Cupd. Treats', stampsRequired: req, balance: n,
+      rewards: [{ name: c.reward, stamps_cost: req }], width: c.width || 320, fresh: !!c.justStamped,
+      design: { card_colour: c.bg || '#F5F1E8', accent_colour: c.fg || '#263A4C', stamp_icon: c.icon || 'cup', reward_text: c.rewardText || null } };
+    return '<div class="tc-mount" data-tcard="' + esc(JSON.stringify(spec)) + '">' + fallbackCard(c, req, n) + '</div>';
+  }
+  function fallbackCard(c, req, n) {
     var dots = '';
     for (var i = 0; i < req; i++) dots += '<span class="tc-dot' + (i < n ? ' is-on' : '') + (i === n - 1 && c.justStamped ? ' is-new' : '') + '"></span>';
     var ready = n >= req;
@@ -162,8 +172,22 @@
       '<div class="wp-code">' + (window.CupdQR ? window.CupdQR.svg('CUPD:DEMO:PASS:' + (c.member || 'jamie'), { margin: 1, alt: 'Demo pass code' }) : '') + '<small>Demo pass · not a real code</small></div></div>';
   }
 
-  /* Apply data-bg / data-fg colours through the CSSOM (CSP-safe). */
+  /* Apply data-bg / data-fg colours through the CSSOM (CSP-safe), and draw
+     spec cards where the renderer is loaded. */
   function paint(root) {
+    if (window.CupdTreatsCard && window.CupdCardIcons) {
+      Array.prototype.forEach.call((root || document).querySelectorAll('[data-tcard]'), function (el) {
+        var o; try { o = JSON.parse(el.getAttribute('data-tcard')); } catch (e) { return; }
+        el.removeAttribute('data-tcard');
+        var w = el.clientWidth || (el.parentNode && el.parentNode.clientWidth) || o.width;
+        o.width = Math.max(240, Math.min(o.width, w));
+        var cardEl = window.CupdTreatsCard.render(o);
+        if (o.fresh) { var on = cardEl.querySelectorAll('.tc-stamp.is-on'); if (on.length) on[on.length - 1].classList.add('tc-new'); }
+        el.textContent = '';
+        el.appendChild(cardEl);
+        el.classList.add('is-drawn');
+      });
+    }
     Array.prototype.forEach.call((root || document).querySelectorAll('[data-bg]'), function (el) {
       var bg = el.getAttribute('data-bg'), fg = el.getAttribute('data-fg');
       if (/^#[0-9a-f]{6}$/i.test(bg)) el.style.backgroundColor = bg;

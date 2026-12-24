@@ -113,6 +113,14 @@
           p_types: f.types ? f.types.map(function (t) { return TYPE_IN[t] || t; }) : null, p_staff_user_id: f.staff_user_id || null,
           p_card_ref: cardRef(f.card_ref), p_include_practice: !!f.include_practice, p_limit: Math.min(f.limit || 50, 100), p_before_id: f.cursor || null }; },
       out: function (d) { return { ok: true, entries: (d.entries || []).map(entry), total: null, next_cursor: d.next_before_id || null }; } },
+    /* t-11: a member's own entries from the last 7 days (no activity.view_all needed). */
+    myRecentActivity: { fn: 'business_my_recent_activity',
+      args: function (b, limit) { return { p_business_id: b, p_limit: Math.min(limit || 20, 100) }; },
+      out: function (d) { return { ok: true, entries: (d.entries || []).map(entry), total: null, next_cursor: null }; } },
+    /* t-11 card design (spec v1). The server validates and returns the resolved design. */
+    saveCardDesign: { fn: 'loyalty_save_card_design',
+      args: function (b, design) { return { p_business_id: b, p_design: design }; },
+      out: function (d) { return { ok: true, design: d.design || null }; } },
     recentActivity: { fn: 'business_ledger',
       args: function (b, limit) { return { p_business_id: b, p_limit: limit || 8 }; },
       out: function (d) { return { ok: true, entries: (d.entries || []).map(entry) }; } },
@@ -356,13 +364,14 @@
         if (!r.ok) return r;
         var d = r.data || {}; if (d.ok === false) return d;
         setupCache[b] = d;
-        return { ok: true, program: d.program || null, locations: d.locations || [] };
+        return { ok: true, program: d.program || null, locations: d.locations || [], design_icons: d.design_icons || null };
       });
     }
     api.programme = function (b) {
       if (!ready()) return off();
-      /* D8: card branding is retired. The card shows the cafe name and the
-         logo from cafe_profile_get media; a failed profile read means no logo. */
+      /* t-11 reverses D8: the card has a design (colours, icon, wording).
+         The logo is still the café profile's: locations[].logo_url from
+         t-11, else the profile media; a failed profile read means no logo. */
       var m = ((meCache || {}).memberships || []).filter(function (y) { return y.business_id === b; })[0];
       var prof = m && m.cafe_id ? rpc('cafe_profile_get', { p_cafe_id: m.cafe_id }) : Promise.resolve({ ok: false });
       return Promise.all([setup(b), prof, api.treatsStatus(b)]).then(function (x) {
@@ -371,10 +380,14 @@
         var p = r.program, pd = pr.ok && pr.data ? pr.data : {};
         var lg = (pd.media || []).map(function (y) { return media(y, pd.content_status); })
           .filter(function (y) { return y.kind === 'logo' && y.content_status === 'visible' && y.url; })[0];
+        var loc = (r.locations || [])[0] || {};
+        if (loc.logo_url) lg = { url: loc.logo_url };
         return { ok: true,
           programme: p ? { id: p.program_id, name: p.name, stamps_required: p.stamps_required, max_stamps_per_visit: p.max_stamps_per_visit,
             cooldown_minutes: p.stamp_cooldown_minutes, daily_cap: p.daily_stamp_cap, status: p.status, terms: p.terms || '', eligible_purchases: p.eligible_purchases || '',
-            wallet_approval: typeof p.wallet_approval_enabled === 'boolean' ? p.wallet_approval_enabled : undefined } : null,
+            wallet_approval: typeof p.wallet_approval_enabled === 'boolean' ? p.wallet_approval_enabled : undefined,
+            design: p.design || null } : null,
+          design_icons: r.design_icons,
           rewards: p ? (p.rewards || []).filter(function (w) { return w.status !== 'archived'; }).map(function (w) { return { id: w.reward_id, name: w.name, stamps_cost: w.stamps_cost }; }) : [],
           logo: lg ? lg.url : null,
           can_edit: true, treats_state: ts && ts.ok ? ts.state : 'none' };
@@ -489,7 +502,16 @@
         return r.error ? { ok: false, code: /rate/i.test(r.error.message || '') ? 'rate_limited' : 'server_error' } : { ok: true };
       }, function () { return { ok: false, code: 'network_error' }; });
     };
-    api.signOut = function () { meCache = null; return ready() ? client.auth.signOut().then(function () { return { ok: true }; }) : { ok: true }; };
+    /* Ends the session on Supabase (all of this account's refresh tokens).
+       If that call fails (offline, server error), supabase-js keeps the
+       stored session, so fall back to a local sign-out, which always
+       removes it from this browser. */
+    api.signOut = function () {
+      meCache = null;
+      if (!ready()) return { ok: true };
+      function local() { return client.auth.signOut({ scope: 'local' }).then(function () { return { ok: true, local: true }; }, function () { return { ok: true, local: true }; }); }
+      return client.auth.signOut().then(function (r) { return r && r.error ? local() : { ok: true }; }, local);
+    };
     api.session = function () {
       if (!ready()) return { ok: true, user: null };
       return client.auth.getSession().then(function (r) { var u = r.data.session && r.data.session.user; return { ok: true, user: u ? { id: u.id, email: u.email } : null }; });

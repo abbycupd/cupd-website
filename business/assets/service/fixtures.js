@@ -679,18 +679,31 @@
       }) });
   };
 
+  /* business_my_recent_activity (t-11): my own entries, last 7 days. */
+  api.myRecentActivity = function (businessId, limit) {
+    var g = guard(); if (g.error) return g.error;
+    if (!membership(g.user, businessId)) return fail('forbidden');
+    var since = Date.now() - 7 * 864e5;
+    var r = api.ledger(businessId, { limit: 100, staff_user_id: g.user.id });
+    if (!r.ok) return r;
+    return ok({ entries: r.entries.filter(function (e) { return e.staff && e.staff.id === g.user.id && Date.parse(e.created_at) >= since; }).slice(0, limit || 20), total: null, next_cursor: null });
+  };
   api.recentActivity = function (businessId, limit) {
     var r = api.ledger(businessId, { limit: limit || 8 });
     return r.ok ? ok({ entries: r.entries }) : r;
   };
 
-  /* programme: loyalty_save_program / loyalty_save_reward. Card branding is
-     retired (D8): the logo comes from the cafe profile media. */
+  /* programme: loyalty_save_program / loyalty_save_reward. The card design
+     (t-11, spec v1) is saved separately; the logo comes from the profile. */
+  var DESIGN_ICONS = ['cup', 'takeaway', 'bean', 'heart', 'star', 'leaf', 'cookie', 'cupcake', 'flower'];
+  var DEFAULT_DESIGN = { version: 1, stamp_icon: 'cup', card_colour: '#F5F1E8', accent_colour: '#111111', text_colour: '#111111', reward_text: null, show_logo: true };
   api.programme = function (businessId) {
     var g = guard(); if (g.error) return g.error;
     var m = membership(g.user, businessId);
     if (!can(m, 'loyalty.configure')) return fail('forbidden');
-    return ok({ programme: JSON.parse(JSON.stringify(db.programmes[businessId] || null)),
+    var prog = JSON.parse(JSON.stringify(db.programmes[businessId] || null));
+    if (prog) prog.design = prog.design || JSON.parse(JSON.stringify(DEFAULT_DESIGN));
+    return ok({ programme: prog, design_icons: DESIGN_ICONS.slice(),
       rewards: db.rewards.filter(function (r) { return r.business_id === businessId && r.status === 'active'; }).sort(function (a, b) { return a.stamps_cost - b.stamps_cost; }),
       logo: programmeLogo(businessId),
       locations: db.locations.filter(function (l) { return l.business_id === businessId; }).map(function (l) { return { id: l.id, name: l.name, entitled: entitled(l.id) }; }),
@@ -718,7 +731,7 @@
     }
     var prev = db.programmes[businessId] || { id: uid('p') };
     db.programmes[businessId] = { id: prev.id, name: name, stamps_required: p.stamps_required, max_stamps_per_visit: p.max_stamps_per_visit, cooldown_minutes: p.cooldown_minutes,
-      daily_cap: p.daily_cap, status: p.status, eligible_purchases: (p.eligible_purchases || '').trim(), terms: (p.terms || '').trim(), wallet_approval: !!prev.wallet_approval, updated_at: now() };
+      daily_cap: p.daily_cap, status: p.status, eligible_purchases: (p.eligible_purchases || '').trim(), terms: (p.terms || '').trim(), wallet_approval: !!prev.wallet_approval, design: prev.design || null, updated_at: now() };
     // rewards: archive those not kept, update or add the rest (balances never change)
     var keep = {};
     rewards.forEach(function (r) {
@@ -729,6 +742,23 @@
     db.rewards.forEach(function (r) { if (r.business_id === businessId && !keep[r.id]) r.status = 'archived'; });
     audit(businessId, g.user, 'programme.saved', name + ': ' + p.stamps_required + ' stamps, ' + rewards.length + (rewards.length === 1 ? ' reward' : ' rewards') + ', ' + p.status + '.');
     return ok();
+  };
+  /* loyalty_save_card_design (t-11). Same refusals as the server; the
+     colour rules come from treats-card.js, loaded on the page that saves. */
+  api.saveCardDesign = function (businessId, design) {
+    var g = guard(); if (g.error) return g.error;
+    var m = membership(g.user, businessId);
+    if (!can(m, 'loyalty.configure')) return fail('forbidden');
+    var p = db.programmes[businessId];
+    if (!p || p.status !== 'active') return fail('no_active_program');
+    var TC = window.CupdTreatsCard;
+    if (!TC || !design || typeof design !== 'object') return fail('invalid_design', { field: 'design' });
+    if (typeof design.show_logo !== 'undefined' && typeof design.show_logo !== 'boolean') return fail('invalid_design', { field: 'show_logo' });
+    var c = TC.check(design);
+    if (!c.ok) { var extra = { field: c.field }; if (c.contrast != null) { extra.contrast = c.contrast; extra.minimum = c.minimum; } return fail(c.code, extra); }
+    p.design = TC.resolve(design);
+    audit(businessId, g.user, 'programme.design', 'Card design: ' + p.design.stamp_icon + ', ' + p.design.card_colour + ' / ' + p.design.accent_colour + '.');
+    return ok({ design: JSON.parse(JSON.stringify(p.design)) });
   };
   function programmeLogo(businessId) {
     var l = db.locations.filter(function (x) { return x.business_id === businessId && x.cafe_id; })[0];
@@ -925,8 +955,15 @@
     var t = treats(businessId);
     if (!can(m, 'billing.view')) return ok({ state: t.state });
     var open = db.checkouts.filter(function (c) { return c.business_id === businessId && c.status === 'complete' && !c.applied; })[0];
-    return ok({ state: t.state, current_period_end: t.current_period_end || null, cancel_at_period_end: !!t.cancel_at_period_end, treats_end: t.treats_end || null, honour_until: t.honour_until || null,
-      confirming: !!open, card: t.sub ? (db.cardOnFile || {})[businessId] || 'Visa ending 4242 (test)' : null });
+    if ((db.pilot || {})[businessId] && t.state !== 'none') return ok({ state: t.state, source: 'pilot', current_period_end: null, cancel_at_period_end: false, treats_end: null, honour_until: null, confirming: false, card: null });
+    /* As t-12: confirming = a completed Checkout no webhook has confirmed yet
+       (30 minutes); checkout_pending = an open session started in the last
+       70 minutes. Neither means "unpaid": only the webhook knows. */
+    var live = t.state === 'active' || t.state === 'past_due';
+    var pending = !live && db.checkouts.some(function (c) { return c.business_id === businessId && c.status === 'open' && c.created_at > now() - 70 * MIN && c.expires_at > now(); });
+    return ok({ state: t.state, source: t.sub ? 'stripe' : null, current_period_end: t.current_period_end || null, cancel_at_period_end: !!t.cancel_at_period_end, treats_end: t.treats_end || null, honour_until: t.honour_until || null,
+      confirming: !live && !!open && open.completed_at > now() - 30 * MIN, checkout_pending: pending, billing_available: true,
+      card: t.sub ? (db.cardOnFile || {})[businessId] || 'Visa ending 4242 (test)' : null });
   };
   /* treats-checkout Edge Function */
   api.treatsCheckout = function (businessId) {
@@ -966,7 +1003,9 @@
     if (digits === '4000000000000002') return fail('card_declined');
     if (digits === '4000000000009995') return fail('insufficient_funds');
     if (digits !== '4242424242424242') return fail('test_card_only');
-    c.status = 'complete'; c.webhook_at = now() + 3500;
+    /* Preview tool "webhook delayed": the payment succeeds but no webhook
+       arrives until "deliver the webhook" (the first sandbox payment). */
+    c.status = 'complete'; c.completed_at = now(); c.webhook_at = db.webhookDelayed ? now() + 3650 * 24 * 60 * MIN : now() + 3500;
     return ok({ redirect: returnUrl('checkout=success', c.business_id) });
   };
   /* treats-portal Edge Function */
@@ -1479,6 +1518,16 @@
       s.status = 'active'; s.cancel_at_period_end = false; s.ended_at = null; s.was_past_due = false; s.current_period_end = iso(now() + 30 * 24 * 60 * MIN);
       return push();
     },
+    delayWebhooks: function (on) { db.webhookDelayed = on !== false; return push(); },
+    deliverWebhook: function (businessId) {
+      db.checkouts.forEach(function (c) { if (c.business_id === businessId && c.status === 'complete' && !c.applied) c.webhook_at = now(); });
+      db.webhookDelayed = false;
+      settleCheckouts();
+      return push();
+    },
+    webhookDelayed: function () { return !!db.webhookDelayed; },
+    /* A private-pilot entitlement (treats_entitlements.source 'pilot'): no Stripe subscription. */
+    setPilot: function (businessId, on) { db.pilot = db.pilot || {}; db.pilot[businessId] = on !== false; return push(); },
     setPastDue: function (businessId) {
       var s = db.subs[businessId]; if (!s) return push();
       s.status = 'past_due'; s.was_past_due = true;

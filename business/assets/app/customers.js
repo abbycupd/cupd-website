@@ -15,6 +15,13 @@
         var BAND = { '0-24': 'Just started', '25-49': 'A quarter of the way', '50-74': 'Halfway', '75-99': 'Nearly there', '100': 'Reward ready' };
         var bands = (r.progress_bands || []).map(function (x) { return { label: BAND[x.band] || x.band, count: x.cards || 0 }; });
         var total = bands.reduce(function (a, x) { return a + x.count; }, 0) || 1;
+        if (!r.members_total) {
+          el.innerHTML = U.empty('No members yet',
+            'Customers in the Treats pilot join ' + U.esc(b.name) + '’s card from your café page. Their first stamp makes them a member, and the totals start here.',
+            '<p class="empty-a"><a class="btn" href="/business/scan/">Open the scanner</a> <a class="btn btn-ghost" href="/business/app/programme/">Check your Treats card</a></p>') +
+            '<p class="note">Cupd. shows you totals and card references, never a list of customers’ names or contact details.</p>';
+          return;
+        }
         el.innerHTML =
           '<section class="blk"><div class="blk-head"><h2>Last 28 days</h2><p>' + U.esc(b.name) + '</p></div><div class="kpis">' +
             kpi('Members', U.num(r.members_total), U.num(r.new_members) + ' joined in the last 28 days') +

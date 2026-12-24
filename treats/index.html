@@ -7,12 +7,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://qptwehtgqjgxpsjtzdhf.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
 
-  <title>Cupd. Treats | Your usual, rewarded.</title>
+  <title>Cupd. Treats for cafés | Digital loyalty for independents</title>
 
-  <meta
-    name="description"
-    content="One loyalty card for the independent cafés you love. Collect stamps on your usual, unlock a treat and redeem it in the Cupd. app. Register for early access."
-  >
+  <meta name="description" content="Cupd. Treats is the digital stamp card for independent cafés: your design, scanned at the counter by your team, collected in the Cupd. app. £19.99 a month per café. Now in a private pilot.">
 
   <link rel="canonical" href="https://cupd.co.uk/treats/">
   <meta name="theme-color" content="#F5F1E8">
@@ -22,16 +19,16 @@
   <meta property="og:site_name" content="Cupd.">
   <meta property="og:locale" content="en_GB">
   <meta property="og:url" content="https://cupd.co.uk/treats/">
-  <meta property="og:title" content="Cupd. Treats: your usual, rewarded.">
-  <meta property="og:description" content="One loyalty card for the independent cafés you love. Register for early access.">
+  <meta property="og:title" content="Cupd. Treats: digital loyalty for independent cafés">
+  <meta property="og:description" content="Your own stamp card, scanned at the counter and collected in the Cupd. app. £19.99 a month per café. Now in a private pilot.">
   <meta property="og:image" content="https://cupd.co.uk/images/treats-og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Cupd. Treats. Good taste has its perks. A Cupd. Treats Card with six of eight stamps collected.">
 
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Cupd. Treats: your usual, rewarded.">
-  <meta name="twitter:description" content="One loyalty card for the independent cafés you love. Register for early access.">
+  <meta name="twitter:title" content="Cupd. Treats: digital loyalty for independent cafés">
+  <meta name="twitter:description" content="Your own stamp card, scanned at the counter and collected in the Cupd. app. £19.99 a month per café. Now in a private pilot.">
   <meta name="twitter:image" content="https://cupd.co.uk/images/treats-og.png">
   <meta name="twitter:image:alt" content="Cupd. Treats. Good taste has its perks. A Cupd. Treats Card with six of eight stamps collected.">
 
@@ -41,6 +38,7 @@
   <link rel="stylesheet" href="/cafes/assets/preview.css">
   <link rel="stylesheet" href="/cafes/assets/demo.css">
   <link rel="stylesheet" href="/treats/early-access.css">
+  <link rel="stylesheet" href="/treats/sales.css">
   <script src="/treats/waitlist-config.js" defer></script>
   <script src="/treats/early-access-config.js" defer></script>
   <script src="/treats/waitlist.js" defer></script>
@@ -49,171 +47,171 @@
   <script src="/site.js" defer></script>
   <script src="/business/assets/vendor/qrcode.js" defer></script>
   <script src="/business/assets/qr.js" defer></script>
+  <script src="/business/assets/vendor/mdi-card-icons.js" defer></script>
+  <script src="/business/assets/app/treats-card.js" defer></script>
   <script src="/cafes/assets/preview.js" defer></script>
   <script src="/cafes/assets/cafes.js" defer></script>
   <script src="/treats/treats-page.js" defer></script>
+  <script src="/treats/sales-config.js" defer></script>
+  <script src="/treats/treats-sales.js" defer></script>
 </head>
-
-
 <body>
-
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap site-header-inner">
       <a class="brand" href="/" aria-label="Cupd. home">Cupd.</a>
       <nav class="site-nav" aria-label="Main navigation">
         <a href="/#how">The app</a>
-        <a href="/#map">Coffee map</a>
         <a href="/treats/" aria-current="page">Treats</a>
         <a href="/cafes/">For cafés</a>
         <a href="/journal/">Journal</a>
+        <a class="nav-signin" href="/business/login/">Business sign in</a>
       </nav>
-      <a class="btn btn-small header-cta" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download <span class="arrow" aria-hidden="true">↗</span></a>
+      <a class="btn btn-small header-cta" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download<span class="cta-extra"> Cupd.</span> <span class="arrow" aria-hidden="true">↗</span></a>
       <details class="menu">
         <summary><span class="menu-icon" aria-hidden="true"></span> Menu</summary>
         <nav class="menu-panel" aria-label="Mobile navigation">
           <a href="/#how">The app</a>
-          <a href="/#map">Coffee map</a>
           <a href="/treats/" aria-current="page">Treats</a>
           <a href="/cafes/">For cafés</a>
           <a href="/journal/">Journal</a>
-          <a class="btn" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download on the App Store</a>
+          <a class="nav-signin" href="/business/login/">Business sign in</a>
+          <a class="btn" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download Cupd. on the App Store <span class="arrow" aria-hidden="true">↗</span></a>
+          <p class="menu-note">iPhone now. Android coming soon.</p>
         </nav>
       </details>
     </div>
   </header>
-  <div class="wrap">
 
+  <div class="wrap">
     <main id="main">
 
-    <!-- HERO + CUSTOMER EARLY ACCESS (consumer sign-ups; separate from the café list below) -->
-
-    <div class="ea-hero">
-
-      <div class="ea-copy">
-        <p class="eyebrow">Cupd. Treats · early access</p>
-        <h1 class="ea-title">Your usual,<br>rewarded.</h1>
-        <p class="lead ea-lead">One loyalty card for the independent cafés you already love. Collect stamps on your usual order, unlock a treat, and redeem it at the counter.</p>
-        <p class="ea-meta">Free in the Cupd. app · coming soon</p>
-
-        <section class="ea-panel" id="early-access" aria-labelledby="ea-form-title">
-          <h2 class="ea-panel-title" id="ea-form-title">Get early access</h2>
-          <p class="ea-panel-sub">Be first to hear when Treats reaches cafés near you.</p>
-
-          <form class="tw-form ea-form" id="ea-form" novalidate hidden>
-            <div class="tw-summary" id="ea-summary" role="alert" tabindex="-1" hidden></div>
-
-            <div class="tw-field">
-              <label for="ea-email">Email address</label>
-              <input id="ea-email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="254" required aria-describedby="ea-email-err">
-              <p class="tw-err" id="ea-email-err" hidden></p>
-            </div>
-
-            <div class="tw-row">
-              <div class="tw-field">
-                <label for="ea-town">Town or city <span class="tw-opt">(optional)</span></label>
-                <input id="ea-town" name="town" type="text" autocomplete="address-level2" maxlength="80" aria-describedby="ea-town-err">
-                <p class="tw-err" id="ea-town-err" hidden></p>
-              </div>
-              <div class="tw-field">
-                <label for="ea-cafe">Favourite café <span class="tw-opt">(optional)</span></label>
-                <input id="ea-cafe" name="favourite_cafe" type="text" autocomplete="off" maxlength="120" aria-describedby="ea-cafe-err">
-                <p class="tw-err" id="ea-cafe-err" hidden></p>
-              </div>
-            </div>
-
-            <div class="ea-consent">
-              <input id="ea-consent" name="consent" type="checkbox" value="yes" required aria-describedby="ea-consent-err">
-              <label for="ea-consent" id="ea-consent-label">Email me about Cupd. Treats early access, and when Treats reaches cafés near me. I can unsubscribe at any time.</label>
-              <p class="tw-err" id="ea-consent-err" hidden></p>
-            </div>
-
-            <!-- Leave this empty: it catches automated sign-ups. -->
-            <div class="tw-hp" aria-hidden="true">
-              <label for="ea-website">website</label>
-              <input id="ea-website" name="website" type="text" tabindex="-1" autocomplete="off">
-            </div>
-
-            <button class="cta tw-submit ea-submit" id="ea-submit" type="submit">Get early access</button>
-
-            <p class="tw-privacy">
-              We’ll only email you about Cupd. Treats. We never share your email, and we delete it when you unsubscribe,
-              or 24 months after you register. <a href="/privacy.html#treats-early-access">How we use your details</a>.
-            </p>
-          </form>
-
-          <div class="tw-done ea-done" id="ea-done" tabindex="-1" hidden>
-            <h3>You’re on the list.</h3>
-            <p>We’ll email you when Cupd. Treats is ready at cafés near you. Every email has a link to unsubscribe.</p>
-            <a class="text-link" href="https://apps.apple.com/gb/app/cupd/id6807595424"><span>Get Cupd. on the App Store</span> <span aria-hidden="true">↗</span></a>
+      <!-- HERO: café-facing. Private pilot: honest early access. The Start
+           Treats button is prepared but off until checkout is approved
+           (treats/sales-config.js). -->
+      <section class="ts-hero" aria-labelledby="ts-title">
+        <div class="ts-hero-copy">
+          <p class="eyebrow">Cupd. Treats · for independent cafés</p>
+          <h1 class="ts-title" id="ts-title">Good taste<br>has its perks.</h1>
+          <p class="lead">A digital stamp card for your regulars. You design it, your team scans it at the counter, and customers collect it in the Cupd. app, next to the coffees they already log.</p>
+          <p class="ts-price"><b>£19.99</b> a month per café · no set-up fee · no trial · cancel any time</p>
+          <div class="ts-pilot" data-pilot-only>
+            <p><b>Private pilot.</b> Treats is running with a small number of cafés while we finish it. Online sign-up isn’t open yet: join the waiting list and we’ll invite you when there’s room. Treats cards in the Cupd. app are part of the pilot too, and reach everyone in an app update when Treats opens.</p>
           </div>
-
-          <p class="ea-soon" id="ea-soon">Registration opens soon. <a href="https://apps.apple.com/gb/app/cupd/id6807595424">Download Cupd.</a> in the meantime.</p>
-        </section>
-      </div>
-
-      <!-- CUSTOMER DEMO: runs in this page only; nothing is saved or sent -->
-      <div class="ea-try" id="try" data-ea-demo>
-        <p class="cf-demo-flag">Simulation · example cafés · not real rewards</p>
-        <div class="ea-phone" data-ea-phone></div>
-        <div class="ea-try-controls">
-          <p class="ea-try-step" aria-live="polite" data-ea-step>Tap the button to try a Cupd. Treats card.</p>
-          <div class="ea-try-actions">
-            <button type="button" class="btn" data-ea-next>Open Cupd Café’s card</button>
-            <button type="button" class="btn btn-ghost" data-ea-reset hidden>Start again</button>
+          <div class="hero-actions">
+            <a class="btn" href="#for-cafes" data-start-treats>Join the pilot waiting list <span class="arrow" aria-hidden="true">→</span></a>
+            <a class="btn btn-ghost" href="/business/login/">Business sign in</a>
           </div>
+          <p class="ts-small">Your café profile on Cupd. is free, with or without Treats. <a href="/cafes/#claim">Claim your café</a>.</p>
         </div>
-      </div>
 
-    </div>
+        <!-- INTERACTIVE CARD: drawn by the same renderer and spec as the app and the dashboard. Runs in this page only. -->
+        <div class="ts-try" id="try" data-ts-demo aria-labelledby="ts-try-t">
+          <p class="cf-demo-flag">Try it · fictional café · nothing is saved</p>
+          <h2 class="visually-hidden" id="ts-try-t">Try a Cupd. Treats card</h2>
+          <div class="ts-card" data-ts-card>
+            <div class="ts-card-fallback">
+              <p><b>Cupd Café</b> · 5 of 8 stamps</p>
+              <p>The interactive card needs JavaScript.</p>
+            </div>
+          </div>
+          <p class="ts-status" data-ts-status aria-live="polite">5 of 8 stamps. Tap “Scan a coffee” to play the barista.</p>
+          <div class="ts-actions">
+            <button type="button" class="btn" data-ts-stamp>Scan a coffee</button>
+            <button type="button" class="btn btn-ghost" data-ts-redeem disabled>Redeem treat</button>
+          </div>
+          <fieldset class="ts-design">
+            <legend>Make it yours</legend>
+            <div class="ts-row" role="radiogroup" aria-label="Stamp" data-ts-icons></div>
+            <div class="ts-row" role="radiogroup" aria-label="Card colour" data-ts-colours></div>
+          </fieldset>
+          <p class="ts-note">The same card design your customers will see in the Cupd. app, drawn from the same design rules.</p>
+        </div>
+      </section>
 
+      <nav class="cf-jump tr-jump" aria-label="On this page">
+        <a href="#how">How it works</a><a href="#counter">At the counter</a><a href="#design">Your card</a><a href="#cafes">Team and analytics</a><a href="#paper">Why digital</a><a href="#price">Price</a><a href="#onboarding">Getting started</a><a href="#treats-faq">Questions</a>
+      </nav>
 
-    <!-- STATEMENT -->
+      <!-- HOW CUSTOMERS COLLECT AND REDEEM -->
+      <section class="home-section" id="how" aria-labelledby="how-title">
+        <div class="section-head rv">
+          <p class="kicker">How customers collect</p>
+          <h2 class="h2" id="how-title">A stamp card that lives on their phone.</h2>
+          <p class="cf-lede">Treats is free for customers. Each café that takes part gets its own card in the Cupd. app, arriving for everyone when Treats opens. There’s nothing to print, carry or lose.</p>
+        </div>
+        <ol class="cf-steps rv">
+          <li><span class="n">01</span><h3>Join</h3><p>Customers tap Join on your café’s page in the Cupd. app.</p></li>
+          <li><span class="n">02</span><h3>Show a code</h3><p>At the till they open your card. The code changes every minute and works once, so a screenshot can’t be reused.</p></li>
+          <li><span class="n">03</span><h3>Collect</h3><p>Your barista scans it and the stamp appears on their card straight away.</p></li>
+          <li><span class="n">04</span><h3>Redeem</h3><p>When the card is full, the treat is ready. The barista scans again to redeem it, and the card starts over.</p></li>
+        </ol>
+      </section>
 
-    <section class="statement treats-statement">
-      <div class="statement-small">Cupd. Treats</div>
-      <div class="statement-main">
-        No more paper stamp cards.<br>
-        No more forgotten loyalty cards.
-      </div>
-      <div class="statement-footer">Just good coffee and a little something extra.</div>
-    </section>
+      <!-- AT THE COUNTER: Cupd. Business scanning -->
+      <section class="home-section" id="counter" aria-labelledby="counter-title">
+        <div class="ts-split">
+          <div class="rv">
+            <p class="kicker">At the counter</p>
+            <h2 class="h2" id="counter-title">Scan with Cupd. Business.</h2>
+            <p class="cf-lede">Your team scans customers’ codes with Cupd. Business in the browser, on any phone or tablet with a camera. There’s nothing to install and no extra hardware to buy.</p>
+            <ul class="ts-points">
+              <li>Add a stamp, or two for two drinks, within the limits you set.</li>
+              <li>Redeem a treat when one is ready. The scanner shows which.</li>
+              <li>No camera to hand? Type the 8-digit code under the customer’s QR instead.</li>
+              <li>Mistakes can be reversed with a reason, and every change is recorded.</li>
+            </ul>
+          </div>
+          <figure class="ts-shot ts-shot-phone rv">
+            <img src="/treats/img/scanner.jpg" width="640" height="1247" alt="The Cupd. Business scanner after looking up a customer: 6 of 8 stamps, a reward ready, and buttons to add a stamp or redeem a slice of cake" loading="lazy" decoding="async">
+            <figcaption>The Cupd. Business scanner in a browser. Fictional café and customer.</figcaption>
+          </figure>
+        </div>
+      </section>
 
+      <!-- YOUR CARD: custom branding -->
+      <section class="home-section" id="design" aria-labelledby="design-title">
+        <div class="section-head rv">
+          <p class="kicker">Your card, your café</p>
+          <h2 class="h2" id="design-title">Design it in a minute.</h2>
+          <p class="cf-lede">Choose the stamp, the card and stamp colours, your reward wording and whether your logo shows. The preview is exactly what customers see, and colours that would be hard to read can’t be saved.</p>
+        </div>
+        <figure class="ts-shot ts-shot-wide rv">
+          <img src="/treats/img/card-editor.jpg" width="1400" height="897" alt="The Treats card editor in the Cupd. Business dashboard: stamp icons, card and stamp colours and reward wording, with a live preview of the card in the Cupd. app" loading="lazy" decoding="async">
+          <figcaption>The Treats card editor in the Cupd. Business dashboard. Fictional café.</figcaption>
+        </figure>
+        <ul class="cf-list ts-list rv">
+          <li><span class="n">01</span><div><h3>Nine stamp icons</h3><p>A cup, takeaway cup, bean, heart, star, leaf, cookie, cupcake or flower.</p></div></li>
+          <li><span class="n">02</span><div><h3>Your colours</h3><p>Any card and stamp colour that passes the readability check.</p></div></li>
+          <li><span class="n">03</span><div><h3>Your rewards</h3><p>Up to ten rewards, each with its own number of stamps.</p></div></li>
+          <li><span class="n">04</span><div><h3>Your rules</h3><p>Stamps per visit, minutes between visits and a daily limit, checked on every scan.</p></div></li>
+        </ul>
+      </section>
 
-    <nav class="cf-jump tr-jump" aria-label="On this page">
-      <a href="#early-access">Early access</a><a href="#how">How it works</a><a href="#cafes">For cafés</a><a href="#price">Price</a><a href="#treats-faq">Questions</a><a href="#for-cafes">Café waiting list</a>
-    </nav>
-
-
-    <!-- FOR CUSTOMERS -->
-
-    <section class="home-section" id="how" aria-labelledby="how-title">
-      <div class="section-head rv">
-        <p class="kicker">For you</p>
-        <h2 class="h2" id="how-title">Your coffee, counted.</h2>
-        <p class="cf-lede">Every card lives in the Cupd. app, next to the coffees you already log. It’s free, and there’s nothing to carry.</p>
-      </div>
-      <ol class="cf-steps rv">
-        <li><span class="n">01</span><h3>Join</h3><p>Tap Join on a participating café’s page in the app, or scan the code on their counter.</p></li>
-        <li><span class="n">02</span><h3>Show your code</h3><p>At the till, open your card. The code changes every minute and works once, so a screenshot can’t be reused.</p></li>
-        <li><span class="n">03</span><h3>Collect</h3><p>The barista scans it and your stamp appears straight away. Each café keeps its own card.</p></li>
-        <li><span class="n">04</span><h3>Redeem</h3><p>When a card is full, your treat is ready. Show your code, enjoy it, and the card starts again.</p></li>
-      </ol>
-      <p class="cf-note rv">Cafés see your name only while they’re scanning your code. Everywhere else, their records show a short card number instead. Treats is for independent cafés that choose to take part, starting with the cafés on our waiting list.</p>
-    </section>
-
-
-    <!-- FOR CAFÉS -->
-
-    <section class="home-section" id="cafes" aria-labelledby="cafes-title">
-      <div class="section-head rv">
-        <p class="kicker">For cafés</p>
-        <h2 class="h2" id="cafes-title">Built for the counter, not the back office.</h2>
-        <p class="cf-lede">Set your card up once. Your team stamps and redeems from a browser on any phone or tablet with a camera. You see who comes back.</p>
-      </div>
-
-      <!-- CAFÉ DEMO: runs in this page only; nothing is saved or sent -->
-      <div class="td rv" data-td>
+      <!-- TEAM AND ANALYTICS (id kept as #cafes for old links) -->
+      <section class="home-section" id="cafes" aria-labelledby="cafes-title">
+        <div class="section-head rv">
+          <p class="kicker">Team and analytics</p>
+          <h2 class="h2" id="cafes-title">See who comes back.</h2>
+          <p class="cf-lede">Invite your team by email and give each person the access they need. Treats analytics shows new members, return visits, stamps and rewards as totals and card numbers, never a list of customers’ names.</p>
+        </div>
+        <div class="ts-roles rv">
+          <div><h3>Owner</h3><p>Everything: the card, analytics, team and billing.</p></div>
+          <div><h3>Editor</h3><p>Keeps the café profile up to date. No Treats or billing access.</p></div>
+          <div><h3>Treats Staff</h3><p>Opens the scanner and sees their own recent stamps. Nothing else.</p></div>
+        </div>
+        <div class="ts-shots2 rv">
+          <figure class="ts-shot">
+            <img src="/treats/img/analytics.jpg" width="1400" height="897" alt="Treats analytics in Cupd. Business: new members, customers stamped, return rate, stamps issued, rewards redeemed and reversals, with daily charts" loading="lazy" decoding="async">
+            <figcaption>Treats analytics. Fictional café, sample numbers.</figcaption>
+          </figure>
+          <figure class="ts-shot">
+            <img src="/treats/img/team.jpg" width="1400" height="897" alt="The Team page in Cupd. Business, listing people with their roles and open invitations" loading="lazy" decoding="async">
+            <figcaption>Team and roles. Fictional café and people.</figcaption>
+          </figure>
+        </div>
+        <h3 class="ts-sub rv">Try the dashboard</h3>
+        <div class="td rv" data-td>
         <div class="td-top">
           <p class="cf-demo-flag">Interactive demo · fictional café · nothing is saved</p>
           <fieldset class="td-roles">
@@ -237,79 +235,104 @@
         <div class="td-panel" data-td-panel="editor" hidden></div>
         <noscript><p class="td-noscript">The interactive demo needs JavaScript. You can also try the <a href="/cafes/demo/#treats">full café demo</a>.</p></noscript>
       </div>
-      <p class="td-more rv"><a class="text-link" href="/cafes/demo/#treats"><span>Open the full café demo</span> <span aria-hidden="true">→</span></a></p>
-    </section>
+        <p class="td-more rv"><a class="text-link" href="/cafes/demo/#treats"><span>Open the full café demo</span> <span aria-hidden="true">→</span></a></p>
+      </section>
 
+      <!-- WHY DIGITAL -->
+      <section class="home-section" id="paper" aria-labelledby="paper-title">
+        <div class="cf-split">
+          <div class="rv">
+            <p class="kicker">Why digital</p>
+            <h2 class="h2" id="paper-title">Paper cards get lost. This one doesn’t.</h2>
+          </div>
+          <div class="cmp-wrap rv">
+            <table class="cf-compare ts-vs">
+              <caption class="visually-hidden">Paper stamp cards compared with Cupd. Treats</caption>
+              <thead><tr><th scope="col"><span class="visually-hidden">Question</span></th><th scope="col">Paper card</th><th scope="col">Cupd. Treats</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Lost or forgotten</th><td>Often</td><td>Lives in the app</td></tr>
+                <tr><th scope="row">Copied stamps</th><td>Easy to fake</td><td>One-time codes and limits you set</td></tr>
+                <tr><th scope="row">Changing the reward</th><td>Reprint the cards</td><td>Edit it and save</td></tr>
+                <tr><th scope="row">Knowing who comes back</th><td>No way to tell</td><td>Return visits in analytics</td></tr>
+                <tr><th scope="row">Being found</th><td>Only by people already inside</td><td>On your café page in Cupd.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
 
-    <!-- PRICE -->
-
-    <section class="home-section" id="price" aria-labelledby="price-title">
-      <div class="cf-split">
-        <div class="rv">
+      <!-- PRICE + FREE PROFILE VS TREATS -->
+      <section class="home-section" id="price" aria-labelledby="price-title">
+        <div class="section-head rv">
           <p class="kicker">Price</p>
-          <h2 class="h2" id="price-title">Free to claim. Treats, planned at <span data-price="treats">£19.99</span>.</h2>
-          <p class="cf-lede">Treats will be one price per café location, with no tiers and no set-up fee. Nothing is on sale yet, and joining the waiting list costs nothing.</p>
+          <h2 class="h2" id="price-title">Free to claim. <span data-price="treats">£19.99</span> a month for Treats.</h2>
+          <p class="cf-lede">One price per café location. No set-up fee, no trial and no contract: cancel any time and Treats stops at the end of the month you’ve paid for.</p>
         </div>
-        <ul class="cf-list rv">
-          <li><span class="n">01</span><div><h3>Free, always</h3><p>Claim your café and manage your profile: your story, photos, menu, hours and team. No charge, whether or not you ever use Treats.</p></div></li>
-          <li><span class="n">02</span><div><h3>Treats, per location</h3><p>Planned at <span data-price="treats">£19.99</span> a month for each café location that uses it, so you can start with one.</p></div></li>
-          <li><span class="n">03</span><div><h3>Nothing to pay now</h3><p>We’ll confirm the details before Treats opens. Stopping Treats would never affect your free profile or team.</p></div></li>
-        </ul>
-      </div>
-      <p class="cf-note rv">Prices are in pounds sterling. Pricing for the Republic of Ireland will be confirmed before Treats opens. <a href="/cafes/pricing/">Full pricing</a>.</p>
-    </section>
-
-    <section class="home-section" id="availability" aria-labelledby="av-title">
-      <div class="section-head rv">
-        <p class="kicker">What’s available</p>
-        <h2 class="h2" id="av-title">Now, and next.</h2>
-      </div>
-      <div class="cmp-wrap rv">
-        <table class="cf-compare tr-avail">
-          <caption>What cafés can use today, and what’s on its way.</caption>
-          <thead><tr><th scope="col">Feature</th><th scope="col">Status</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Claim your café</th><td><span class="cf-status is-now">Available now</span></td></tr>
-            <tr><th scope="row">Edit your café page from the web</th><td><span class="cf-status is-soon">Coming soon</span></td></tr>
-            <tr><th scope="row">Cupd. Treats cards and counter scanning</th><td><span class="cf-status is-soon">Coming soon</span></td></tr>
-            <tr><th scope="row">Loyalty analytics</th><td><span class="cf-status is-soon">Coming soon</span></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="home-section" id="treats-faq" aria-labelledby="tfaq-title">
-      <div class="cf-split">
-        <div class="rv">
-          <p class="kicker">Questions</p>
-          <h2 class="h2" id="tfaq-title">About Treats.</h2>
-          <a class="text-link" href="/cafes/faq/#treats"><span>All café questions</span> <span aria-hidden="true">→</span></a>
+        <div class="cmp-wrap rv" id="availability">
+          <table class="cf-compare ts-plans">
+            <caption>What’s free, and what comes with Cupd. Treats</caption>
+            <thead><tr><th scope="col">Feature</th><th scope="col">Café profile<span class="ts-plan-p">Free</span></th><th scope="col">With Cupd. Treats<span class="ts-plan-p"><span data-price="treats">£19.99</span> a month per café</span></th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Claim your café page</th><td>✓<span class="visually-hidden"> Included</span></td><td>✓<span class="visually-hidden"> Included</span></td></tr>
+              <tr><th scope="row">Story, photos, menu, hours and links</th><td>✓<span class="visually-hidden"> Included</span></td><td>✓<span class="visually-hidden"> Included</span></td></tr>
+              <tr><th scope="row">Team access for Owners and Editors</th><td>✓<span class="visually-hidden"> Included</span></td><td>✓<span class="visually-hidden"> Included</span></td></tr>
+              <tr><th scope="row">Café insights: Cupds logged, people, ratings</th><td>✓<span class="visually-hidden"> Included</span></td><td>✓<span class="visually-hidden"> Included</span></td></tr>
+              <tr><th scope="row">Your own digital stamp card</th><td><span aria-hidden="true">–</span><span class="visually-hidden">Not included</span></td><td>✓<span class="visually-hidden"> Included</span></td></tr>
+              <tr><th scope="row">Scanning with Cupd. Business, and the Treats Staff role</th><td><span aria-hidden="true">–</span><span class="visually-hidden">Not included</span></td><td>✓<span class="visually-hidden"> Included</span></td></tr>
+              <tr><th scope="row">Treats analytics: members, return visits, rewards</th><td><span aria-hidden="true">–</span><span class="visually-hidden">Not included</span></td><td>✓<span class="visually-hidden"> Included</span></td></tr>
+            </tbody>
+          </table>
         </div>
-        <div class="cf-faq rv">
-          <details><summary>Is it free for customers?</summary><div class="a"><p>Yes. Your cards live in the free Cupd. app, available on iPhone now with Android coming soon.</p></div></details>
-          <details><summary>When can I use it?</summary><div class="a"><p>Treats isn’t live yet. Register for early access and we’ll email you when it reaches cafés near you.</p></div></details>
-          <details><summary>Which cafés will take part?</summary><div class="a"><p>Independent cafés that choose to. If yours isn’t on Cupd. yet, tell us in the early-access form, or let them know about the waiting list below.</p></div></details>
-          <details><summary>Do cafés need special equipment?</summary><div class="a"><p>No. Any recent phone or tablet with a camera and a browser will do.</p></div></details>
-          <details><summary>What happens to stamps if a café stops using Treats?</summary><div class="a"><p>Customers get 30 days to use any reward they’ve already earned, and their stamps are kept in case the café starts again.</p></div></details>
-          <details><summary>Can cafés try it first?</summary><div class="a"><p>Yes. The <a href="/cafes/demo/#treats">demo</a> lets you play both the customer and the barista, with a fictional café.</p></div></details>
+        <p class="cf-note rv">Prices are in pounds sterling. Pricing for the Republic of Ireland will be confirmed before Treats opens. Payments are handled by Stripe, and Cupd. never sees your card number. <a href="/cafes/pricing/">Full pricing</a>.</p>
+      </section>
+
+      <!-- ONBOARDING -->
+      <section class="home-section" id="onboarding" aria-labelledby="ob-title">
+        <div class="section-head rv">
+          <p class="kicker">Getting started</p>
+          <h2 class="h2" id="ob-title">From claim to first stamp.</h2>
         </div>
-      </div>
-    </section>
+        <ol class="ts-steps rv">
+          <li><span class="n">01</span><div><h3>Claim your café</h3><p>Free, in the Cupd. app. We check every claim by hand.</p></div></li>
+          <li><span class="n">02</span><div><h3>Sign in to Cupd. Business</h3><p>At <a href="/business/login/">cupd.co.uk/business</a>, with the same Cupd. account.</p></div></li>
+          <li><span class="n">03</span><div><h3>Start Treats</h3><p data-pilot-only>During the pilot, we invite cafés from the waiting list, and there’s nothing to pay while you’re in it.</p><p data-open-only hidden>From Billing in the dashboard, through Stripe’s secure checkout.</p></div></li>
+          <li><span class="n">04</span><div><h3>Design your card</h3><p>Choose your stamp, colours, rewards and rules.</p></div></li>
+          <li><span class="n">05</span><div><h3>Invite your team</h3><p>Give baristas the Treats Staff role so they can open the scanner.</p></div></li>
+          <li><span class="n">06</span><div><h3>Give the first stamp</h3><p>Tell your regulars. They join from your café page in the Cupd. app.</p></div></li>
+        </ol>
+      </section>
 
+      <!-- FAQ -->
+      <section class="home-section" id="treats-faq" aria-labelledby="tfaq-title">
+        <div class="cf-split">
+          <div class="rv">
+            <p class="kicker">Questions</p>
+            <h2 class="h2" id="tfaq-title">About Treats.</h2>
+            <a class="text-link" href="/cafes/faq/#treats"><span>All café questions</span> <span aria-hidden="true">→</span></a>
+          </div>
+          <div class="cf-faq rv">
+            <details><summary>Can my café start Treats today?</summary><div class="a"><p data-pilot-only>Not yet. Treats is in a private pilot with a small number of cafés. Join the waiting list below and we’ll invite you when there’s room. Claiming your free café profile is open now.</p><p data-open-only hidden>Yes. Claim your café, sign in to Cupd. Business and start Treats from Billing.</p></div></details>
+            <details><summary>What does it cost?</summary><div class="a"><p>£19.99 a month for each café location that uses Treats. There’s no set-up fee and no trial. Your café profile is free whether or not you use Treats.</p></div></details>
+            <details><summary>Is there a contract?</summary><div class="a"><p>No. Cancel any time. Treats stays on until the end of the month you’ve paid for, then customers have 30 days to redeem rewards they’ve already earned.</p></div></details>
+            <details><summary>Do we need special equipment?</summary><div class="a"><p>No. Any recent phone or tablet with a camera and a browser will do.</p></div></details>
+            <details><summary>Is it free for customers?</summary><div class="a"><p>Yes. Cards live in the free Cupd. app. For now they’re part of the private pilot, and they reach everyone in an app update when Treats opens. The app is on iPhone now, with Android coming soon.</p></div></details>
+            <details><summary>What do we see about customers?</summary><div class="a"><p>A customer’s name shows only while you’re scanning their code. Everywhere else, including analytics, you see totals and a short card number like #K7M2Q9, never a list of names or contact details.</p></div></details>
+            <details><summary>We have more than one café.</summary><div class="a"><p>Each café has its own card and its own subscription, so you can start with one. Owners switch between cafés in the dashboard.</p></div></details>
+            <details><summary>What happens to stamps if we stop?</summary><div class="a"><p>Customers get 30 days to use rewards they’ve already earned. Their stamps are kept for 24 months in case you start again.</p></div></details>
+          </div>
+        </div>
+      </section>
 
-    <!-- CAFÉ WAITING LIST: hidden unless submissions can be saved (see waitlist.js). Unchanged. -->
-
-    <section class="tw" id="for-cafes" aria-labelledby="tw-title" hidden>
-
-      <div class="tw-intro">
-        <div class="eyebrow">For cafés · coming soon</div>
-        <h2 id="tw-title" class="tw-title">For the<br>independents.</h2>
-        <p class="tw-sub">Give your regulars a little something extra.</p>
-        <p class="lead">We’re looking for independent cafés to be among the first to introduce Cupd. Treats.</p>
-        <p class="tw-free">No cost and no commitment. Just tell us about your café.</p>
-      </div>
-
-      <div class="tw-panel">
+      <!-- CAFÉ WAITING LIST: hidden unless submissions can be saved (see waitlist.js). Form and privacy wording unchanged. -->
+      <section class="tw" id="for-cafes" aria-labelledby="tw-title" hidden>
+        <div class="tw-intro">
+          <div class="eyebrow">For cafés · private pilot</div>
+          <h2 id="tw-title" class="tw-title">Join the<br>pilot list.</h2>
+          <p class="tw-sub">Give your regulars a little something extra.</p>
+          <p class="lead">Tell us about your café and we’ll be in touch as pilot places open.</p>
+          <p class="tw-free">Joining the list costs nothing and commits you to nothing.</p>
+        </div>
+        <div class="tw-panel">
 
         <form class="tw-form" id="tw-form" novalidate>
 
@@ -384,44 +407,78 @@
         </div>
 
       </div>
+      </section>
+      <p class="ts-fallback" data-waitlist-fallback hidden>The waiting list isn’t taking sign-ups right now. Email <a href="mailto:support@cupd.co.uk?subject=Cupd.%20Treats%20pilot">support@cupd.co.uk</a> and we’ll add your café.</p>
 
-    </section>
+      <!-- FOR COFFEE LOVERS: customer early access (form off until approved; see early-access-config.js) -->
+      <section class="ts-lovers" id="early-access" aria-labelledby="ts-lovers-title">
+        <div>
+          <p class="kicker">For coffee lovers</p>
+          <h2 class="ts-lovers-title" id="ts-lovers-title">Collecting stamps? You need the app.</h2>
+          <p class="ts-lovers-copy">Treats cards live in Cupd., free on iPhone. Android is coming soon.</p>
+          <div class="hero-actions">
+            <a class="btn" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download Cupd. <span class="arrow" aria-hidden="true">↗</span></a>
+            <span class="store is-soon" data-android>Google Play · coming soon</span>
+          </div>
+        </div>
+        <div class="ea-panel">
+          <h3 class="ea-panel-title" id="ea-form-title">Get early access</h3>
+          <p class="ea-panel-sub">Be first to hear when Treats reaches cafés near you.</p>
+          <form class="tw-form ea-form" id="ea-form" novalidate hidden>
+            <div class="tw-summary" id="ea-summary" role="alert" tabindex="-1" hidden></div>
 
+            <div class="tw-field">
+              <label for="ea-email">Email address</label>
+              <input id="ea-email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="254" required aria-describedby="ea-email-err">
+              <p class="tw-err" id="ea-email-err" hidden></p>
+            </div>
 
-    <!-- CLAIMING: separate from Treats, free and available now -->
+            <div class="tw-row">
+              <div class="tw-field">
+                <label for="ea-town">Town or city <span class="tw-opt">(optional)</span></label>
+                <input id="ea-town" name="town" type="text" autocomplete="address-level2" maxlength="80" aria-describedby="ea-town-err">
+                <p class="tw-err" id="ea-town-err" hidden></p>
+              </div>
+              <div class="tw-field">
+                <label for="ea-cafe">Favourite café <span class="tw-opt">(optional)</span></label>
+                <input id="ea-cafe" name="favourite_cafe" type="text" autocomplete="off" maxlength="120" aria-describedby="ea-cafe-err">
+                <p class="tw-err" id="ea-cafe-err" hidden></p>
+              </div>
+            </div>
 
-    <section class="treats-claim" aria-labelledby="claim-title">
-      <div>
-        <p class="cafe-status">Free · available now</p>
-        <h2 class="treats-claim-title" id="claim-title">Already on Cupd.? Claim your café.</h2>
-      </div>
-      <div>
-        <p class="treats-claim-copy">Claiming your café is separate from Treats, and free. Add your story, menu, photos and hours, and invite your team, whether or not you ever use Treats.</p>
-        <a class="text-link" href="/cafes/#claim"><span>Claim your café</span> <span aria-hidden="true">→</span></a>
-      </div>
-    </section>
+            <div class="ea-consent">
+              <input id="ea-consent" name="consent" type="checkbox" value="yes" required aria-describedby="ea-consent-err">
+              <label for="ea-consent" id="ea-consent-label">Email me about Cupd. Treats early access, and when Treats reaches cafés near me. I can unsubscribe at any time.</label>
+              <p class="tw-err" id="ea-consent-err" hidden></p>
+            </div>
 
+            <!-- Leave this empty: it catches automated sign-ups. -->
+            <div class="tw-hp" aria-hidden="true">
+              <label for="ea-website">website</label>
+              <input id="ea-website" name="website" type="text" tabindex="-1" autocomplete="off">
+            </div>
 
-    <!-- COMING SOON -->
+            <button class="cta tw-submit ea-submit" id="ea-submit" type="submit">Get early access</button>
 
-    <section class="launch treats-launch">
+            <p class="tw-privacy">
+              We’ll only email you about Cupd. Treats. We never share your email, and we delete it when you unsubscribe,
+              or 24 months after you register. <a href="/privacy.html#treats-early-access">How we use your details</a>.
+            </p>
+          </form>
 
-      <div class="launch-label">
-        Coming soon to Cupd.
-      </div>
+          <div class="tw-done ea-done" id="ea-done" tabindex="-1" hidden>
+            <h3>You’re on the list.</h3>
+            <p>We’ll email you when Cupd. Treats is ready at cafés near you. Every email has a link to unsubscribe.</p>
+            <a class="text-link" href="https://apps.apple.com/gb/app/cupd/id6807595424"><span>Get Cupd. on the App Store</span> <span aria-hidden="true">↗</span></a>
+          </div>
 
-      <h2 class="treats-launch-title">
-        Something good<br>
-        is brewing.
-      </h2>
+          <p class="ea-soon" id="ea-soon">Registration opens soon. <a href="https://apps.apple.com/gb/app/cupd/id6807595424">Download Cupd.</a> in the meantime.</p>
+        </div>
+      </section>
 
-      <a class="btn" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download Cupd. on the App Store <span class="arrow" aria-hidden="true">↗</span></a>
-
-    </section>
-
-
-  </main>
+    </main>
   </div>
+
   <footer class="site-footer">
     <div class="wrap">
       <div class="footer-top">
@@ -432,7 +489,7 @@
         </div>
         <div class="footer-cols">
           <div><h2 class="footer-h">Explore</h2><a href="/#how">The app</a><a href="/journal/">Journal</a><a href="/treats/">Treats</a><a href="/objects/">Objects preview</a></div>
-          <div><h2 class="footer-h">For cafés</h2><a href="/cafes/">Overview</a><a href="/cafes/#claim">Claim your café</a><a href="/cafes/demo/">Demo</a><a href="/cafes/pricing/">Pricing</a><a href="/cafes/faq/">Café FAQ</a></div>
+          <div><h2 class="footer-h">For cafés</h2><a href="/cafes/">Overview</a><a href="/cafes/#claim">Claim your café</a><a href="/cafes/demo/">Demo</a><a href="/cafes/pricing/">Pricing</a><a href="/cafes/faq/">Café FAQ</a><a href="/business/login/">Business sign in</a></div>
           <div><h2 class="footer-h">Help</h2><a href="/support.html">Support</a><a href="/community-guidelines.html">Community guidelines</a><a href="/delete-account.html">Delete account</a></div>
           <div><h2 class="footer-h">Legal</h2><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></div>
         </div>
@@ -440,6 +497,5 @@
       <div class="footer-bottom">© 2026 Cupd.</div>
     </div>
   </footer>
-
 </body>
 </html>

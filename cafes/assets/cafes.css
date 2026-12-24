@@ -216,7 +216,7 @@
   .cf-mini-demo > div:first-child { max-width: none; width: 100%; }
 }
 .header-cta { white-space: nowrap; }
-@media (max-width: 440px) { .header-cta { display: none; } }
+/* The header button is Download Cupd. on every page now (Dec 2026) and fits on any phone. */
 
 /* pricing page */
 .h3-plan { font-size: clamp(24px, 2.4vw, 32px); letter-spacing: -.05em; }

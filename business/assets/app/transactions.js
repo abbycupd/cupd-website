@@ -70,7 +70,10 @@
       }
       function reload(quiet) { st.cursor = null; st.rows = []; return load(quiet); }
       function load(quiet) {
-        return S.ledger(b.id, filters()).then(function (r) {
+        /* Staff without activity.view_all read their own entries (t-11);
+           a backend without that function falls back to the ledger. */
+        var get = full ? S.ledger(b.id, filters()) : S.myRecentActivity(b.id, 50).then(function (r) { return !r.ok && r.code === 'not_available' ? S.ledger(b.id, filters()) : r; });
+        return get.then(function (r) {
           var body = U.$('#tx-rows'); if (!body) return;
           if (!r.ok) { if (!quiet) body.innerHTML = '<tr><td colspan="8" class="tbl-empty">' + U.esc(S.message(r.code)) + '</td></tr>'; return; }
           st.rows = st.rows.concat(r.entries);
@@ -132,7 +135,7 @@
       }
       function loadReports() {
         var box = U.$('#tx-reports');
-        box.innerHTML = '<p class="loading">loading…</p>';
+        box.innerHTML = '<p class="loading">Loading…</p>';
         S.redemptionReports(b.id, 'open').then(function (r) {
           if (!r.ok && r.code === 'not_available') { hideReports(); box.innerHTML = ''; return; }
           if (!r.ok) return U.error(box, r);
@@ -155,7 +158,7 @@
       }
       function loadAudit() {
         var box = U.$('#tx-audit');
-        box.innerHTML = '<p class="loading">loading…</p>';
+        box.innerHTML = '<p class="loading">Loading…</p>';
         S.auditEntries(b.id).then(function (r) {
           if (!r.ok) return U.error(box, r);
           box.innerHTML = '<div class="blk-head"><h2>audit log</h2><p>Changes to the programme, team, billing and reversals. Kept for your records.</p></div>' +

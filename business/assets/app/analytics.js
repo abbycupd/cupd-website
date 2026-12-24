@@ -14,7 +14,7 @@
       if (!RANGES.some(function (r) { return r[0] === days; })) days = 28;
       el.innerHTML = '<div class="toolbar"><div class="chips" role="group" aria-label="date range">' + RANGES.map(function (r) {
         return '<button type="button" class="chip" data-r="' + r[0] + '" aria-pressed="' + (r[0] === days) + '">' + r[1] + '</button>';
-      }).join('') + '</div><span class="muted" id="an-where"></span></div><div id="an-body" class="stack"><p class="loading">loading…</p></div>';
+      }).join('') + '</div><span class="muted" id="an-where"></span></div><div id="an-body" class="stack"><p class="loading">Loading…</p></div>';
       U.$$('[data-r]', el).forEach(function (c) {
         c.addEventListener('click', function () {
           days = +c.getAttribute('data-r'); sessionStorage.setItem('cupd-biz-range', days);
@@ -35,7 +35,9 @@
           var rows = days > 31 ? weekly(st.daily) : st.daily.map(function (d) { return Object.assign({ label: U.short(d.date) }, d); });
           var unit = days > 31 ? 'week of ' : '';
           var retPct = t.unique_customers ? Math.round(100 * t.returning_customers / t.unique_customers) : null;
-          var h = '<div class="kpis kpis-6">' +
+          var quiet = !t.stamps_issued && !t.redemptions && !t.new_members;
+          var h = (quiet ? U.empty('No Treats activity in this period', 'Stamps, new members and rewards show here as your team scans. Try a longer range, or open the scanner to give the first stamp.', '<p class="empty-a"><a class="btn btn-small" href="/business/scan/">Open the scanner</a></p>') : '') +
+            '<div class="kpis kpis-6">' +
             kpi(t.new_members, 'new members', 'first stamp in range') +
             kpi(t.unique_customers, 'customers stamped', U.plural(t.stamp_visits, 'stamped visit')) +
             kpi(retPct == null ? null : retPct + '%', 'came back', U.plural(t.returning_customers, 'customer') + ' on 2+ days', true) +

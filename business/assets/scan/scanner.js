@@ -44,6 +44,7 @@
       bar.innerHTML = '<span><b>Demo</b> · fictional café · nothing leaves this tab</span> <a href="/cafes/demo/">Exit demo</a>';
       document.body.insertBefore(bar, document.body.firstChild);
     }
+    if (S.protectPage) S.protectPage();
     S.ready().then(function () { return S.session(); }).then(function (r) {
       if (!r.ok || !r.user) { location.replace('/business/login/'); return; }
       return Promise.all([S.me(), S.features()]).then(function (x) {
@@ -523,7 +524,7 @@
     var h = '<h2 id="sc-sheet-title">where are you working?</h2><p class="sc-sub">Stamps go on this café’s card. You can change it any time.</p><div class="sc-locs">';
     var NOTE = { honour: 'Treats ended · rewards only', paused: 'Treats ended', none: 'Treats not on', past_due: '' , active: '' };
     st.locations.forEach(function (l) {
-      var cur = st.location && st.location.id === l.id;
+      var cur = !!(st.location && st.location.id === l.id);
       var note = NOTE[l.treats] || (cur ? 'current' : '');
       h += '<button type="button" class="sc-loc-opt" data-id="' + esc(l.id) + '" aria-pressed="' + cur + '"' + (l.entitled ? '' : ' data-off="1"') + '>' +
         '<span>' + esc(l.name) + '</span><small>' + esc(note || (cur ? 'current' : '')) + '</small></button>';
@@ -558,8 +559,8 @@
   }
   function signOut() {
     stopCamera();
-    localStorage.removeItem(LOC_KEY);
-    S.signOut().then(function () { location.replace(S.demo ? '/cafes/demo/' : '/business/login/?signed-out=1'); });
+    var b = document.getElementById('sc-signout'); if (b) { b.disabled = true; b.textContent = 'signing out…'; }
+    S.signOutAndLeave();
   }
 
   if (S.mode === 'fixtures') document.documentElement.classList.add('is-dev');

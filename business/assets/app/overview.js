@@ -12,7 +12,8 @@
       return Promise.all([
         App.checklist(ctx),
         ctx.can('insights.view') ? S.cafeInsights(b.cafe_id) : Promise.resolve(null),
-        owner && st !== 'none' ? S.treatsStatus(b.id) : Promise.resolve(null),
+        owner && ctx.treatsOn ? S.treatsStatus(b.id) : Promise.resolve(null),
+        window.CupdTreatsSteps ? window.CupdTreatsSteps.load(ctx) : Promise.resolve([]),
       ]).then(function (r) {
         var ck = r[0].ok ? r[0] : null, ins = r[1] && r[1].ok ? r[1] : null, ts = r[2] && r[2].ok ? r[2] : null;
         var pr = ck ? ck.profile : null, items = ck ? ck.items : [];
@@ -29,6 +30,8 @@
           h += '<div class="banner" data-notice="' + U.esc(n.notice_id) + '"><p><strong>' + text + '</strong></p><button type="button" class="btn btn-small btn-ghost" data-dismiss-notice="' + U.esc(n.notice_id) + '">got it</button></div>';
         });
 
+        h += statusStrip(ctx, st, ts, owner);
+
         if (st === 'past_due' && owner) h += '<div class="banner banner-bad"><p><strong>A Treats payment failed.</strong> Stamps keep working while Stripe retries. Update the card to avoid Treats ending. Your café profile isn’t affected.</p><a class="btn" href="/business/app/billing/">Review billing</a></div>';
         if (st === 'honour') h += '<div class="banner banner-wait"><p><strong>Treats has ended.</strong> Customers can still redeem rewards they’ve earned' + (ts && ts.honour_until ? ' until ' + U.esc(U.date(ts.honour_until)) : '') + ', but no new stamps can be added. Your café profile isn’t affected.</p>' + (owner ? '<a class="btn" href="/business/app/billing/">Restart Treats</a>' : '') + '</div>';
         if (st === 'paused' && owner) h += '<p class="note">Treats has ended at ' + U.esc(b.name) + '. Customers keep their stamps for 24 months if you start it again.</p>';
@@ -40,6 +43,7 @@
             '<div class="meter" role="progressbar" aria-label="Set-up progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i data-w="' + pct + '"></i></div>' +
             (next ? '<p class="muted">Next: <a href="' + next.href + '"><strong>' + U.esc(next.t) + '</strong></a>.</p>' : '<p class="muted">Keep it fresh: update the menu and hours whenever they change.</p>') + '</section>';
         }
+        h += treatsSteps(r[3] || []);
         if (ins) {
           var few = 'fewer than ' + (ins.suppression_threshold || 5), n = function (v) { return v == null ? few : U.num(v); };
           h += '<section class="blk" aria-labelledby="ov-k"><div class="blk-head"><h2 id="ov-k">Last 28 days</h2><p><a href="/business/app/insights/">insights →</a></p></div>' +
@@ -81,6 +85,37 @@
       });
     },
   });
+  /* Treats set-up (owners, Treats switched on): the next undone step.
+     Steps with done:null (optional, or unknown) don't count either way. */
+  function treatsSteps(steps) {
+    var counted = steps.filter(function (x) { return x.done !== null; });
+    if (!counted.length) return '';
+    var done = counted.filter(function (x) { return x.done; }).length, next = counted.filter(function (x) { return !x.done; })[0];
+    if (!next) return '';
+    var pct = Math.round(100 * done / counted.length);
+    return '<section class="blk ov-setup" aria-labelledby="ov-t"><div class="blk-head"><h2 id="ov-t">Set up Cupd. Treats</h2><p>' + done + ' of ' + counted.length + ' done · <a href="/business/app/onboarding/#treats">checklist →</a></p></div>' +
+      '<div class="meter" role="progressbar" aria-label="Treats set-up progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i data-w="' + pct + '"></i></div>' +
+      '<p class="muted">Next: <a href="' + U.esc(next.href) + '"><strong>' + U.esc(next.label) + '</strong></a>' + (next.desc ? '. ' + U.esc(next.desc) : '.') + '</p></section>';
+  }
+
+  /* Treats and billing at a glance, with the scanner one tap away. */
+  function statusStrip(ctx, st, ts, owner) {
+    if (!ctx.treatsOn) return '';
+    var scan = (st === 'active' || st === 'past_due' || st === 'honour') && ctx.can('loyalty.scan');
+    var pill, line = '';
+    if (ts && ts.source === 'pilot') { pill = ['Private pilot', 'status-good']; line = 'No payment during the pilot.'; }
+    else if (ts && !(st === 'active' || st === 'past_due') && ts.confirming) { pill = ['Confirming payment', 'status-warn']; line = 'Waiting for Stripe to confirm. Please don’t pay again.'; }
+    else if (st === 'active' && ts && ts.cancel_at_period_end) { pill = ['On · ending', 'status-warn']; line = 'Ends on ' + U.date(ts.current_period_end) + '. It won’t renew.'; }
+    else if (st === 'active') { pill = ['On', 'status-good']; line = ts && ts.current_period_end ? 'Renews on ' + U.date(ts.current_period_end) + '.' : ''; }
+    else if (st === 'past_due') { pill = ['Payment problem', 'status-bad']; line = 'Stripe will retry. Stamps keep working.'; }
+    else if (st === 'honour') { pill = ['Ended · rewards only', 'status-warn']; line = ts && ts.honour_until ? 'Rewards can be redeemed until ' + U.date(ts.honour_until) + '.' : ''; }
+    else if (st === 'paused') { pill = ['Ended', 'status-off']; }
+    else { pill = ['Off', 'status-off']; line = owner ? 'Optional. ' + U.treatsPrice() + ' a month for this café.' : ''; }
+    return '<section class="ov-status" aria-label="Cupd. Treats status"><div class="ov-status-info"><span class="ov-status-k">Cupd. Treats</span>' +
+      '<span class="status ' + pill[1] + '">' + U.esc(pill[0]) + '</span>' + (line ? '<span class="ov-status-line">' + U.esc(line) + '</span>' : '') + '</div>' +
+      '<div class="ov-status-act">' + (scan ? '<a class="btn" href="/business/scan/">Open the scanner</a>' : '') +
+      (owner ? '<a class="btn btn-ghost" href="/business/app/billing/">' + (st === 'none' && !(ts && ts.confirming) ? 'Start Treats' : 'Billing') + '</a>' : '') + '</div></section>';
+  }
   function kpi(v, k, d) { return '<div class="kpi"><span class="kpi-v">' + U.esc(v) + '</span><span class="kpi-k">' + U.esc(k) + '</span>' + (d ? '<span class="kpi-d">' + U.esc(d) + '</span>' : '') + '</div>'; }
   function card(t, p, href, cta) { return '<article class="ov-card"><h3>' + U.esc(t) + '</h3><p>' + p + '</p><a class="btn btn-small btn-ghost" href="' + href + '">' + U.esc(cta) + '</a></article>'; }
 })();
