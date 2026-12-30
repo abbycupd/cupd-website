@@ -3,21 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- Preview: no network requests, no form submissions, not indexed. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="robots" content="noindex, nofollow, noarchive">
-  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://qptwehtgqjgxpsjtzdhf.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Cupd. Objects · Collection 001</title>
+  <meta name="description" content="Collection 001 from Cupd. Objects: the Everyday Tee and the Everyday Crew, embroidered for the coffee community. A limited run, made to order. Join the list for early access.">
+  <link rel="canonical" href="https://cupd.co.uk/objects/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Cupd.">
+  <meta property="og:locale" content="en_GB">
+  <meta property="og:url" content="https://cupd.co.uk/objects/">
+  <meta property="og:title" content="Cupd. Objects · Collection 001. Early access now open.">
+  <meta property="og:description" content="Collection 001 from Cupd. Objects: the Everyday Tee and the Everyday Crew, embroidered for the coffee community. A limited run, made to order. Join the list for early access.">
+  <meta property="og:image" content="https://cupd.co.uk/objects/assets/images/objects-og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Cupd. Objects, Collection 001: the Everyday Tee in Butter and the Everyday Crew in Midnight, with embroidered Cupd. marks.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Cupd. Objects · Collection 001. Early access now open.">
+  <meta name="twitter:description" content="Collection 001 from Cupd. Objects: the Everyday Tee and the Everyday Crew, embroidered for the coffee community. A limited run, made to order. Join the list for early access.">
+  <meta name="twitter:image" content="https://cupd.co.uk/objects/assets/images/objects-og.jpg">
+  <meta name="twitter:image:alt" content="Cupd. Objects, Collection 001: the Everyday Tee in Butter and the Everyday Crew in Midnight, with embroidered Cupd. marks.">
   <meta name="theme-color" content="#F5F1E8">
-  <title>Cupd. Objects · The Usual Order.</title>
-  <meta name="description" content="The Usual Order., Collection 001 of Cupd. Objects: a T-shirt, a tote and a mug, made to order.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/cafes/assets/footer.css">
   <link rel="stylesheet" href="/objects/assets/objects.css">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <script src="/site.js" defer></script>
-  <script src="/objects/assets/config.js" defer></script>
-  <script src="/objects/assets/objects.js" defer></script>
-  <script src="/objects/assets/pages/landing.js" defer></script>
+  <script src="/objects/assets/early-access-config.js" defer></script>
+  <script src="/objects/assets/early-access.js" defer></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":"Cupd. Objects · Collection 001","url":"https://cupd.co.uk/objects/","description":"Collection 001 from Cupd. Objects: the Everyday Tee and the Everyday Crew, embroidered for the coffee community. A limited run, made to order. Join the list for early access.","isPartOf":{"@type":"WebSite","name":"Cupd.","url":"https://cupd.co.uk/"},"mainEntity":{"@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"url":"https://cupd.co.uk/objects/the-everyday-tee/","name":"The Everyday Tee"},{"@type":"ListItem","position":2,"url":"https://cupd.co.uk/objects/the-everyday-crew/","name":"The Everyday Crew"}]}}</script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -27,6 +41,7 @@
       <nav class="site-nav" aria-label="Main navigation">
         <a href="/#how">The app</a>
         <a href="/treats/">Treats</a>
+        <a href="/objects/" aria-current="page">Objects</a>
         <a href="/cafes/">For cafés</a>
         <a href="/journal/">Journal</a>
         <a class="nav-signin" href="/business/login/">Business sign in</a>
@@ -37,6 +52,7 @@
         <nav class="menu-panel" aria-label="Mobile navigation">
           <a href="/#how">The app</a>
           <a href="/treats/">Treats</a>
+          <a href="/objects/" aria-current="page">Objects</a>
           <a href="/cafes/">For cafés</a>
           <a href="/journal/">Journal</a>
           <a class="nav-signin" href="/business/login/">Business sign in</a>
@@ -46,12 +62,131 @@
       </details>
     </div>
   </header>
-  <nav class="ob-bar" id="co-bar" aria-label="Cupd. Objects">
-    <div class="wrap ob-bar-inner"><a class="ob-bar-name" href="/objects/">Objects</a><span class="ob-tag">Preview</span></div>
+  <nav class="ob-bar" aria-label="Cupd. Objects">
+    <div class="wrap ob-bar-inner"><a class="ob-bar-name" href="/objects/">Cupd. Objects</a><span class="ob-pill">Coming soon</span><span class="ob-bar-links"><a href="/objects/" aria-current="page" class="ob-hide-sm">Collection 001</a><a href="/objects/lookbook/">Lookbook</a><a href="/objects/#early-access">Early access</a></span></div>
   </nav>
 
-  <main id="main" tabindex="-1">
-    <noscript><div class="wrap ob-page"><p>Cupd. Objects needs JavaScript.</p></div></noscript>
+  <main id="main" class="ob-main" tabindex="-1">
+    <div class="wrap">
+      <div class="ob-hero">
+        <div>
+          <p class="ob-kicker">Cupd. Objects · Collection 001</p>
+          <h1 class="ob-title" id="ob-title">Collection 001.<span>Coming soon.</span></h1>
+          <p class="ob-lead">Two embroidered pieces for people who plan their day around coffee. Made to order, in one limited run, and the list hears first.</p>
+          <div class="ob-actions">
+            <a class="btn" href="#early-access">Get early access <span class="arrow" aria-hidden="true">↓</span></a>
+            <a class="text-link" href="#collection"><span>See the pieces</span></a>
+          </div>
+          <p class="ob-hero-note">Not on sale yet. No payment, no account.</p>
+        </div>
+        <div class="ob-hero-shot">
+          <span class="ob-frame"><img src="/objects/assets/images/collection-001/everyday-tee-butter-front-1400.jpg" srcset="/objects/assets/images/collection-001/everyday-tee-butter-front-800.jpg 800w, /objects/assets/images/collection-001/everyday-tee-butter-front-1400.jpg 1400w" sizes="(max-width: 860px) 100vw, 50vw" width="1400" height="1400" alt="The Everyday Tee in Butter, with a small navy embroidered Cupd. mark on the chest." fetchpriority="high" decoding="async"></span>
+          <span class="ob-hero-tag">The Everyday Tee · Butter</span>
+        </div>
+      </div>
+    </div>
+
+    <section class="ob-section" id="collection" aria-labelledby="ob-collection-title">
+      <div class="wrap">
+        <div class="ob-head">
+          <div><p class="ob-kicker">The collection</p><h2 class="ob-h2" id="ob-collection-title">Two pieces. One run.</h2></div>
+          <p class="ob-copy">Each piece is embroidered with the Cupd. mark. Nothing is made until the collection opens, so there’s no overstock and no restock.</p>
+        </div>
+        <div class="ob-grid">
+          <a class="ob-card" href="/objects/the-everyday-tee/">
+            <span class="ob-frame"><img src="/objects/assets/images/collection-001/everyday-tee-butter-front-1400.jpg" srcset="/objects/assets/images/collection-001/everyday-tee-butter-front-800.jpg 800w, /objects/assets/images/collection-001/everyday-tee-butter-front-1400.jpg 1400w" sizes="(max-width: 640px) 100vw, 50vw" width="1400" height="1400" alt="The Everyday Tee in Butter, front, with a navy embroidered Cupd. mark." loading="lazy" decoding="async"></span>
+            <span class="ob-card-row">
+              <span><span class="ob-num">01 · T-shirt</span><span class="ob-card-name">The Everyday Tee</span><span class="ob-card-line">For the table by the window.</span></span>
+              <span class="ob-card-meta"><span class="ob-swatches" aria-hidden="true"><span class="ob-swatch ob-swatch-butter"></span><span class="ob-swatch ob-swatch-midnight"></span></span>Butter · Midnight</span>
+            </span>
+          </a>
+          <a class="ob-card" href="/objects/the-everyday-crew/">
+            <span class="ob-frame"><img src="/objects/assets/images/collection-001/everyday-crew-midnight-front-1400.jpg" srcset="/objects/assets/images/collection-001/everyday-crew-midnight-front-800.jpg 800w, /objects/assets/images/collection-001/everyday-crew-midnight-front-1400.jpg 1400w" sizes="(max-width: 640px) 100vw, 50vw" width="1400" height="1400" alt="The Everyday Crew in Midnight, a mock-neck sweatshirt embroidered with Cupd. and coffee social app." loading="lazy" decoding="async"></span>
+            <span class="ob-card-row">
+              <span><span class="ob-num">02 · Sweatshirt</span><span class="ob-card-name">The Everyday Crew</span><span class="ob-card-line">For the walk there.</span></span>
+              <span class="ob-card-meta"><span class="ob-swatches" aria-hidden="true"><span class="ob-swatch ob-swatch-midnight"></span></span>Midnight</span>
+            </span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="ob-section" aria-labelledby="ob-look-title">
+      <div class="wrap">
+        <div class="ob-head">
+          <div><p class="ob-kicker">Lookbook</p><h2 class="ob-h2" id="ob-look-title">In the details.</h2></div>
+          <a class="text-link" href="/objects/lookbook/"><span>Open the lookbook</span> <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="ob-strip">
+          <figure><span class="ob-frame"><img src="/objects/assets/images/collection-001/everyday-crew-midnight-detail-900.jpg" width="900" height="900" alt="Close-up of the blue and gold embroidery on the Everyday Crew." loading="lazy" decoding="async"></span><figcaption>The Everyday Crew · Midnight</figcaption></figure>
+          <figure><span class="ob-frame"><img src="/objects/assets/images/collection-001/everyday-tee-midnight-detail-900.jpg" width="900" height="900" alt="Close-up of the gold Cupd. embroidery on the Midnight tee." loading="lazy" decoding="async"></span><figcaption>The Everyday Tee · Midnight</figcaption></figure>
+          <figure><span class="ob-frame"><img src="/objects/assets/images/collection-001/everyday-tee-butter-detail-900.jpg" width="900" height="900" alt="Close-up of the navy Cupd. embroidery on the Butter tee." loading="lazy" decoding="async"></span><figcaption>The Everyday Tee · Butter</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="ob-section" aria-labelledby="ob-how-title">
+      <div class="wrap">
+        <div class="ob-head"><div><p class="ob-kicker">How it works</p><h2 class="ob-h2" id="ob-how-title">List first. Then it’s gone.</h2></div></div>
+        <ol class="ob-steps">
+          <li><span class="ob-num">01</span><h3>Join the list</h3><p>Leave your email address. That’s all we ask for, and you can leave whenever you like.</p></li>
+          <li><span class="ob-num">02</span><h3>Hear first</h3><p>When Collection 001 opens, people on the list get early access before anyone else.</p></li>
+          <li><span class="ob-num">03</span><h3>Made to order</h3><p>Every piece is embroidered after the order window closes. When the run is done, it’s done.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="ob-band" aria-labelledby="ob-join-title">
+      <div class="wrap ob-join">
+        <div>
+          <p class="ob-kicker">Early access</p>
+          <h2 class="ob-h2" id="ob-join-title">Be first in line<span>.</span></h2>
+          <p class="ob-copy">Collection 001 opens to the list before anyone else. We’ll email you when it does, with everything you need: prices, sizes and delivery.</p>
+        </div>
+        <div class="ob-panel" id="early-access">
+          <h3 class="ob-panel-title">Get early access</h3>
+          <p class="ob-panel-sub">Your email address is all we ask for.</p>
+          <form class="ob-form" id="ob-form" novalidate hidden>
+            <div class="ob-summary" id="ob-summary" role="alert" tabindex="-1" hidden></div>
+            <div class="ob-field">
+              <label for="ob-email">Email address</label>
+              <input id="ob-email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="254" required aria-describedby="ob-email-err">
+              <p class="ob-err" id="ob-email-err" hidden></p>
+            </div>
+            <div class="ob-consent">
+              <input id="ob-consent" name="consent" type="checkbox" value="yes" required aria-describedby="ob-consent-err">
+              <label for="ob-consent" id="ob-consent-label">Email me when Cupd. Objects collections open, with early access before anyone else. I can unsubscribe at any time.</label>
+              <p class="ob-err" id="ob-consent-err" hidden></p>
+            </div>
+            <!-- Leave this empty: it catches automated sign-ups. -->
+            <div class="ob-hp" aria-hidden="true">
+              <label for="ob-website">website</label>
+              <input id="ob-website" name="website" type="text" tabindex="-1" autocomplete="off">
+            </div>
+            <button class="btn ob-submit" id="ob-submit" type="submit">Get early access</button>
+            <p class="ob-privacy">We’ll only email you about Cupd. Objects. We never share your email, and we delete it when you unsubscribe, or 24 months after you register. <a href="/privacy.html#objects-early-access">How we use your details</a>.</p>
+          </form>
+          <div class="ob-done" id="ob-done" tabindex="-1" hidden>
+            <h3>You’re on the list.</h3>
+            <p>We’ll email you before Collection 001 opens to anyone else. Every email has a link to unsubscribe.</p>
+          </div>
+          <p class="ob-soon" id="ob-soon">Early-access registration opens soon. Email <a href="mailto:support@cupd.co.uk?subject=Cupd.%20Objects%20early%20access">support@cupd.co.uk</a> and we’ll add you by hand.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="ob-section" aria-labelledby="ob-faq-title">
+      <div class="wrap ob-faq">
+        <div><p class="ob-kicker">Questions</p><h2 class="ob-h2" id="ob-faq-title">Good to know.</h2></div>
+        <dl>
+          <dt>When does it open?</dt><dd>There’s no date yet. People on the early-access list will hear first.</dd>
+          <dt>How much will it cost?</dt><dd>Prices are announced when the collection opens.</dd>
+          <dt>What sizes will there be?</dt><dd>Each piece has a size guide on its page. Measurements are added once the final samples are approved, before anything goes on sale.</dd>
+          <dt>Where do you deliver?</dt><dd>Delivery options and costs are shared when the collection opens.</dd>
+          <dt>Can I buy now?</dt><dd>Not yet. Nothing is on sale, and we won’t ask you for payment details. Join the list and we’ll tell you when you can.</dd>
+        </dl>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer">
@@ -63,7 +198,7 @@
           <a class="btn btn-small" href="https://apps.apple.com/gb/app/cupd/id6807595424">Download Cupd. <span class="arrow" aria-hidden="true">↗</span></a>
         </div>
         <div class="footer-cols">
-          <div><h2 class="footer-h">Explore</h2><a href="/#how">The app</a><a href="/journal/">Journal</a><a href="/treats/">Treats</a><a href="/objects/">Objects preview</a></div>
+          <div><h2 class="footer-h">Explore</h2><a href="/#how">The app</a><a href="/journal/">Journal</a><a href="/treats/">Treats</a><a href="/objects/">Objects</a></div>
           <div><h2 class="footer-h">For cafés</h2><a href="/cafes/">Overview</a><a href="/cafes/#claim">Claim your café</a><a href="/cafes/demo/">Demo</a><a href="/cafes/pricing/">Pricing</a><a href="/cafes/faq/">Café FAQ</a><a href="/business/login/">Business sign in</a></div>
           <div><h2 class="footer-h">Help</h2><a href="/support.html">Support</a><a href="/community-guidelines.html">Community guidelines</a><a href="/delete-account.html">Delete account</a></div>
           <div><h2 class="footer-h">Legal</h2><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></div>

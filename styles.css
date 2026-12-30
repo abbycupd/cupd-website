@@ -910,3 +910,12 @@ a.store:hover { text-decoration: underline; }
   .journey-actions { flex-direction: column; align-items: stretch; }
   .journey-actions .btn { width: 100%; }
 }
+
+/* Header with six links (Objects added): keep every label on one line
+   between the mobile menu (860px) and full desktop. */
+.site-nav a { white-space: nowrap; }
+@media (min-width: 861px) and (max-width: 1000px) {
+  .site-nav { gap: 16px; font-size: 13.5px; }
+  .site-nav .nav-signin::before { left: -9px; }
+  .cta-extra { display: none; }
+}
