@@ -83,6 +83,10 @@
 @media (max-width: 640px) {
   .ob-title { font-size: clamp(48px, 15vw, 64px); }
   .ob-stage::before { inset: 10px; }
-  .ob-stage-inner { padding-block: 52px 56px; gap: 40px; }
-  .ob-facts { flex-direction: column; gap: 10px; }
+  .ob-stage-inner { padding-block: 36px 48px; gap: 28px; }
+  .ob-mark { margin-bottom: 22px; }
+  .ob-title { margin-bottom: 20px; }
+  .ob-lead { font-size: 16px; line-height: 1.6; margin-bottom: 0; }
+  .ob-facts { display: none; }   /* phones: the list comes first; the panel says the same */
+  .ob-panel-sub { margin-bottom: 18px; }
 }
