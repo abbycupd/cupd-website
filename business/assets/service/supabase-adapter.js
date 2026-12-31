@@ -104,6 +104,14 @@
     issuePracticeCode: { fn: 'loyalty_issue_practice_code', args: function (loc) { return { p_location_id: loc }; } },
     resetPracticeCard: { fn: 'loyalty_reset_practice_card', args: function (loc, key) { return { p_location_id: loc, p_idempotency_key: key }; } },
     regenerateJoinCode: { fn: 'business_regenerate_join_code', args: function (loc) { return { p_location_id: loc }; } },
+    /* t-14: the universal Cupd. code (CUPD:U1, in the app and on the Wallet
+       pass). A scan only ever adds stamps; a customer new to the café, and
+       every treat, are confirmed by the customer on their phone. t-16 makes
+       loyalty_scan ask the same way. Both answer join_requested + prompt_id. */
+    scanUniversal: { fn: 'loyalty_scan_universal', args: function (code, loc, src) { return { p_code: code, p_location_id: loc, p_source: src === 'wallet' ? 'wallet' : 'universal' }; } },
+    universalAddStamps: { fn: 'loyalty_universal_add_stamps', args: function (s, n, key) { return { p_session_id: s, p_count: n, p_idempotency_key: key }; } },
+    universalRequestRedeem: { fn: 'loyalty_universal_request_redeem', args: function (s, r, key) { return { p_session_id: s, p_reward_id: r, p_idempotency_key: key }; } },
+    promptStatus: { fn: 'loyalty_prompt_status', args: function (id) { return { p_prompt_id: id }; } },
 
 
     /* ---- Treats activity and analytics (§11.5) ---- */
@@ -351,6 +359,18 @@
         return url && /^https:\/\/(checkout|billing)\.stripe\.com\//.test(url) ? { ok: true, url: url } : { ok: false, code: 'server_error' };
       }, function () { return { ok: false, code: 'network_error' }; });
     }
+    /* Best effort, never awaited by the scanner: a push to the customer about
+       an open prompt (treats-prompt-push, t-17), and a Wallet pass refresh
+       after a stamp, treat or undo (treats-wallet notify). Both run as the
+       signed-in staff member; the server decides who, if anyone, gets one. */
+    function nudge(name, body) {
+      if (!ready()) return off();
+      return client.functions.invoke(name, { body: body }).then(function (r) {
+        return r.error ? { ok: false, code: 'not_sent' } : { ok: true, sent: !!(r.data && r.data.sent) };
+      }, function () { return { ok: false, code: 'not_sent' }; });
+    }
+    api.promptPush = function (promptId) { return nudge('treats-prompt-push', { prompt_id: String(promptId || '') }); };
+    api.walletNotify = function (cardId) { return nudge('treats-wallet', { action: 'notify', card_id: String(cardId || '') }); };
     api.treatsCheckout = function (b) { return edge('treats-checkout', b); };
     api.treatsPortal = function (b) { return edge('treats-portal', b); };
     /* The simulated Checkout and Portal pages only exist in the preview: the real ones are Stripe's. */

@@ -319,6 +319,7 @@
 
     var card = cardFor(l.business_id, c.id), isNew = false;
     if (!card && honour) return fail('treats_paused');           // no new members while Treats is ending
+    if (!card && !practice && db.askToJoin) return askToJoin(l, prog, c, g.user);   // t-16: the customer confirms on their phone
     if (!card) {
       card = { id: 'card-' + (db.nextCard++), business_id: l.business_id, customer_id: c.id, practice: practice, balance: 0, lifetime_stamps: 0, lifetime_redemptions: 0, created_at: now(), last_visit: 0 };
       db.cards.push(card); isNew = true;
@@ -369,11 +370,15 @@
     return { s: s, card: find(db.cards, s.card_id) };
   }
 
-  /* loyalty_add_stamps(session, n, idempotency_key) */
-  api.addStamps = function (sessionId, count, key) {
+  /* loyalty_add_stamps(session, n, idempotency_key), and t-14's
+     loyalty_universal_add_stamps: the same rules, each for its own kind of
+     session (the real ones live in different tables). */
+  function stamper(universal) {
+    return function (sessionId, count, key) {
     var g = guard(); if (g.error) return g.error;
     return idem(key, function () {
       var x = liveSession(sessionId, g.user); if (x.error) return x.error;
+      if (!!x.s.universal !== universal) return fail('session_not_found');
       if (x.s.stamped) return fail('already_stamped');
       var prog = db.programmes[x.s.business_id];
       if (!clamp(count, [1, prog.max_stamps_per_visit])) return fail('invalid_count');
@@ -389,7 +394,10 @@
       x.s.stamped = true;
       return ok({ duplicate: false, entry_id: e.id, stamps_added: count, balance: x.card.balance, rewards: rewardsJson(x.s.business_id, x.card.balance) });
     });
-  };
+    };
+  }
+  api.addStamps = stamper(false);
+  api.universalAddStamps = stamper(true);
 
   /* loyalty_redeem_reward(session, reward, idempotency_key) */
   api.redeem = function (sessionId, rewardId, key) {
@@ -397,6 +405,7 @@
     return idem(key, function () {
       var x = liveSession(sessionId, g.user, true); if (x.error) return x.error;
       var prog = db.programmes[x.s.business_id];
+      if (x.s.universal) return fail('session_not_found');               // universal sessions are a different kind (t-14)
       if (x.s.source === 'wallet_pass') return fail('needs_app_code');   // a Treats Card never redeems directly (see the approval flow)
       if (x.s.redeemed) return fail('already_redeemed');
       var r = find(db.rewards, rewardId);
@@ -480,6 +489,114 @@
       return ok({ duplicate: false, entry_id: e.id, reward_name: r.name, balance: card.balance });
     });
   };
+  /* ---- t-14: the universal Cupd. code (CUPD:U1:<20 Crockford>) ----
+     One static, non-personal code per customer, in the app and on the
+     Wallet pass. A scan only adds stamps. A customer new to the café, and
+     every treat, are confirmed by the customer on their phone (a prompt).
+     Fixture codes all start DEV0, so they are recognisably fictional. */
+  var JOIN_TTL = 3 * MIN, TREAT_TTL = 90 * 1000;
+  function normaliseUniversal(code) {
+    var v = String(code == null ? '' : code).trim().toUpperCase().replace(/^CUPD:U1:/, '').replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+    return /^[0-9A-HJKMNP-TV-Z]{20}$/.test(v) ? v : null;
+  }
+  function universalOf(customerId) {
+    db.uids = db.uids || {};
+    if (!db.uids[customerId]) { var v = 'DEV0'; for (var i = 0; i < 16; i++) v += CROCKFORD[Math.floor(Math.random() * 32)]; db.uids[customerId] = v; }
+    return db.uids[customerId];
+  }
+  function stampWindow(card, prog) {
+    var mine = db.ledger.filter(function (e) { return e.card_id === card.id && e.type === 'stamp' && !e.reversed; });
+    var last = mine.length ? mine[mine.length - 1].created_at : 0;
+    var dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+    return { cooldown: Math.max(0, Math.ceil((last + prog.cooldown_minutes * MIN - now()) / 1000)),
+      today: mine.filter(function (e) { return e.created_at >= dayStart.getTime(); }).reduce(function (t, e) { return t + e.stamp_delta; }, 0) };
+  }
+  function promptCustomer(c) { return { username: c.username, display_name: c.display_name, avatar_url: null }; }
+  function settlePrompt(p) { if (p.status === 'pending' && p.expires_at <= now()) { p.status = 'cancelled'; p.fail_code = 'expired'; p.responded_at = now(); } return p; }
+  /* One open join prompt per customer per café: a second scan returns the same one. */
+  function askToJoin(l, prog, c, staffId) {
+    db.prompts = db.prompts || [];
+    var open = db.prompts.map(settlePrompt).filter(function (p) { return p.kind === 'join' && p.status === 'pending' && p.customer_id === c.id && p.business_id === l.business_id; })[0];
+    if (!open) {
+      open = { id: uid('prompt'), kind: 'join', customer_id: c.id, business_id: l.business_id, location_id: l.id, program_id: prog.id || l.business_id, staff_user_id: staffId,
+        status: 'pending', created_at: now(), expires_at: now() + JOIN_TTL, session_id: null, entry_id: null, card_id: null, reward_id: null, fail_code: null };
+      db.prompts.push(open);
+    }
+    return fail('join_requested', { prompt_id: open.id, customer: promptCustomer(c) });
+  }
+  function universalSession(l, card, c, staffId, source) {
+    var s = { id: uid('usess'), universal: true, business_id: l.business_id, location_id: l.id, card_id: card.id, customer_id: c.id, staff_user_id: staffId,
+      source: source === 'wallet' ? 'wallet' : 'universal', practice: false, expires_at: now() + 2 * MIN, stamped: false, redeemed: false };
+    db.sessions = db.sessions.filter(function (x) { return x.expires_at > now() - 10 * MIN; });
+    db.sessions.push(s);
+    return s;
+  }
+  /* The same keys the scanner reads from a 60-second scan, plus kind 'universal'. */
+  function universalJson(s) {
+    var prog = db.programmes[s.business_id], card = find(db.cards, s.card_id), c = customer(s.customer_id), t = treats(s.business_id), w = stampWindow(card, prog);
+    var allowed = s.stamped || t.state !== 'active' || w.cooldown > 0 ? 0 : Math.max(0, Math.min(prog.max_stamps_per_visit, prog.daily_cap - w.today));
+    return ok({ kind: 'universal', session_id: s.id, session_expires_at: new Date(s.expires_at).toISOString(), source: s.source, practice: false,
+      can_redeem: false, redeem_via: 'customer_approval', treats_state: t.state, honour_until: t.state === 'honour' ? t.honour_until : null,
+      eligible_purchases: prog.eligible_purchases || null, customer: { id: c.id, username: c.username, display_name: c.display_name, avatar_url: null },
+      card: { card_id: card.id, balance: card.balance, stamps_required: prog.stamps_required, lifetime_stamps: card.lifetime_stamps, new_card: card.lifetime_stamps === 0 && card.lifetime_redemptions === 0 },
+      stamps_allowed_now: allowed, cooldown_seconds_remaining: w.cooldown, daily_cap_reached: t.state === 'active' && w.cooldown === 0 && allowed === 0,
+      card_ref: cardRef(card), rewards: rewardsJson(s.business_id, card.balance) });
+  }
+  /* loyalty_scan_universal(code, location, source) */
+  api.scanUniversal = function (code, locationId, source) {
+    var g = guard(); if (g.error) return g.error;
+    var l = loc(locationId); if (!l) return fail('not_found');
+    var m = membership(g.user, l.business_id);
+    if (!m || !can(m, 'loyalty.scan') || !inScope(m, locationId)) return fail('forbidden');
+    var ts = treats(l.business_id).state;
+    if (ts === 'none') return fail('not_entitled');
+    if (ts === 'paused') return fail('honour_period_ended');
+    var prog = db.programmes[l.business_id];
+    if (!prog || prog.status !== 'active') return fail('no_active_program');
+    if (rateHit('scan:' + g.user, 10 * MIN, 60)) return fail('rate_limited', { retry_after_seconds: 600 });
+    var v = normaliseUniversal(code);
+    if (!v) return fail('invalid_code');
+    if (v.indexOf('DEV0') !== 0) return fail('invalid_code', { hint: 'real_code_in_dev' });
+    var cid = Object.keys(db.uids || {}).filter(function (k) { return db.uids[k] === v; })[0], c = cid && customer(cid);
+    if (!c || c.practice) return fail('invalid_code');                    // same answer for unknown and reset codes
+    if (rateHit('uscan:' + c.id + ':' + l.business_id, 10 * MIN, 6)) return fail('rate_limited', { retry_after_seconds: 600 });
+    var card = cardFor(l.business_id, c.id);
+    if (!card) return ts === 'active' ? askToJoin(l, prog, c, g.user) : fail('treats_paused');
+    return universalJson(universalSession(l, card, c, g.user, source));
+  };
+  /* loyalty_universal_request_redeem(session, reward, idempotency_key) */
+  api.universalRequestRedeem = function (sessionId, rewardId, key) {
+    var g = guard(); if (g.error) return g.error;
+    return idem(key, function () {
+      var x = liveSession(sessionId, g.user, true); if (x.error) return x.error;
+      if (!x.s.universal) return fail('session_not_found');
+      var r = find(db.rewards, rewardId);
+      if (!r || r.business_id !== x.s.business_id || r.status !== 'active') return fail('reward_not_found');
+      if (x.card.balance < r.stamps_cost) return fail('insufficient_stamps', { balance: x.card.balance, stamps_cost: r.stamps_cost });
+      db.prompts = db.prompts || [];
+      db.prompts.forEach(function (p) { if (p.kind === 'redeem' && p.status === 'pending' && p.customer_id === x.s.customer_id && p.business_id === x.s.business_id) { p.status = 'cancelled'; p.fail_code = 'replaced'; p.responded_at = now(); } });
+      var p = { id: uid('prompt'), kind: 'redeem', customer_id: x.s.customer_id, business_id: x.s.business_id, location_id: x.s.location_id, staff_user_id: g.user,
+        card_id: x.card.id, reward_id: r.id, status: 'pending', created_at: now(), expires_at: now() + TREAT_TTL, session_id: null, entry_id: null, fail_code: null };
+      db.prompts.push(p);
+      return ok({ duplicate: false, prompt_id: p.id, expires_in_seconds: 90 });
+    });
+  };
+  /* loyalty_prompt_status(prompt): only the staff member who asked */
+  api.promptStatus = function (promptId) {
+    var g = guard(); if (g.error) return g.error;
+    var p = find(db.prompts || [], promptId);
+    if (!p || p.staff_user_id !== g.user) return fail('not_found');
+    var m = membership(g.user, p.business_id);
+    if (!m || !can(m, 'loyalty.scan')) return fail('forbidden');
+    if (p.kind === 'join' && p.status === 'accepted') { var sj = universalJson(find(db.sessions, p.session_id)); delete sj.ok; return ok({ kind: 'join', status: 'accepted', session: sj }); }
+    var r = p.reward_id && find(db.rewards, p.reward_id), card = p.card_id && find(db.cards, p.card_id);
+    return ok({ kind: p.kind, status: p.status === 'pending' && p.expires_at <= now() ? 'expired' : p.status, fail_code: p.fail_code, entry_id: p.entry_id,
+      reward_name: r ? r.name : null, balance: card ? card.balance : null, expires_at: new Date(p.expires_at).toISOString() });
+  };
+  /* treats-prompt-push and treats-wallet notify: nothing to send in development. */
+  api.promptPush = function (promptId) { return ok({ sent: false, prompt_id: promptId }); };
+  api.walletNotify = function (cardId) { return ok({ sent: false, card_id: cardId }); };
+
   /* loyalty_set_wallet_approval(business, enabled): business-wide owners and managers */
   api.setWalletApproval = function (businessId, enabled) {
     var g = guard(); if (g.error) return g.error;
@@ -1499,6 +1616,37 @@
       return push().then(function () { return ok({ report_id: x.id }); });
     },
     setApprovalFlag: function (v) { db.approvalFlag = v; return push(); },
+    /* t-14 / t-16 stand-ins for the customer's Cupd. app. */
+    universalCode: function (customerId) { var v = universalOf(customerId); return push().then(function () { return 'CUPD:U1:' + v; }); },
+    setAskToJoin: function (on) { db.askToJoin = on !== false; return push(); },
+    pendingPrompts: function () {
+      return (db.prompts || []).map(settlePrompt).filter(function (p) { return p.status === 'pending'; }).map(function (p) {
+        var r = p.reward_id && find(db.rewards, p.reward_id);
+        return { id: p.id, kind: p.kind, customer: customer(p.customer_id).display_name, business: find(db.businesses, p.business_id).name, reward_name: r ? r.name : null, expires_at: p.expires_at };
+      });
+    },
+    respondPrompt: function (promptId, accept) {
+      var p = find(db.prompts || [], promptId); if (!p) return Promise.resolve(fail('not_found'));
+      settlePrompt(p);
+      if (p.status !== 'pending') return Promise.resolve(fail('already_answered'));
+      p.responded_at = now();
+      if (!accept) { p.status = 'declined'; return push().then(function () { return ok({ status: 'declined' }); }); }
+      var l = loc(p.location_id), c = customer(p.customer_id);
+      if (p.kind === 'join') {
+        var card = cardFor(p.business_id, c.id);
+        if (!card) { card = { id: 'card-' + (db.nextCard++), business_id: p.business_id, customer_id: c.id, practice: false, balance: 0, lifetime_stamps: 0, lifetime_redemptions: 0, created_at: now(), last_visit: 0 }; db.cards.push(card); }
+        p.status = 'accepted'; p.card_id = card.id; p.session_id = universalSession(l, card, c, p.staff_user_id, 'universal').id;
+        return push().then(function () { return ok({ status: 'accepted' }); });
+      }
+      var r = find(db.rewards, p.reward_id), cd = find(db.cards, p.card_id);
+      if (!r || r.status !== 'active' || cd.balance < r.stamps_cost) { p.status = 'failed'; p.fail_code = !r || r.status !== 'active' ? 'reward_not_found' : 'insufficient_stamps'; return push().then(function () { return ok({ status: 'failed' }); }); }
+      cd.balance -= r.stamps_cost; cd.lifetime_redemptions++;
+      var e = { id: db.nextEntry++, business_id: p.business_id, location_id: p.location_id, card_id: cd.id, customer_id: c.id, type: 'redeem', stamp_delta: -r.stamps_cost, reward_name: r.name,
+        staff_user_id: p.staff_user_id, created_at: now(), balance_after: cd.balance, source: 'universal', via: 'customer_approval', practice: false };
+      db.ledger.push(e);
+      p.status = 'accepted'; p.entry_id = e.id;
+      return push().then(function () { return ok({ status: 'accepted' }); });
+    },
     flag: function () { return db.flag; },
     failNext: function (kind) { failNext = kind; },
     takeFail: function () { var f = failNext; failNext = null; return f; },

@@ -19,12 +19,21 @@
         '<div class="dc-codes">' +
         '<figure><div class="dc-qr" data-app></div><figcaption>Cupd. app code<span data-left></span></figcaption></figure>' +
         '<figure><div class="dc-qr dc-wallet" data-wallet></div><figcaption>Treats Card (Wallet)<span>static · stamps; redeems only with phone approval</span></figcaption></figure>' +
+        '<figure><div class="dc-qr" data-uni></div><figcaption>Cupd. code (universal)<span data-uni-text></span></figcaption></figure>' +
         '</div><p class="dc-manual">or type <strong data-manual></strong><span class="muted"> (same code, single use)</span></p></section>';
     }).join('');
     customers.forEach(function (c) {
       var el = list.querySelector('[data-id="' + c.id + '"]');
       el.querySelector('[data-wallet]').innerHTML = window.CupdQR.svg(S.dev.walletCode(c.id), { alt: 'Wallet pass code for ' + c.display_name });
     });
+    // the universal code: one static code, stamps only; joining and treats are asked on the phone below
+    customers.reduce(function (p, c) {
+      return p.then(function () { return S.dev.universalCode(c.id); }).then(function (code) {
+        var el = list.querySelector('[data-id="' + c.id + '"]'), v = code.replace(/^CUPD:U1:/, '');
+        el.querySelector('[data-uni]').innerHTML = window.CupdQR.svg(code, { alt: 'Universal Cupd. code for ' + c.display_name });
+        el.querySelector('[data-uni-text]').textContent = v.match(/.{5}/g).join('-') + ' · static · stamps only';
+      });
+    }, Promise.resolve());
     var issued = 0, busy = false;
     function refresh() {
       var t = Date.now();
@@ -58,19 +67,19 @@
     var shown = '';
     function approvals() {
       return window.CupdBizFixtures.pull().then(function () {
-        var reqs = S.dev.pendingApprovals();
+        var reqs = S.dev.pendingApprovals().concat(S.dev.pendingPrompts ? S.dev.pendingPrompts() : []);
         var sig = reqs.map(function (x) { return x.id; }).join();
         if (sig !== shown) {
           shown = sig;
           phone.innerHTML = '<h2>customer’s phone</h2>' + (reqs.length ? reqs.map(function (x) {
             return '<div class="dc-req" data-req="' + esc(x.id) + '"><p><strong>' + esc(x.business) + '</strong> · ' + esc(x.location) + '</p>' +
-              '<p class="dc-req-q">Redeem ' + esc(x.reward_name) + ' from ' + esc(x.customer) + '’s Treats Card?</p>' +
+              '<p class="dc-req-q">' + (x.kind === 'join' ? esc(x.customer) + ': join ' + esc(x.business) + '’s card?' : x.kind === 'redeem' ? esc(x.customer) + ': use ' + esc(x.reward_name) + ' now?' : 'Redeem ' + esc(x.reward_name) + ' from ' + esc(x.customer) + '’s Treats Card?') + '</p>' +
               '<p class="muted" data-req-left></p>' +
-              '<div class="dc-req-btns"><button type="button" data-yes>approve</button><button type="button" data-no>decline</button></div></div>';
-          }).join('') : '<p class="muted">No requests. When a café opted in to phone approval scans a Treats Card with a reward ready, the request appears here.</p>');
+              '<div class="dc-req-btns"><button type="button" data-yes>' + (x.kind === 'join' ? 'join' : x.kind ? 'yes' : 'approve') + '</button><button type="button" data-no>' + (x.kind ? 'not now' : 'decline') + '</button></div></div>';
+          }).join('') : '<p class="muted">No requests. Questions for the customer appear here: joining a new café, using a treat with the universal code, or a Treats Card redemption at a café that opted in.</p>');
           reqs.forEach(function (x) {
             var el = phone.querySelector('[data-req="' + x.id + '"]');
-            function answer(yes) { el.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); S.dev.respondApproval(x.id, yes).then(function () { shown = ''; approvals(); }); }
+            function answer(yes) { el.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); (x.kind ? S.dev.respondPrompt(x.id, yes) : S.dev.respondApproval(x.id, yes)).then(function () { shown = ''; approvals(); }); }
             el.querySelector('[data-yes]').addEventListener('click', function () { answer(true); });
             el.querySelector('[data-no]').addEventListener('click', function () { answer(false); });
           });

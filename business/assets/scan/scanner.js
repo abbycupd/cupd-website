@@ -6,6 +6,13 @@
    for this café's balance. Stamping and redeeming each need a tap, and
    every action is validated by the backend (CupdBizService).
 
+   Two kinds of customer code: the 60-second code in the Cupd. app (QR or
+   8 digits), and the universal Cupd. code, CUPD:U1 plus 20 characters, the
+   same in the app and on the Wallet pass. The universal code only adds
+   stamps. A customer new to the café, and every treat taken with the
+   universal code, are confirmed by the customer on their own phone: the
+   scanner asks, then waits for the answer.
+
    Decoding: BarcodeDetector where the browser has it (Chrome on Android),
    otherwise jsQR in a Web Worker (iOS Safari). ?decoder=jsqr forces jsQR.
    No customer data is stored on the device; only the chosen location id.
@@ -18,6 +25,8 @@
   var CAM_KEY = 'cupd-biz-camera-ok';
   var DUP_MS = 5000;
   var AUTO_NEXT_MS = 4000;
+  var POLL_MS = 1500;
+  var UNIVERSAL_QR = /^CUPD:U1:[0-9A-HJKMNP-TV-Z]{20}$/i;
 
   var $ = function (id) { return document.getElementById(id); };
   var root = $('sc'), video = $('sc-video'), sheet = $('sc-sheet'), scrim = $('sc-scrim'), confirmEl = $('sc-confirm');
@@ -33,6 +42,17 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function setState(s) { root.setAttribute('data-state', s); }
   function say(t) { var l = $('sc-live'); l.textContent = ''; setTimeout(function () { l.textContent = t; }, 30); }
+  /* The universal code as typed: any case, dashes and spaces ignored, O→0,
+     I/L→1, with or without the CUPD:U1: prefix. Null unless 20 characters. */
+  function universalCode(raw) {
+    var v = String(raw == null ? '' : raw).trim().toUpperCase().replace(/^CUPD:U1:/, '').replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+    return /^[0-9A-HJKMNP-TV-Z]{20}$/.test(v) ? 'CUPD:U1:' + v : null;
+  }
+  /* Best effort: refresh the customer's Wallet pass after a change. Never waited on. */
+  function walletRefresh() {
+    var c = st.result && st.result.card;
+    if (c && c.card_id && S.walletNotify) S.walletNotify(c.card_id);
+  }
   function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
 
   /* ------------------------------------------------------------- start up */
@@ -236,8 +256,11 @@
     if (navigator.onLine === false) return showError('you’re offline.', S.message('network'));
     st.busy = true; st.scanning = false;
     openSheet('checking', '<p class="sc-checking" id="sc-sheet-title"><span class="sc-spin" aria-hidden="true"></span>checking code…</p>');
-    S.scan(code, st.location.id).then(function (r) {
+    var universal = UNIVERSAL_QR.test(String(code).trim());
+    (universal ? S.scanUniversal(String(code).trim(), st.location.id, 'universal') : S.scan(code, st.location.id)).then(function (r) {
       st.busy = false;
+      if (!r.ok && r.code === 'join_requested' && r.prompt_id) return waitForPrompt({ kind: 'join', prompt_id: r.prompt_id, customer: r.customer || {} });
+      if (!r.ok && universal && r.code === 'not_available') r = { ok: false, code: 'universal_unavailable' };   // a backend without the universal code
       if (!r.ok) {
         var msg = S.message(r.code);
         if (r.hint === 'real_code_in_dev') msg = 'That’s a real Cupd. code. This development scanner only reads the fictional codes on the development codes page.';
@@ -267,7 +290,7 @@
   function renderResult() {
     var r = st.result;
     var nr = nextReward(r);
-    var src = r.source === 'wallet_pass' ? 'Treats Card' : r.source === 'manual_code' ? 'typed code' : 'Cupd. app';
+    var src = r.source === 'wallet_pass' || r.source === 'wallet' ? 'Treats Card' : r.source === 'manual_code' ? 'typed code' : r.kind === 'universal' ? 'Cupd. code' : 'Cupd. app';
     var allowed = r.stamped ? 0 : r.stamps_allowed_now;
     var h = '';
     h += '<div class="sc-who"><h2 id="sc-sheet-title">' + esc(r.customer.display_name) + '</h2>' +
@@ -295,6 +318,10 @@
     if (avail.length) {
       if (r.can_redeem) {
         h += '<div class="sc-rewards">' + avail.map(function (x) { return '<button class="sc-btn sc-btn-reward" type="button" data-act="redeem" data-reward="' + esc(x.id) + '">redeem ' + esc(x.name.toLowerCase()) + '<span>' + x.stamps_cost + ' stamps</span></button>'; }).join('') + '</div>';
+      } else if (r.redeem_via === 'customer_approval' && !r.redeemed) {
+        // Universal code: the customer says yes on their own phone.
+        h += '<div class="sc-rewards">' + avail.map(function (x) { return '<button class="sc-btn sc-btn-reward" type="button" data-act="ask" data-reward="' + esc(x.id) + '">ask to use ' + esc(x.name.toLowerCase()) + '<span>' + x.stamps_cost + ' stamps</span></button>'; }).join('') + '</div>' +
+          '<p class="sc-elig">The customer says yes on their phone. Nothing is used until they do.</p>';
       } else if (r.redeem_via === 'approval' && !r.redeemed) {
         // Treats Card at a café that opted in: the customer approves on their own phone.
         h += '<div class="sc-rewards">' + avail.map(function (x) { return '<button class="sc-btn sc-btn-reward" type="button" data-act="approve" data-reward="' + esc(x.id) + '">ask to redeem ' + esc(x.name.toLowerCase()) + '<span>' + x.stamps_cost + ' stamps</span></button>'; }).join('') + '</div>' +
@@ -332,7 +359,8 @@
     sheet.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
     b.setAttribute('aria-busy', 'true');
     var r = st.result;
-    var call = a === 'stamp' ? S.addStamps(r.session_id, +b.getAttribute('data-n'), key)
+    var call = a === 'stamp' ? (r.kind === 'universal' ? S.universalAddStamps : S.addStamps)(r.session_id, +b.getAttribute('data-n'), key)
+      : a === 'ask' ? S.universalRequestRedeem(r.session_id, b.getAttribute('data-reward'), key)
       : a === 'approve' ? S.requestApproval(r.session_id, b.getAttribute('data-reward'), key)
       : S.redeem(r.session_id, b.getAttribute('data-reward'), key);
     call.then(function (res) {
@@ -343,10 +371,16 @@
           b.removeAttribute('aria-busy');
           return flash(S.message(res.code));
         }
-        return showError(a === 'stamp' ? 'stamp not added.' : 'reward not redeemed.', S.message(res.code));
+        return showError(a === 'stamp' ? 'stamp not added.' : a === 'ask' ? 'treat not used.' : 'reward not redeemed.', S.message(res.code));
       }
       clearInterval(st.timer);
       if (a === 'approve') return waitForApproval(res);
+      if (a === 'ask') {
+        var w = r.rewards.filter(function (x) { return x.id === b.getAttribute('data-reward'); })[0];
+        if (!res.duplicate && S.promptPush) S.promptPush(res.prompt_id);
+        return waitForPrompt({ kind: 'redeem', prompt_id: res.prompt_id, customer: r.customer, reward: w ? w.name : null, seconds: res.expires_in_seconds || 90 });
+      }
+      walletRefresh();
       if (a === 'stamp') {
         r.card.balance = res.balance; r.rewards = res.rewards; r.stamped = true;
         confirmDone({ kind: 'stamp', title: res.stamps_added === 1 ? 'stamp added.' : res.stamps_added + ' stamps added.', entry: res.entry_id, n: res.stamps_added });
@@ -402,9 +436,71 @@
         if (!res.ok && (res.code === 'network' || res.code === 'server_error')) { $('sc-wait-net').textContent = 'Connection lost. Retrying…'; return setTimeout(complete, 1500); }   // same key: never counted twice
         stop();
         if (!res.ok) return showError('reward not redeemed.', S.message(res.code));
+        walletRefresh();
         r.card.balance = res.balance; r.redeemed = true;
         r.rewards.forEach(function (x) { x.available = x.stamps_cost <= res.balance; });
         confirmDone({ kind: 'redeem', title: 'reward redeemed.', reward: res.reward_name, entry: res.entry_id });
+      });
+    }
+    next();
+  }
+
+  /* ------------------------------- waiting for the customer to say yes */
+  /* A join (customer new to this café) or a treat with the universal code.
+     The server keeps the question; this only polls the answer. Join: on yes
+     the answer carries a stamp session, so carry on to the stamp. Treat: on
+     yes the treat is already used, so confirm it. Anything else: nothing
+     was saved. */
+  function waitForPrompt(q) {
+    var join = q.kind === 'join', name = (q.customer && (q.customer.display_name || q.customer.username)) || 'the customer';
+    var until = Date.now() + (join ? 180 : (q.seconds || 90)) * 1000, done = false;
+    if (join && S.promptPush) S.promptPush(q.prompt_id);
+    st.busy = true;                                   // no scanning, scrim or Escape while the question is open
+    openSheet('waiting', '<div class="sc-wait"><span class="sc-spin sc-spin-lg" aria-hidden="true"></span>' +
+      '<h2 id="sc-sheet-title">' + (join ? 'asked ' + esc(name) + ' to join on their phone…' : 'asked ' + esc(name) + ' on their phone…') + '</h2>' +
+      '<p>' + (join ? 'They’re new here. Ask them to tap “join” in Cupd. Nothing is saved until they do.'
+        : 'Ask them to tap “yes” to use ' + esc(q.reward ? q.reward.toLowerCase() : 'their treat') + ' in Cupd. Nothing is used until they do.') + '</p>' +
+      '<p class="sc-wait-time" id="sc-wait-time" aria-live="off"></p><p class="sc-wait-net" id="sc-wait-net" role="status"></p></div>' +
+      '<div class="sc-foot"><button class="sc-link" type="button" id="sc-stop">stop waiting</button></div>');
+    say(join ? 'Asked ' + name + ' to join on their phone.' : 'Asked ' + name + ' on their phone.');
+    function tickClock() {
+      var left = Math.max(0, Math.round((until - Date.now()) / 1000)), el = $('sc-wait-time');
+      if (el) el.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+    }
+    tickClock(); st.timer = setInterval(tickClock, 1000);
+    function stop() { done = true; clearTimeout(st.poll); clearInterval(st.timer); st.busy = false; }
+    $('sc-stop').addEventListener('click', function () {
+      stop();
+      showError(join ? 'not joined yet.' : 'treat not used.', 'You stopped waiting. Scan the customer again to see whether they said yes.', true);
+    });
+    function next() { st.poll = setTimeout(poll, POLL_MS); }
+    function poll() {
+      if (done) return;
+      S.promptStatus(q.prompt_id).then(function (x) {
+        if (done) return;
+        if (!x.ok) {
+          if (x.code === 'network' || x.code === 'network_error' || x.code === 'server_error') { $('sc-wait-net').textContent = 'Connection lost. Still checking…'; return next(); }
+          stop(); return showError(join ? 'not joined.' : 'treat not used.', S.message(x.code));
+        }
+        $('sc-wait-net').textContent = '';
+        if (x.status === 'pending') return Date.now() > until + 5000 ? (stop(), showError('no answer.', S.message('prompt_expired'))) : next();
+        stop();
+        if (x.status === 'accepted' && join && x.session) {
+          buzz(30);
+          st.result = x.session;
+          return renderResult();
+        }
+        if (x.status === 'accepted' && !join) {
+          var r = st.result;
+          r.card.balance = typeof x.balance === 'number' ? x.balance : r.card.balance; r.redeemed = true;
+          r.rewards.forEach(function (w) { w.available = w.stamps_cost <= r.card.balance; });
+          walletRefresh();
+          return confirmDone({ kind: 'redeem', title: 'treat used.', reward: x.reward_name || q.reward || '', entry: x.entry_id });
+        }
+        if (x.status === 'declined') return showError(join ? 'didn’t join.' : 'said no.', S.message(join ? 'join_declined' : 'treat_declined'), true);
+        if (x.status === 'failed') return showError(join ? 'not joined.' : 'treat not used.', S.message(x.fail_code || 'server_error'));
+        if (x.status === 'cancelled' && x.fail_code !== 'expired') return showError(join ? 'not joined.' : 'treat not used.', S.message('prompt_cancelled'), true);
+        return showError('no answer.', S.message('prompt_expired'), true);
       });
     }
     next();
@@ -422,14 +518,14 @@
     closeSheet(false);
     buzz([20, 40, 60]);
     var nr = nextReward(r);
-    var canRedeemNow = c.kind === 'stamp' && r.can_redeem && !r.redeemed && r.rewards.some(function (x) { return x.available; });
+    var canRedeemNow = c.kind === 'stamp' && (r.can_redeem || r.redeem_via === 'customer_approval') && !r.redeemed && r.rewards.some(function (x) { return x.available; });
     var h = '<div class="sc-confirm-mark" aria-hidden="true">✓</div>' +
       '<h2 id="sc-confirm-title">' + esc(c.title) + '</h2>' +
       (c.kind === 'redeem' ? '<p class="sc-confirm-reward">' + esc(c.reward) + '</p>' : '') +
       '<p class="sc-confirm-who">' + esc(r.customer.display_name) + ' · <strong>' + r.card.balance + ' of ' + r.card.stamps_required + '</strong></p>' +
       '<p class="sc-confirm-next">' + esc(nr.text) + '</p>' +
       '<div class="sc-confirm-actions">' +
-      (canRedeemNow ? '<button class="sc-btn sc-btn-xl sc-btn-light" type="button" data-c="redeem">redeem now</button>' : '') +
+      (canRedeemNow ? '<button class="sc-btn sc-btn-xl sc-btn-light" type="button" data-c="redeem">' + (r.can_redeem ? 'redeem now' : 'ask to use a treat') + '</button>' : '') +
       '<button class="sc-btn sc-btn-xl ' + (canRedeemNow ? 'sc-btn-outline' : 'sc-btn-light') + '" type="button" data-c="next">scan next' + (canRedeemNow ? '' : '<i class="sc-auto" aria-hidden="true"></i>') + '</button>' +
       '<button class="sc-link sc-link-light" type="button" data-c="undo">undo</button></div>' +
       '<p class="sc-confirm-loc">' + esc(st.location.name) + ' · ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + '</p>';
@@ -462,6 +558,7 @@
         var p = confirmEl.querySelector('.sc-confirm-next'); p.textContent = S.message(r.code); return;
       }
       st.result.card.balance = r.balance;
+      walletRefresh();
       hideConfirm();
       showError('undone.', (c.kind === 'stamp' ? 'The stamp was removed. ' : 'The reward was put back. ') + st.result.customer.display_name + ' has ' + r.balance + ' of ' + st.result.card.stamps_required + '.', true);
     });
@@ -493,16 +590,27 @@
   function manualEntry() {
     st.scanning = false;
     openSheet('manual', '<h2 id="sc-sheet-title">type a code.</h2>' +
-      '<p class="sc-sub">Ask the customer for the 8-digit code under the QR in their Cupd. app.</p>' +
+      '<p class="sc-sub" id="sc-code-help">Ask the customer for the 8-digit code under the QR in their Cupd. app.</p>' +
       '<label class="sc-label" for="sc-code">customer code</label>' +
-      '<input class="sc-input" id="sc-code" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="1234 5678" aria-describedby="sc-code-err">' +
+      '<input class="sc-input" id="sc-code" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="1234 5678" aria-describedby="sc-code-help sc-code-err">' +
       '<p class="sc-field-err" id="sc-code-err" hidden></p>' +
       '<button class="sc-btn sc-btn-xl" type="button" id="sc-find">find customer</button>' +
+      '<button class="sc-link" type="button" id="sc-code-kind" aria-pressed="false">it’s a 20-character code</button>' +
       '<div class="sc-foot"><button class="sc-link" type="button" id="sc-back">back to camera</button></div>');
-    var input = $('sc-code');
+    var input = $('sc-code'), long = false;
+    $('sc-code-kind').addEventListener('click', function () {
+      long = !long;
+      this.setAttribute('aria-pressed', String(long));
+      this.textContent = long ? 'it’s an 8-digit code' : 'it’s a 20-character code';
+      input.setAttribute('inputmode', long ? 'text' : 'numeric');
+      input.setAttribute('autocapitalize', long ? 'characters' : 'off');
+      input.setAttribute('placeholder', long ? 'XXXXX-XXXXX-XXXXX-XXXXX' : '1234 5678');
+      $('sc-code-help').textContent = long ? 'Type the 20 characters under the customer’s Cupd. code or Wallet pass. Dashes and spaces don’t matter.' : 'Ask the customer for the 8-digit code under the QR in their Cupd. app.';
+      input.value = ''; $('sc-code-err').hidden = true; input.focus();
+    });
     input.addEventListener('input', function () {
       var d = input.value.replace(/\D/g, '');
-      if (/^\d+$/.test(input.value.replace(/\s/g, '')) && d.length <= 8) input.value = d.length > 4 ? d.slice(0, 4) + ' ' + d.slice(4) : d;
+      if (!long && /^\d+$/.test(input.value.replace(/\s/g, '')) && d.length <= 8) input.value = d.length > 4 ? d.slice(0, 4) + ' ' + d.slice(4) : d;
       $('sc-code-err').hidden = true;
     });
     input.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
@@ -510,9 +618,11 @@
       var v = input.value.trim();
       var digits = v.replace(/\s/g, '');
       if (!v) { $('sc-code-err').textContent = 'Enter the customer’s code.'; $('sc-code-err').hidden = false; input.focus(); return; }
-      if (/^\d+$/.test(digits) && digits.length !== 8) { $('sc-code-err').textContent = 'The code has 8 digits.'; $('sc-code-err').hidden = false; input.focus(); return; }
+      if (/^\d+$/.test(digits) && digits.length !== 8 && digits.length !== 20) { $('sc-code-err').textContent = 'The code has 8 digits.'; $('sc-code-err').hidden = false; input.focus(); return; }
+      var u = /^\d{8}$/.test(digits) ? null : universalCode(v);
+      if (!u && (long || digits.length > 8)) { $('sc-code-err').textContent = 'The code has 20 letters and numbers. Check it and try again.'; $('sc-code-err').hidden = false; input.focus(); return; }
       closeSheet(false);
-      lookUp(v);
+      lookUp(u || v);
     }
     $('sc-find').addEventListener('click', submit);
     $('sc-back').addEventListener('click', resume);
